@@ -13,18 +13,34 @@
  * inside the scene language) becomes a line saying where it is. The pages' own words are otherwise as in their files.
  */
 import type { LibraryEntry } from "../engine/language/library.ts";
+import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { shelf } from "./shelf.ts";
 import { readSkill, type ForVideo } from "./skills.ts";
+
+/** The design-from-idea guide loaded into the prompt when `ideaDesign` is enabled. */
+export const DESIGN_FROM_IDEA_PAGE = "make-a-video/references/design-from-idea.md";
 
 /** The pages given whole, by their path in the skills folder, in the order they are given. */
 export const GIVEN = {
   viewers: ["make-a-video/references/what-viewers-notice.md"],
   explaining: ["teaching/SKILL.md", "teaching/references/attention.md", "teaching/references/craft.md", "teaching/references/demonstrate.md", "teaching/references/art-direction.md"],
+  designing: [DESIGN_FROM_IDEA_PAGE],
   making: ["make-a-video/SKILL.md"],
   reference: ["make-a-video/references/scene-language.md"],
 } as const;
 
-export const GIVEN_PAGES: readonly string[] = [...GIVEN.viewers, ...GIVEN.explaining, ...GIVEN.making, ...GIVEN.reference];
+/** The pages given whole for the active feature switches (gates `design-from-idea.md` on `ideaDesign`). */
+export function givenPages(flags?: Partial<FeatureFlags>, env?: FeatureEnv): string[] {
+  return [
+    ...GIVEN.viewers,
+    ...GIVEN.explaining,
+    ...(featureEnabled("ideaDesign", flags, env) ? [...GIVEN.designing] : []),
+    ...GIVEN.making,
+    ...GIVEN.reference,
+  ];
+}
+
+export const GIVEN_PAGES: readonly string[] = givenPages();
 
 /** Whether the pages are given whole (the default), or only the index of skills (SCENES_AGENT_KNOWLEDGE=index). */
 export const knowledgeFromEnv = (env: NodeJS.ProcessEnv = process.env): boolean => !/^(index|off|0|false|no)$/i.test(env.SCENES_AGENT_KNOWLEDGE?.trim() ?? "");
@@ -60,10 +76,26 @@ export interface Knowledge {
   style: string;
   /** The style is the agent's to pick. */
   open: boolean;
+  /** Optional feature switch overrides (defaults to process.env via featuresFromEnv). */
+  features?: Partial<FeatureFlags>;
+  /** Optional environment overrides for feature resolution. */
+  env?: FeatureEnv;
+}
+
+/** The shelf intro line, framed as building blocks when `buildingBlocks` is enabled. */
+export function shelfIntro(flags?: Partial<FeatureFlags>, env?: FeatureEnv): string {
+  if (featureEnabled("buildingBlocks", flags, env)) {
+    const fallback = featureEnabled("ideaDesign", flags, env)
+      ? " — or fallbacks when designing from the idea finds nothing better —"
+      : "";
+    return `Each is an inspectable building block you can run (\`run NAME id key=value w= h=\`), take apart, or adapt into a program of your own, shipped with Open Sourcebook or saved on this person's shelf. Treat them as parts to bend to the idea${fallback} rather than finished full-scene templates.`;
+  }
+  return "Each is a program you run by name in a scene (`run NAME id key=value w= h=`), shipped with Open Sourcebook or saved on this person's shelf, with its settings and its own line on what it is. This is what is there, so you know it.";
 }
 
 /** The pages given whole, put together for the system prompt, in order. */
 export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntry[] = shelf()): string {
+  const ideaDesign = featureEnabled("ideaDesign", k.features, k.env);
   const list = shelfList(pieces);
   const making = replaceSection(page("make-a-video/SKILL.md", video), "What Open Sourcebook needs from a video", "## What Open Sourcebook needs from a video\n\nAs under What Open Sourcebook needs at the top of these instructions.");
   const teaching = replaceSection(page("teaching/SKILL.md", video), "More in this skill", "");
@@ -73,7 +105,9 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
   const parts = [
     "# The pages given whole",
     "",
-    "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how to explain, then how an Open Sourcebook video is made with the tools and the pieces on the shelf, and last, set apart, the scene language as reference.",
+    ideaDesign
+      ? "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how to explain, then how to design each scene from the idea, then how an Open Sourcebook video is made with the tools and the pieces on the shelf, and last, set apart, the scene language as reference."
+      : "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how to explain, then how an Open Sourcebook video is made with the tools and the pieces on the shelf, and last, set apart, the scene language as reference.",
     "",
     "## What viewers notice",
     "",
@@ -83,6 +117,14 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     "",
     given("teaching/SKILL.md", teaching),
     ...GIVEN.explaining.slice(1).map((p) => given(p, page(p, video))),
+    ...(ideaDesign
+      ? [
+          "",
+          "## Designing from the idea",
+          "",
+          given(DESIGN_FROM_IDEA_PAGE, page(DESIGN_FROM_IDEA_PAGE, video)),
+        ]
+      : []),
     "",
     "## Making an Open Sourcebook video with the tools",
     "",
@@ -90,7 +132,7 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     "",
     "## The pieces on the shelf",
     "",
-    "Each is a program you run by name in a scene (`run NAME id key=value w= h=`), shipped with Open Sourcebook or saved on this person's shelf, with its settings and its own line on what it is. This is what is there, so you know it.",
+    shelfIntro(k.features, k.env),
     "",
     list,
     "",
