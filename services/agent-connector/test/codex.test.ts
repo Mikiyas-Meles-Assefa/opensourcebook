@@ -1,3 +1,4 @@
+import { toolkitEnv, toolkitReads } from "../src/agents/process.ts";
 /**
  * Codex: its command line with and without the box, what it says about itself (installed, signed in, on a key, its
  * models), how a turn runs and ends, and reading its JSON events. The events below are in the format Codex 0.166 wrote
@@ -89,10 +90,11 @@ test("inside the box its own tools are on, it keeps its state in a folder of its
     const command = boxedCodex("codex", args, spec, { PATH: "/usr/bin", HOME: "/Users/ann", OPENAI_API_KEY: "theirs", OPENSOURCEBOOK_CONNECTOR_TOKEN: "x" }, "/Users/ann", tmp);
     assert.equal(command.bin, SANDBOX_EXEC);
     const profile = command.args[1]!;
+    assert.ok(profile.includes(toolkitReads[0]!), "toolkit runtime is readable");
     assert.ok(profile.includes(`(subpath "${codexBoxHome(tmp)}")`));
     assert.ok(profile.includes('(subpath "/Users/ann/.codex/auth.json"))'));
     assert.doesNotMatch(profile, /allow[^\n]*\/Users\/ann\/\.codex/);
-    assert.deepEqual(command.env, { PATH: "/usr/bin", HOME: "/Users/ann", CODEX_HOME: codexBoxHome(tmp), CODEX_API_KEY: "turn-secret" });
+    assert.deepEqual(command.env, { PATH: toolkitEnv({ PATH: "/usr/bin" }).PATH, HOME: "/Users/ann", CODEX_HOME: codexBoxHome(tmp), CODEX_API_KEY: "turn-secret" });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -237,4 +239,14 @@ test("codexAdapter sets high work effort and weights its efforts", () => {
     adapter.efforts!.map((e) => [e.id, e.weight]),
     [["low", "light"], ["medium", "medium"], ["high", "high"], ["xhigh", "max"], ["max", "max"]],
   );
+});
+
+test("the toolkit PATH is stable and runtime reads do not expose service settings", () => {
+  const env = toolkitEnv({ Path: "/usr/bin", HOME: "/test" });
+  assert.equal(env.Path, undefined);
+  assert.equal(env.HOME, "/test");
+  assert.deepEqual(toolkitEnv(env), env);
+  assert.ok(env.PATH?.endsWith("/usr/bin"));
+  assert.ok(toolkitReads.some(p => p.endsWith("src/toolkit")));
+  assert.ok(toolkitReads.every(p => !p.endsWith(".env") && !p.endsWith(".data")));
 });
