@@ -3,6 +3,7 @@
 import { BEHAVIORS } from "../core/behaviors.ts";
 import { compile, when } from "../core/compile.ts";
 import type { CompileContext, Ease, Kit, NodeSpec, Props, Scene, SceneDoc, Step, Track, Value } from "../core/types.ts";
+import type { FeatureFlags } from "../core/features.ts";
 import { EASES } from "../core/ease.ts";
 import { evaluate, sample } from "../core/evaluate.ts";
 import type { Resolved } from "../core/types.ts";
@@ -30,6 +31,7 @@ export type BuildOptions = {
   seed?: number;
   measure?: Measure;
   holds?: HoldTime[]; // silences on the narration clock, so `@h2` and `@h2.end` name their start and end
+  features?: Partial<FeatureFlags>;
 };
 // `truth`: each thing a truth kit computed, with its numbered steps, so a writer can bind steps to the words that speak them.
 // `notes`: how states read, which is not an error but a writer may act on: a frame crowded with sentences, or one that
@@ -294,7 +296,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   // One context for expanding kits and for compiling, so a kit that registers its parts while it expands (for become,
   // each and swell) is found again by its behaviors.
   const kitsMade: Kit = { name: "programs", behaviors: {} };
-  const kitCtx: CompileContext = { ...ctx, kits: [...allKits, kitsMade] };
+  const features: Partial<FeatureFlags> | undefined = opts.features || ctx.features ? { ...ctx.features, ...opts.features } : undefined;
+  const kitCtx: CompileContext = { ...ctx, kits: [...allKits, kitsMade], ...(features ? { features } : {}) };
   const expansions = new Map<string, { nodes: NodeSpec[]; box: ReturnType<typeof bounds>; rest: ReturnType<typeof bounds>; errors: { line: number; message: string }[] }>();
 
   // Kit things by id, so a replay can take the very settings of the thing it repeats.
@@ -962,6 +965,19 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       const font = wordFont(attrs);
       const shown = (t: string) => shownText(t, attrs);
       const need = (t: string, k: number) => env.measure(shown(t), k, font) + k * pad;
+      const explicit = text.split(/\r?\n|\\[nN]/);
+      if (explicit.length > 1) {
+        const floor = minText / view.zoom;
+        const maxAt = (k: number) => Math.max(...explicit.map((l) => need(l, k)));
+        if (maxAt(size) <= across) return { size, rows: explicit };
+        const fit = Math.max(floor, (size * across) / maxAt(size));
+        if (maxAt(fit) > across + 1) {
+          const longest = explicit.reduce((a, b) => (need(a, floor) >= need(b, floor) ? a : b));
+          const chars = Math.max(4, Math.floor(([...longest].length * across) / need(longest, floor)) - 2);
+          report(line, `"${text}" is too long to fit across the frame${view.zoom > 1.01 ? ` with the camera this close (zoom ${view.zoom.toFixed(2)})` : ""}, even at the smallest readable size. Shorten its longest line to ${chars} characters or fewer, or split it into two tags on two places.`);
+        }
+        return { size: round(fit), rows: explicit };
+      }
       if (need(text, size) <= across) return { size, rows: [text] };
       // Two lines, balanced, at the size asked for or as close to it as fits; then one line brought down to fit.
       const floor = minText / view.zoom;

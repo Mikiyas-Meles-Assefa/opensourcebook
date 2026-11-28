@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { when } from "../engine/core/compile.ts";
+import type { FeatureFlags } from "../engine/core/features.ts";
 import type { Scene, Theme } from "../engine/core/types.ts";
 import type { BuildOptions } from "../engine/language/build.ts";
 import { parse } from "../engine/language/syntax.ts";
@@ -55,6 +56,8 @@ export interface SceneContext {
   toolbox?: Toolbox;
   /** The pictures the scene may show: names to files relative to `root` (the job's folder, which the render serves). */
   assets?: { root: string; files: Record<string, string> };
+  /** Optional per-step feature overrides for 0.3 motion capabilities. */
+  features?: Partial<FeatureFlags>;
 }
 
 /** The scene as a one-part project, so the stage's own helpers (context, viewing, checks) read it as they would. */
@@ -76,7 +79,7 @@ export function sceneJob(c: SceneContext, folder: string): Job {
   const p = sceneProject(c);
   const words = wordsOf(c.scene.narration);
   if (words.length !== c.timing.words.length) throw new Error(`${c.scene.id}: ${words.length} words in the narration but ${c.timing.words.length} timed`);
-  return { p, range: { id: c.scene.id, firstWord: 0, lastWord: words.length - 1 }, carry: [], handoff: [], system: "", request: "", opts: sceneBuildOptions(p, c.assets?.files ?? {}, c.toolbox ?? emptyToolbox()), folder, log: () => undefined };
+  return { p, range: { id: c.scene.id, firstWord: 0, lastWord: words.length - 1 }, carry: [], handoff: [], system: "", request: "", opts: sceneBuildOptions(p, c.assets?.files ?? {}, c.toolbox ?? emptyToolbox(), c.features), folder, log: () => undefined };
 }
 
 export interface Built {

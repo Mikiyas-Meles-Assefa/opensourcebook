@@ -4,6 +4,7 @@
 // into four primitives, so anything a kit makes can be animated, styled and blended like anything else.
 
 import type { Design } from "../style/design.ts";
+import type { FeatureFlags } from "./features.ts";
 
 export type Value = number | string | number[];
 export type Props = Record<string, Value>;
@@ -191,6 +192,7 @@ export type CompileContext = {
   words?: { start: number }[];
   kits?: Kit[];
   measure?: TextMeasure;
+  features?: Partial<FeatureFlags>;
 };
 
 // A kit adds kinds of thing and behaviors. It can never add a new primitive, which is what keeps everything blendable.

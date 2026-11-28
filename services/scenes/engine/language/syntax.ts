@@ -136,6 +136,7 @@ export function tokenize(line: string): string[] | null {
 }
 
 const unquote = (s: string) => (s.startsWith('"') && s.endsWith('"') && s.length > 1 ? s.slice(1, -1) : s);
+const unescapeDisplayText = (s: string) => s.replace(/\\(\\|n)/g, (_, ch: string) => (ch === "\\" ? "\\" : "\n"));
 const isQuoted = (s: string) => s.length > 1 && s.startsWith('"') && s.endsWith('"');
 const pair = (tok: string) => {
   const at = tok.indexOf("=");
@@ -202,7 +203,7 @@ function checkId(id: string, fail: Fail) {
 function parseAtoms(toks: string[], line: string, fail: Fail): AtomPart[] {
   const seen = new Map<string, number>();
   const atom = (tok: string): Atom => {
-    if (isQuoted(tok)) tok = unquote(tok);
+    if (isQuoted(tok)) tok = unescapeDisplayText(unquote(tok));
     else {
       const p = pair(tok);
       if (p && ID.test(p[0]) && !BAD_IDS.has(p[0])) return { id: p[0], text: p[1].replace(/_/g, " ") };
@@ -466,7 +467,8 @@ function leaf(head: string, toks: string[], line: number, fail: Fail, isKit: boo
   checkId(id, fail);
   if (named.length > 1) fail(`${head} takes one id, then quoted words, then settings. "${named[1]}" is not one of those. Words need quotes.`);
   if (quoted.length > 1) fail(`${head} takes one quoted text, but this has ${quoted.length}.`);
-  const text = quoted[0] === undefined ? undefined : unquote(quoted[0]);
+  const rawText = quoted[0] === undefined ? undefined : unquote(quoted[0]);
+  const text = rawText === undefined ? undefined : (head === "text" || SHAPES.includes(head) ? unescapeDisplayText(rawText) : rawText);
   if (head === "text" && text === undefined) fail(`text needs quoted words, as in text a1 "some words"`);
   const item: Item = { kind: SHAPES.includes(head) ? head : head, id, line, attrs, children: [], ...(text === undefined ? {} : { text }) };
   if (head === "code") item.lines = [];
@@ -528,7 +530,7 @@ function command(head: string, toks: string[], line: number, fail: Fail, state: 
     checkId(words[0]!, fail);
     checkId(words[2]!, fail);
     const label = plain.find(isQuoted);
-    return { do: "arrow", line, from: words[0]!, to: words[2]!, head: head === "arrow", attrs, ...(label ? { text: unquote(label) } : {}) };
+    return { do: "arrow", line, from: words[0]!, to: words[2]!, head: head === "arrow", attrs, ...(label ? { text: unescapeDisplayText(unquote(label)) } : {}) };
   }
   if (head === "mark") {
     const { plain, attrs } = split(toks, ATTRS.mark!, "mark", fail);
@@ -545,7 +547,7 @@ function command(head: string, toks: string[], line: number, fail: Fail, state: 
     if (attrs.side !== undefined && !["top", "bottom", "left", "right"].includes(attrs.side)) fail(`side must be top, bottom, left or right.`);
     if (attrs.at === undefined && ["line", "arrow", "dots", "path"].includes(shape)) fail(`mark ${shape} needs at= with points inside the thing, as in mark ${shape} photo at=0.2,0.3,0.6,0.5`);
     const label = plain.find(isQuoted);
-    return { do: "mark", line, shape, targets, attrs, ...(label ? { text: unquote(label) } : {}) };
+    return { do: "mark", line, shape, targets, attrs, ...(label ? { text: unescapeDisplayText(unquote(label)) } : {}) };
   }
   if (head === "tag") {
     const { plain, attrs } = split(toks, ATTRS.tag!, "tag", fail);
@@ -556,7 +558,7 @@ function command(head: string, toks: string[], line: number, fail: Fail, state: 
       return;
     }
     checkId(target, fail);
-    return { do: "tag", line, target, text: unquote(label), attrs };
+    return { do: "tag", line, target, text: unescapeDisplayText(unquote(label)), attrs };
   }
   if (head === "light" || head === "dim" || head === "focus" || head === "drop") {
     const { plain, attrs } = split(toks, ATTRS[head] ?? [], head, fail);
