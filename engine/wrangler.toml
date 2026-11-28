@@ -3,8 +3,9 @@
 # Open Sourcebook on your own computer (`npm start`). To deploy under your own Cloudflare
 # account, copy this file to wrangler.local.toml (git-ignored), put your own
 # worker name and database id there, and deploy with
-# `npx wrangler deploy --config wrangler.local.toml`; the launcher also uses
-# wrangler.local.toml when it is there. Secrets are set with
+# `npx wrangler deploy --config wrangler.local.toml`. Running on this computer
+# always uses wrangler.toml so every copy shares one local database, R2 store
+# and queues; wrangler.local.toml is for Cloudflare deploys only. Secrets are set with
 # `wrangler secret put`, never written here (see .dev.vars.example).
 #
 # The database, bucket and queue names below, and their binding names (RE_JOB_DB,
