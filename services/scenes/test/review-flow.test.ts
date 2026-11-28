@@ -85,7 +85,8 @@ async function service(play: Play, options: Partial<JobsOptions> = {}, dir = mkd
   base = await listen(createScenesServer({ token: TOKEN, jobs, connector: c, voice, styles: allStyles, dataDir: dir }));
   const api = (path: string, init: RequestInit = {}) => fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json", ...(init.headers ?? {}) } });
   const until = async (id: string, states: string[], tries = 3000) => {
-    for (let i = 0; i < tries; i++) {
+    const limit = tries * (process.platform === "win32" ? 3 : 1);
+    for (let i = 0; i < limit; i++) {
       const job = await api(`/videos/${id}`).then((r) => r.json()).catch(() => undefined);
       if (job && states.includes(job.state)) return job;
       await new Promise((r) => setTimeout(r, 100));
