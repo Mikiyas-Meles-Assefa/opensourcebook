@@ -8,12 +8,13 @@ const values = ['page','pages','crop','scale','dpi','out','lang','cache','width'
 export async function toolkit(argv: string[], env: FeatureEnv = process.env): Promise<unknown> {
   if (!featureEnabled('toolkit', undefined, env)) throw new Error('The osb toolkit is disabled by the scenes feature settings');
   const { positionals, values: opts } = parseArgs({ args: argv, allowPositionals: true, options: Object.fromEntries([...flags.map(k=>[k,{type:'boolean' as const}]), ...values.map(k=>[k,{type:'string' as const}])]) });
-  if ((opts as Options).help || !positionals.length) return { usage: 'osb pdf|img|chart COMMAND INPUT [--out FILE] [--help]', pdf: ['info','images','text','render','pages'], img: ['info','crop','trim','resize','combine','sharpen','palette','ocr','trace'], chart: ['render','layout'], flags: { boolean: flags, value: values } };
+  if ((opts as Options).help || !positionals.length) return { usage: 'osb pdf|img|chart COMMAND INPUT [--out FILE] [--help]', pdf: ['info','images','text','render','pages'], img: ['info','crop','trim','resize','combine','sharpen','palette','ocr','trace','rebuild'], chart: ['render','layout','rebuild'], flags: { boolean: flags, value: values } };
   const [group, action, ...files] = positionals;
   if (!action) throw new Error('A command is required; use --help');
   const o = opts as Options;
   let result: unknown;
   if (group === 'pdf') result = await (await import('./pdf.ts')).pdf(action, files[0]!, o);
+  else if ((group === 'img' || group === 'chart') && action === 'rebuild') result = await (await import('./rebuild.ts')).rebuild(files[0], o, env);
   else if (group === 'img') result = await (await import('./img.ts')).img(action, files, o);
   else if (group === 'chart') result = await (await import('./chart.ts')).chart(action, files[0], o);
   else throw new Error(`Unknown command group: ${group}`);
