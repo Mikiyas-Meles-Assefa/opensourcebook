@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
@@ -36,6 +36,25 @@ function database(e: string, id: string, projects: number | "none"): string {
   }
   db.close();
   return file;
+}
+
+/**
+ * Leaves a database in WAL mode with committed pages still in its -wal file, and no connection open: Windows cannot
+ * rename a file another connection holds, and a start recovers databases before anything has them open. The writes go
+ * to a scratch copy whose main file, WAL and index are copied over the database's own names before it closes.
+ */
+function leaveWal(file: string, sql: string): void {
+  const scratch = `${file}.scratch`;
+  copyFileSync(file, scratch);
+  const writer = new DatabaseSync(scratch);
+  try {
+    writer.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
+    writer.exec(sql);
+    for (const end of ["", "-wal", "-shm"]) writeFileSync(`${file}${end}`, readFileSync(`${scratch}${end}`));
+  } finally {
+    writer.close();
+    for (const end of ["", "-wal", "-shm"]) rmSync(`${scratch}${end}`, { force: true });
+  }
 }
 
 test("the database id is the one local D1 uses: preview_database_id, else database_id, from the d1 block only", () => {
@@ -125,12 +144,9 @@ for (const empty of [false, true]) {
       if (empty) database(e, "current", 0);
       const emptyBytes = empty ? readFileSync(current) : undefined;
       const src = database(e, "earlier", wal ? 0 : 3);
-      let writer: DatabaseSync | undefined;
-      try {
+      {
         if (wal) {
-          writer = new DatabaseSync(src);
-          writer.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;");
-          writer.exec("insert into projects values ('one'), ('two'), ('three')");
+          leaveWal(src, "insert into projects values ('one'), ('two'), ('three')");
           assert.ok(readFileSync(`${src}-wal`).length > 0);
           // The original main file alone still has zero rows: the snapshot must read the WAL.
           const mainOnly = join(dir, `main-only-${empty}.sqlite`);
@@ -166,8 +182,6 @@ for (const empty of [false, true]) {
         assert.ok(!readdirSync(databaseFiles(e)).some((f) => f.endsWith(".tmp")));
         const again = reconcileLocalDatabases(e, dir, { say: assert.fail });
         assert.deepEqual(again, { copied: false }, "a later start is quiet and never copies over recovered projects");
-      } finally {
-        writer?.close();
       }
     });
   }
@@ -292,9 +306,8 @@ test("recovery keeps an empty destination's committed WAL and requires migration
   const e = engine("empty-wal", "current");
   const current = database(e, "current", 0);
   database(e, "earlier", 2);
-  const writer = new DatabaseSync(current);
-  try {
-    writer.exec("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE settings (value TEXT); INSERT INTO settings VALUES ('kept');");
+  leaveWal(current, "CREATE TABLE settings (value TEXT); INSERT INTO settings VALUES ('kept');");
+  {
     const wal = readFileSync(`${current}-wal`);
     assert.deepEqual(reconcileLocalDatabases(e, dir, { say: () => {}, now: () => new Date("2026-11-28T10:00:00.000Z") }), { copied: true });
     const backup = `${current}.empty-2026-11-28T10-00-00-000Z.bak`;
@@ -311,5 +324,5 @@ test("recovery keeps an empty destination's committed WAL and requires migration
     assert.equal(needsMigrations(e, applied), true, "a later start still must migrate");
     rmSync(recoveryMarker(e));
     assert.equal(needsMigrations(e, applied), false);
-  } finally { writer.close(); }
+  }
 });
