@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { useChrome } from "../src/chrome.ts";
-import { GIVEN_PAGES, knowledgeFromEnv, pieceLine, replaceSection, shelfList, tokens } from "../src/knowledge.ts";
+import { featureEnabled } from "../src/features.ts";
+import { DESIGN_FROM_IDEA_PAGE, GIVEN_PAGES, givenPages, knowledgeFromEnv, knowledgeText, pieceLine, replaceSection, shelfList, tokens } from "../src/knowledge.ts";
 import { forVideo, notGiven, systemPrompt, turnPrompt } from "../src/prompt.ts";
 import { shelf } from "../src/shelf.ts";
 import { examples, readSkill } from "../src/skills.ts";
@@ -29,16 +30,19 @@ function paragraphs(path: string, text: string): string[] {
 
 test("every page listed as given is in the built system prompt, whole, each with the file it is", () => {
   const { video, prompt } = built();
-  assert.deepEqual(GIVEN_PAGES, [
+  const expected = [
     "make-a-video/references/what-viewers-notice.md",
     "teaching/SKILL.md",
     "teaching/references/attention.md",
     "teaching/references/craft.md",
     "teaching/references/demonstrate.md",
     "teaching/references/art-direction.md",
+    ...(featureEnabled("ideaDesign") ? [DESIGN_FROM_IDEA_PAGE] : []),
     "make-a-video/SKILL.md",
     "make-a-video/references/scene-language.md",
-  ]);
+  ];
+  assert.deepEqual(GIVEN_PAGES, expected);
+  assert.deepEqual(givenPages(), expected);
   for (const path of GIVEN_PAGES) {
     assert.ok(prompt.includes(`<page file="skills/${path}">`), `${path} is not marked in the system prompt`);
     const [skill, ...rest] = path.split("/");
@@ -46,6 +50,20 @@ test("every page listed as given is in the built system prompt, whole, each with
     assert.ok(text, `${path} could not be read`);
     for (const p of paragraphs(path, text)) assert.ok(prompt.includes(p), `${path} is missing from the system prompt: "${p.slice(0, 120)}"`);
   }
+});
+
+test("design-from-idea.md and building-blocks shelf framing respond cleanly to ideaDesign and buildingBlocks switches", () => {
+  const style = listStyles()[0]!.id;
+  const video = forVideo(request(style), style);
+  const withIdea = knowledgeText(video, { style, open: false, features: { ideaDesign: true, buildingBlocks: true } });
+  const withoutIdea = knowledgeText(video, { style, open: false, features: { ideaDesign: false, buildingBlocks: false } });
+  assert.ok(withIdea.includes(`<page file="skills/${DESIGN_FROM_IDEA_PAGE}">`));
+  const shelfPartOn = withIdea.slice(withIdea.indexOf("## The pieces on the shelf"), withIdea.indexOf("## Reference: the scene language"));
+  const shelfPartOff = withoutIdea.slice(withoutIdea.indexOf("## The pieces on the shelf"), withoutIdea.indexOf("## Reference: the scene language"));
+  assert.ok(shelfPartOn.includes("inspectable building block"));
+  assert.ok(!withoutIdea.includes(`<page file="skills/${DESIGN_FROM_IDEA_PAGE}">`));
+  assert.ok(!shelfPartOff.includes("inspectable building block"));
+  assert.equal(notGiven(video).includes(DESIGN_FROM_IDEA_PAGE), !featureEnabled("ideaDesign"));
 });
 
 test("the pages come in the order that serves the agent: viewers, explaining, the tools, then the scene language set apart as reference", () => {
