@@ -296,6 +296,8 @@ export class Turns {
       cwd: turn.cwd,
       mcp: { name: MCP_SERVER, url: `${this.options.baseUrl()}/mcp/${encodeURIComponent(turn.id)}`, headers: { Authorization: `Bearer ${turn.secret}` } },
       ...(turn.drafts.size ? { onDraft: (tool: string, input: string) => this.drafted(turn, tool, input) } : {}),
+      // What it does with its own tools in its folder, in the log: the only place that shows it.
+      ...(workspace ? { onOwnTool: (what: string) => this.log(`turn ${short(turn.id)}: own tool: ${what}`) } : {}),
       ...(workspace
         ? {
             workspace: {

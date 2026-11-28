@@ -221,6 +221,15 @@ test("a folder held by its own lock: its own tools on, its sandbox writing only 
   assert.ok(codexAdapter().ownLock);
 });
 
+test("each command it runs and each file it changes is reported in one short line once done", () => {
+  const heard: string[] = [];
+  const seen = {};
+  readCodexLine(JSON.stringify({ type: "item.started", item: { type: "command_execution", command: "ls ../sources" } }), seen, (w) => heard.push(w));
+  readCodexLine(JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: "ls ../sources" } }), seen, (w) => heard.push(w));
+  readCodexLine(JSON.stringify({ type: "item.completed", item: { type: "file_change", changes: [{ path: "work/fig1.png" }] } }), seen, (w) => heard.push(w));
+  assert.deepEqual(heard, ["command ls ../sources", "changed work/fig1.png"]);
+});
+
 test("codexAdapter sets high work effort and weights its efforts", () => {
   const adapter = codexAdapter();
   assert.deepEqual(adapter.defaultEfforts, { work: "high" });

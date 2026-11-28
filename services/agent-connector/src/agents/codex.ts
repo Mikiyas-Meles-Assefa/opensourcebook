@@ -110,7 +110,7 @@ export function codexAdapter(options: CodexOptions = {}): AgentAdapter {
           command = { bin, args: codexArgs(spec), env: agentEnv(process.env, onKey ? { CODEX_API_KEY: options.apiKey } : {}) };
         }
         if (killed) return { ok: false, problem: "stopped" };
-        const spawned = run(command.bin, command.args, { cwd: spec.cwd, stdin: spec.prompt, env: command.env, onLine: (line) => readCodexLine(line, seen) });
+        const spawned = run(command.bin, command.args, { cwd: spec.cwd, stdin: spec.prompt, env: command.env, onLine: (line) => readCodexLine(line, seen, spec.onOwnTool) });
         child = spawned.child;
         const { code, stderr, missing } = await spawned.exited;
         if (missing) return { ok: false, problem: "agentMissing", detail: `${bin} was not found` };
@@ -222,7 +222,7 @@ interface CodexFacts {
  * One line of `codex exec --json`. Lines that are not JSON (its log) are ignored, and so are items of type `error`,
  * which are its warnings (an unknown setting, a fallback); a turn fails only with `turn.failed`.
  */
-export function readCodexLine(line: string, seen: CodexFacts): void {
+export function readCodexLine(line: string, seen: CodexFacts, onOwnTool?: (what: string) => void): void {
   let event: Record<string, unknown>;
   try {
     event = JSON.parse(line) as Record<string, unknown>;
@@ -230,6 +230,13 @@ export function readCodexLine(line: string, seen: CodexFacts): void {
     return;
   }
   const item = event.item as Record<string, unknown> | undefined;
+  // Its own tools: a command it ran, files it changed, a search it made, each once it is done.
+  if (onOwnTool && event.type === "item.completed" && item) {
+    const clip = (s: string) => { const t = s.replace(/\s+/g, " ").trim(); return t.length > 160 ? `${t.slice(0, 159)}…` : t; };
+    if (item.type === "command_execution" && typeof item.command === "string") onOwnTool(`command ${clip(item.command)}`);
+    if (item.type === "file_change" && Array.isArray(item.changes)) onOwnTool(`changed ${clip((item.changes as Record<string, unknown>[]).map((c) => String(c?.path ?? "")).filter(Boolean).join(", "))}`);
+    if (item.type === "web_search" && typeof item.query === "string") onOwnTool(`web search ${clip(item.query)}`);
+  }
   if (event.type === "item.completed" && item?.type === "agent_message" && typeof item.text === "string") seen.text = item.text;
   if (event.type === "error" && typeof event.message === "string") seen.lastError = event.message;
   if (event.type === "turn.failed") {

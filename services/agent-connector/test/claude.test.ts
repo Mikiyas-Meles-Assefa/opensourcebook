@@ -223,6 +223,18 @@ test("a folder held by its own lock: every tool of its own, its sandbox on with 
   assert.equal(after("--permission-mode"), "dontAsk");
 });
 
+test("each call to one of its own tools is reported in one short line, never one to Open Sourcebook's", () => {
+  const heard: string[] = [];
+  const seen = {};
+  const content = [
+    { type: "tool_use", name: "Read", input: { file_path: "/jobs/j1/sources/src_1-paper.pdf" } },
+    { type: "tool_use", name: "Bash", input: { command: "pdftoppm -r 150 -f 3 -l 3 ../sources/src_1-paper.pdf work/p3" } },
+    { type: "tool_use", name: "mcp__opensourcebook__write_beat", input: { beat: "s1" } },
+  ];
+  readLine(JSON.stringify({ type: "assistant", message: { content } }), seen, undefined, (w) => heard.push(w));
+  assert.deepEqual(heard, ["Read /jobs/j1/sources/src_1-paper.pdf", "Bash pdftoppm -r 150 -f 3 -l 3 ../sources/src_1-paper.pdf work/p3"]);
+});
+
 test("its own lock is offered where its sandbox runs, macOS and Linux, and not on Windows", () => {
   assert.ok(claudeAdapter({ platform: "darwin" }).ownLock);
   assert.ok(claudeAdapter({ platform: "linux" }).ownLock);

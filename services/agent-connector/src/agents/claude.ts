@@ -208,7 +208,7 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
             command = box ? { ...box.wrap(bin, args, claudeFilesBoxSpec(bin, spec)), env: { ...env, ...claudeTempEnv(spec.workspace?.tmp) } } : { bin, args, env };
           }
           if (killed) return { ok: false, problem: "stopped" };
-          const spawned = run(command.bin, command.args, { cwd: spec.cwd, stdin: spec.prompt, onLine: (line) => readLine(line, seen, drafts), env: command.env });
+          const spawned = run(command.bin, command.args, { cwd: spec.cwd, stdin: spec.prompt, onLine: (line) => readLine(line, seen, drafts, spec.onOwnTool), env: command.env });
           child = spawned.child;
           const { code, stderr, missing } = await spawned.exited;
           if (missing) return { ok: false, problem: "agentMissing", detail: `${bin} was not found` };
@@ -397,7 +397,15 @@ function usageTokensIn(usage: Record<string, unknown> | undefined): number | und
 }
 
 /** One line of `--output-format stream-json`. Lines that are not JSON are ignored. */
-export function readLine(line: string, seen: StreamFacts, drafts?: ToolInputs): void {
+/** One short line for a call to one of Claude Code's own tools: its name and what it touched. */
+export function ownToolLine(name: string, input: Record<string, unknown>): string {
+  const first = (...keys: string[]) => keys.map((k) => input[k]).find((v) => typeof v === "string" && v) as string | undefined;
+  const what = first("file_path", "path", "notebook_path", "command", "pattern", "url", "query") ?? "";
+  const short = what.replace(/\s+/g, " ").trim();
+  return short ? `${name} ${short.length > 160 ? `${short.slice(0, 159)}…` : short}` : name;
+}
+
+export function readLine(line: string, seen: StreamFacts, drafts?: ToolInputs, onOwnTool?: (what: string) => void): void {
   let event: Record<string, unknown>;
   try {
     event = JSON.parse(line) as Record<string, unknown>;
@@ -408,6 +416,12 @@ export function readLine(line: string, seen: StreamFacts, drafts?: ToolInputs): 
   if (event.type === "system" && event.subtype === "init" && typeof event.model === "string") seen.model = event.model;
   if (event.type === "assistant") {
     const msg = event.message as Record<string, unknown> | undefined;
+    // Its own tools (not Open Sourcebook's, which come as mcp__…): each call, as it makes it.
+    if (onOwnTool && Array.isArray(msg?.content)) {
+      for (const block of msg.content as Record<string, unknown>[]) {
+        if (block?.type === "tool_use" && typeof block.name === "string" && !block.name.startsWith("mcp__")) onOwnTool(ownToolLine(block.name, (block.input ?? {}) as Record<string, unknown>));
+      }
+    }
     if (!seen.model && typeof msg?.model === "string") seen.model = msg.model;
     if (seen.firstTokensIn === undefined) {
       const first = usageTokensIn(msg?.usage as Record<string, unknown> | undefined);

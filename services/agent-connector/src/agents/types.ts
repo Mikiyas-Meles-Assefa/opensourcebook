@@ -48,6 +48,12 @@ export interface TurnSpec {
    */
   onDraft?: (tool: string, partialInput: string) => void;
   /**
+   * Called with one short line each time the agent uses one of its own tools in a workspace (a file it reads or writes,
+   * a command it runs, a page it fetches), as its CLI reports it, so the log shows what it did with its own hands.
+   * Adapters whose CLI doesn't report them never call it.
+   */
+  onOwnTool?: (what: string) => void;
+  /**
    * When set, the turn works in this folder (`cwd` is it) with some of the agent's own tools on, as `access` says:
    * - `files`: its file tools only (read, write, edit, search), limited to this folder by the agent's own permission
    *   rules, no shell and no web of its own, on its own login. `box`, when there is one, is a second wall around it
