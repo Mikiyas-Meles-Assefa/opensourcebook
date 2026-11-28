@@ -1,4 +1,5 @@
 // How many parts relate: attaching, connecting, staggering, splitting one into many and merging many into one.
+import { featureEnabled } from "../core/features.ts";
 import type { Behavior, Constraint, Key, MotionTools, NodeSpec, Value } from "../core/types.ts";
 import { area, centroid, closeRing, isLoop, ring, slice, toFlat, wedges, type Pt } from "./geometry.ts";
 import { apply, decompose, invert, mul, type Mat } from "./matrix.ts";
@@ -60,6 +61,46 @@ function slicesFor(whole: Pt[], parts: { id: string; line: Pt[] }[]) {
   const phase = ((sized[0]!.angle / (Math.PI * 2) - sized[0]!.size / total / 2) % 1 + 1) % 1;
   const cut = wedges(edge, sized.map((p) => p.size), phase);
   return sized.map((p, i) => ({ id: p.id, wedge: cut[i]! }));
+}
+
+
+// Moves a whole tree through its root, retaining the children's own geometry and hierarchy.
+export function transferTree(tools: MotionTools, id: string, to: string, start: number, frames: number, reveal = false) {
+  const parent = tools.parent(id);
+  const origin = tools.matrix(to, start) as Mat;
+  const pose = decompose(parent ? mul(invert(tools.matrix(parent, start) as Mat), origin) : origin);
+  for (const prop of ["x", "y", "rotate", "skew", "scaleX", "scaleY"] as const) {
+    const own = tools.value(id, prop, start) ?? (prop.startsWith("scale") ? 1 : 0);
+    tools.write({ target: id, prop, keys: [{ at: start, value: reveal ? pose[prop] : own }, { at: start + frames, value: reveal ? own : pose[prop], ease: "smooth" }] });
+  }
+  const shown = num(tools.value(id, "opacity", start), 1);
+  tools.write({ target: id, prop: "opacity", keys: [...(reveal ? [{ at: 0, value: 0 }] : []), { at: start, value: reveal ? 0 : shown }, { at: start + frames, value: reveal ? shown : 0, ease: "smooth" }] });
+}
+
+function splitGroup(tools: MotionTools, target: string, start: number, frames: number, args: Record<string, Value>) {
+  if (typeof args.into === "string") {
+    const ids = args.into.split(",").flatMap((pattern) => tools.select(pattern.trim()));
+    if (ids.includes(target)) throw new Error("split destinations must differ from the source");
+    for (const id of ids) transferTree(tools, id, target, start, frames, true);
+    tools.write({ target, prop: "opacity", keys: [{ at: start, value: num(tools.value(target, "opacity", start), 1) }, { at: start + frames, value: 0, ease: "smooth" }] });
+    return;
+  }
+  const children = tools.children(target);
+  if (children.length < 2) throw new Error("group split needs at least two children or into= destinations");
+  const clone = (id: string, as: string, parent: string) => {
+    tools.spawn({ id: as, kind: tools.kind(id), parent, props: Object.fromEntries(Object.entries(tools.props(id)).map(([p, v]) => [p, tools.value(id, p, start) ?? v])) });
+    for (const child of tools.children(id)) clone(child, as + "." + child.split(".").at(-1), as);
+  };
+  for (let i = 0; i < 2; i++) {
+    const id = target + ".part." + i;
+    tools.spawn({ id, kind: "group", parent: tools.parent(target), props: { ...tools.props(target), opacity: 0 } });
+    for (const [j, child] of children.entries()) if (j % 2 === i) clone(child, id + "." + j, id);
+    for (const p of ["x", "y", "rotate", "skew", "scaleX", "scaleY"]) tools.write({ target: id, prop: p, keys: [{ at: start, value: tools.value(target, p, start) ?? (p.startsWith("scale") ? 1 : 0) }] });
+    const x = num(tools.value(target, "x", start), 0);
+    tools.write({ target: id, prop: "x", keys: [{ at: start, value: x }, { at: start + frames, value: x + (i ? 1 : -1) * num(args.spread, 120), ease: "smooth" }] });
+    tools.write({ target: id, prop: "opacity", keys: [{ at: start, value: num(tools.value(target, "opacity", start), 1) }] });
+  }
+  tools.write({ target, prop: "opacity", keys: [{ at: start, value: 0 }] });
 }
 
 export const PARTS: Record<string, Behavior> = {
@@ -147,6 +188,10 @@ export const PARTS: Record<string, Behavior> = {
     const frames = num(args.frames, ctx.theme.moveFrames * 2);
     const curve = ease(args.ease, typeof args.into === "string" ? "smooth" : "overshoot");
     const end = start + frames;
+    if (tools.kind(target) === "group" && featureEnabled("transforms", ctx.features)) {
+      splitGroup(tools, target, start, frames, args);
+      return [];
+    }
     const line = lineOf(tools, target, start);
     const loop = isLoop(line) || !!tools.value(target, "closed", start);
     const random = seeded(num(args.seed, 1));
@@ -161,7 +206,7 @@ export const PARTS: Record<string, Behavior> = {
     tools.write({ target, prop: "opacity", keys: [{ at: start, value: 0 }] });
 
     if (typeof args.into === "string") {
-      const ids = tools.select(args.into);
+      const ids = args.into.split(",").flatMap((pattern) => tools.select(pattern.trim()));
       const self = tools.matrix(target, start) as Mat;
       const toSelf = invert(self);
       const goals = ids.map((id) => ({ id, line: worldOutline(tools, id, start).map((p) => apply(toSelf, p)) }));
@@ -220,6 +265,12 @@ export const PARTS: Record<string, Behavior> = {
     const curve = ease(args.ease, "smooth");
     const end = start + frames;
     const blend = Math.min(8, Math.max(1, Math.round(frames / 3)));
+    if (featureEnabled("transforms", ctx.features) && (tools.kind(whole) === "group" || ids.some((id) => tools.kind(id) === "group"))) {
+      if (ids.includes(whole)) throw new Error("merge destination must differ from its sources");
+      for (const id of ids) transferTree(tools, id, whole, start, frames);
+      tools.write({ target: whole, prop: "opacity", keys: [{ at: 0, value: 0 }, { at: start, value: 0 }, { at: end, value: 1, ease: curve }] });
+      return [];
+    }
     const shape = lineOf(tools, whole, start);
     const self = tools.matrix(whole, start) as Mat;
     const toWhole = invert(self);

@@ -1,3 +1,4 @@
+import type { Handoff } from "../engine/language/continuity.ts";
 /**
  * After the writing: the voice speaks every scene (unless it already did while the agent wrote), every scene is built
  * again on those word times, and the video is laid out, its voice mixed with the music and effects the agent chose,
@@ -42,8 +43,10 @@ export async function voiceAll(ctx: ToolContext): Promise<Spoken[]> {
 export async function finalBuild(ctx: ToolContext, spoken: Spoken[]): Promise<{ placed: Placed[]; broken: Record<string, string[]> }> {
   const placed: Placed[] = [];
   const broken: Record<string, string[]> = {};
+  let previous: Handoff | undefined;
   for (const [i, s] of ctx.draft.script!.scenes.entries()) {
     const c = sceneContext(ctx, s.id)!;
+    c.previous = previous;
     const built = await buildScene(c, ctx.draft.scenes[s.id]!.source!, join(ctx.folder, "build"));
     if (!built.ok || !built.scene) {
       broken[s.id] = built.problems;
@@ -51,7 +54,8 @@ export async function finalBuild(ctx: ToolContext, spoken: Spoken[]): Promise<{ 
       ctx.draft.scenes[s.id]!.looked = false;
       continue;
     }
-    placed.push({ id: s.id, scene: built.scene, theme: built.theme, spoken: spoken[i]!, ...(s.emphasis?.length ? { emphasis: s.emphasis } : {}) });
+    previous = built.handoff;
+    placed.push({ transition: built.transition, id: s.id, scene: built.scene, theme: built.theme, spoken: spoken[i]!, ...(s.emphasis?.length ? { emphasis: s.emphasis } : {}) });
   }
   if (Object.keys(broken).length) {
     delete ctx.draft.finished;

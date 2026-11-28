@@ -1,3 +1,4 @@
+import type { Transition, ContinuousScene } from "../engine/language/continuity.ts";
 /**
  * An Open Sourcebook video as one timeline: each scene of the script is an engine clip of its own, back to back on the voice's
  * clock, then a short end card naming the sources; caption pages come from every word's real time (the pipeline's
@@ -35,6 +36,7 @@ function merged(sources: CardSource[]): CardSource[] {
 }
 
 export interface Placed {
+  transition?: Transition;
   id: string;
   scene: Scene;
   theme: Theme;
@@ -67,7 +69,7 @@ export function layOut(placed: Placed[], style: string, frame: { width: number; 
   let from = 0;
   for (const p of placed) {
     offsets.push(from / FPS);
-    clips.push({ shotId: p.id, type: "engine", from, frames: p.scene.frames, scene: p.scene, theme: p.theme });
+    clips.push({ transition: p.transition ?? (p.scene as ContinuousScene).transition, shotId: p.id, type: "engine", from, frames: p.scene.frames, scene: p.scene, theme: p.theme });
     spans.push({ id: p.id, startMs: Math.round((from / FPS) * 1000), endMs: Math.round(((from + p.scene.frames) / FPS) * 1000) });
     // A pause in the voice is a hold on the video's clock: no caption page runs across it.
     for (const h of p.spoken.holds ?? []) holds.push({ id: `${p.id}.${h.id}`, afterWord: words.length + h.afterWord, start: from / FPS + h.start, seconds: h.seconds });

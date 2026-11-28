@@ -1,4 +1,5 @@
 // Ongoing motion, available to every kit and style. A behavior only writes tracks, so it renders like anything else.
+import { TRANSFORMS } from "../motion/transforms.ts";
 import { EFFECTS } from "../motion/effects.ts";
 import { MOVES } from "../motion/moves.ts";
 import { PARTS } from "../motion/parts.ts";
@@ -30,4 +31,5 @@ export const BEHAVIORS: Record<string, Behavior> = {
   ...MOVES,
   ...PARTS,
   ...EFFECTS,
+  ...TRANSFORMS,
 };

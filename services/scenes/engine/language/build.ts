@@ -1,9 +1,10 @@
+import { carry, handoff, type Handoff, type Transition } from "./continuity.ts";
 // Turns scene language into a scene document, then a scene. Each state is laid out in full, and the difference from the
 // state before becomes the steps: new things enter, things with a known id travel, things no longer listed leave.
 import { BEHAVIORS } from "../core/behaviors.ts";
 import { compile, when } from "../core/compile.ts";
 import type { CompileContext, Ease, Kit, NodeSpec, Props, Scene, SceneDoc, Step, Track, Value } from "../core/types.ts";
-import type { FeatureFlags } from "../core/features.ts";
+import { featureEnabled, type FeatureFlags } from "../core/features.ts";
 import { EASES } from "../core/ease.ts";
 import { evaluate, sample } from "../core/evaluate.ts";
 import type { Resolved } from "../core/types.ts";
@@ -25,6 +26,8 @@ import { ENTERS, parse, parseTime, suggest, type Attrs, type Command, type Docum
 
 export type BuildOptions = {
   ctx: CompileContext;
+  previous?: Handoff;
+  transition?: Transition;
   words?: string[]; // the spoken words, for programs that follow the voice
   assets?: Record<string, string>; // image names the scene may use; nothing else can become an image
   library?: LibraryEntry[];
@@ -65,7 +68,7 @@ export function measureLines(result: Pick<BuildResult, "measures">, fps: number)
 
 // What a program measured while it ran: the numbers it chose to show that its rules did what it claims (`proves`).
 export type ProgramMeasures = { program: string; id: string; proves?: string; series: { name: string; at: number; value: number }[] };
-export type BuildResult = { problems: Problem[]; doc?: SceneDoc; scene?: Scene; truth?: { id: string; kind: string; steps: string[]; drawn?: string }[]; measures?: ProgramMeasures[]; notes?: string[]; stats: { states: number; parts: number; programs: number; programMs: number } };
+export type BuildResult = { handoff?: Handoff; transition?: Transition; problems: Problem[]; doc?: SceneDoc; scene?: Scene; truth?: { id: string; kind: string; steps: string[]; drawn?: string }[]; measures?: ProgramMeasures[]; notes?: string[]; stats: { states: number; parts: number; programs: number; programMs: number } };
 type Live = { kind: string; parent?: string; props: Props; alive: boolean; line: number };
 
 const STATE_ENTERS = ["fade", "draw", "pop", "none"];
@@ -243,6 +246,10 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   const held = expandHolds(written, holdMoments(opts.holds, ctx));
   const source = held.source;
   const { doc, problems } = parse(source, kitNames);
+  const featureFlags = { ...ctx.features, ...opts.features };
+  const carryState = doc.states.find((s) => s.carry);
+  if (carryState && !featureEnabled("continuity", featureFlags)) problems.push({ line: carryState.line, message: "carry needs the continuity feature" });
+  for (const s of doc.states) if (s.carry && s.cut) problems.push({ line: s.line, message: "Choose carry or cut for a state" });
   problems.unshift(...held.problems, ...unlabeledTotals(doc), ...stackedColumns(doc));
   const stats = { states: doc.states.length, parts: 0, programs: 0, programMs: 0 };
   const notes: string[] = [];
@@ -2119,7 +2126,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
 
   const sceneDoc: SceneDoc = { background: doc.background ?? "paper", steps };
   try {
-    const scene = pin(settle(compile(sceneDoc, kitCtx)), pins, ctx);
+    const transition = featureEnabled("continuity", featureFlags) ? opts.transition ?? (doc.states[0]?.carry ? { mode: "carry" as const, frames: Number(doc.states[0].attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
+    const scene = carry(pin(settle(compile(sceneDoc, kitCtx)), pins, ctx), opts.previous, transition ?? { mode: "cut" }, featureFlags);
     if (heldAt.length) scene.held = heldAt;
     const fonts = keyOf(opts.measure);
     if (fonts) scene.measure = fonts;
@@ -2189,7 +2197,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         return [];
       }
     });
-    return { problems: [], doc: sceneDoc, scene, ...(truth.length ? { truth } : {}), ...(measured.length ? { measures: measured } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}), stats };
+    return { problems: [], doc: sceneDoc, scene, handoff: handoff(scene), ...(transition ? { transition } : {}), ...(truth.length ? { truth } : {}), ...(measured.length ? { measures: measured } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}), stats };
   } catch (e) {
     return { problems: [{ line: 0, message: `The scene could not be built: ${(e as Error).message}` }], doc: sceneDoc, stats };
   }
