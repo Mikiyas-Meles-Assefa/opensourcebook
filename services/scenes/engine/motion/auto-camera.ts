@@ -124,6 +124,9 @@ export function planAutoCamera(doc: SceneDoc, ctx: CompileContext, style: AutoCa
     }
     return box;
   };
+  // A box sits within a view's framed margin, or shows in the view at all.
+  const inside = (box: CameraBounds, v: CameraView) => (box.x0 - v.panX) * v.zoom >= -ctx.width * 0.42 && (box.x1 - v.panX) * v.zoom <= ctx.width * 0.42 && (box.y0 - v.panY) * v.zoom >= -ctx.height * 0.42 && (box.y1 - v.panY) * v.zoom <= ctx.height * 0.42;
+  const overlaps = (box: CameraBounds, v: CameraView) => (box.x1 - v.panX) * v.zoom > -ctx.width / 2 && (box.x0 - v.panX) * v.zoom < ctx.width / 2 && (box.y1 - v.panY) * v.zoom > -ctx.height / 2 && (box.y0 - v.panY) * v.zoom < ctx.height / 2;
   let view = cameraProps(ctx) as CameraView;
   let available = 0;
   const changes: Step[] = [];
@@ -138,10 +141,19 @@ export function planAutoCamera(doc: SceneDoc, ctx: CompileContext, style: AutoCa
     const until = pullback ? returnAt : last;
     const box = envelope(ids, at, until);
     if (!box) continue;
-    const next = frameCameraBounds(box, ctx, maxZoom);
-    const fits = (box.x0 - view.panX) * view.zoom >= -ctx.width * 0.42 && (box.x1 - view.panX) * view.zoom <= ctx.width * 0.42 && (box.y0 - view.panY) * view.zoom >= -ctx.height * 0.42 && (box.y1 - view.panY) * view.zoom <= ctx.height * 0.42;
-    if (next.zoom > view.zoom && next.zoom / view.zoom < 1 + gain) next.zoom = view.zoom;
-    if (fits && next.zoom <= view.zoom * (1 + gain)) continue;
+    let next = frameCameraBounds(box, ctx, maxZoom);
+    const closer = next.zoom > view.zoom * (1 + gain);
+    if (inside(box, view) && !closer) continue;
+    if (!closer) {
+      // Not a push-in: travel to the arrival at the zoom already set, and when it is too big for that, step back to
+      // keep what is in view together with it. Framing the arrival alone would crop out the subject that stays.
+      const travel = { panX: next.panX, panY: next.panY, zoom: view.zoom };
+      if (inside(box, travel)) next = travel;
+      else {
+        const shown = new Set([...ids, ...[...samples[at]!.entries()].filter(([, b]) => overlaps(b, view)).map(([id]) => id)]);
+        next = frameCameraBounds(envelope(shown, at, until) ?? box, ctx, maxZoom);
+      }
+    }
     changes.push({ at, move: { frames: move, ease }, set: { camera: next } });
     view = next;
     available = at + move + spacing;

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featureEnabled } from "../core/features.ts";
 import { styleNames, themeFrom, themeOf } from "../render/theme.ts";
-import { resolveWorld, worldOf, worldText, type StyleWorld } from "./world.ts";
+import { cameraStyleOf, pointingOf, resolveWorld, worldOf, worldText, type StyleWorld } from "./world.ts";
 
 const FLAGSHIP = ["whiteboard", "blueprint", "flat", "documentary"] as const;
 const fileOf = (name: string) => JSON.parse(readFileSync(new URL(`../../styles/${name}.json`, import.meta.url), "utf8"));
@@ -154,4 +154,31 @@ test("style engine code stays generic and never hardcodes flagship style names",
       assert.doesNotMatch(code, new RegExp(`["'\`]${name}["'\`]`), `${file} must not hardcode "${name}"`);
     }
   }
+});
+
+test("pointingOf gives the world's pointing only while worlds are on, and a plain style's own pointing always", () => {
+  for (const name of FLAGSHIP) {
+    const t = themeFrom(name);
+    assert.deepEqual(pointingOf(t, { styleWorlds: true }), t.design.world!.pointing, name);
+    assert.equal(pointingOf(t, { styleWorlds: false }), undefined, name);
+    assert.equal(pointingOf(t, undefined, { SCENES_DISABLE: "styleWorlds" }), undefined, name);
+  }
+  const plain = { design: { pointing: { mode: "dim" as const } } } as Parameters<typeof pointingOf>[0];
+  assert.deepEqual(pointingOf(plain, { styleWorlds: false }), { mode: "dim" });
+  assert.deepEqual(pointingOf(plain, { styleWorlds: true }), { mode: "dim" });
+  assert.equal(pointingOf(undefined), undefined);
+});
+
+test("cameraStyleOf turns the world's zoom ratio into the planner's fractional gain and keeps the rest", () => {
+  assert.equal(cameraStyleOf(undefined), undefined);
+  for (const name of FLAGSHIP) {
+    const camera = themeFrom(name).design.world!.camera;
+    const style = cameraStyleOf(themeFrom(name).design.world)!;
+    assert.ok(Math.abs(style.minZoomGain! - (camera.minZoomGain! - 1)) < 1e-9, name);
+    assert.ok(style.minZoomGain! >= 0 && style.minZoomGain! < 1, name);
+    for (const key of ["feel", "holdFrames", "zoomGapFrames", "endPullback", "maxZoom", "moveFrames"] as const) assert.equal(style[key], camera[key], `${name} ${key}`);
+  }
+  const world = sampleWorld();
+  delete world.camera.minZoomGain;
+  assert.equal("minZoomGain" in cameraStyleOf(world)!, false);
 });

@@ -164,3 +164,24 @@ test("planning preserves author steps and a second pass preserves generated came
   assert.equal(planned.steps[0], doc.steps[0]);
   assert.equal(planAutoCamera(planned, context()), planned);
 });
+
+test("a later arrival that needs no push-in is reached by travel at the zoom already set", () => {
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 200, 300, 60, 50)] }, { at: 100, enter: "none", add: [image("b", 800, 300, 60, 50)] }] };
+  const shots = moves(planAutoCamera(doc, context(), { endPullback: false }));
+  assert.equal(shots.length, 2);
+  assert.equal(shots[0]!.set!.camera!.zoom, 3);
+  assert.deepEqual(shots[1]!.set!.camera, { panX: 800, panY: 300, zoom: 3 });
+});
+
+test("an arrival too big for the current zoom steps back to keep what is in view with it", () => {
+  const ctx = context();
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 200, 300, 60, 50)] }, { at: 100, enter: "none", add: [image("b", 500, 300, 300, 200)] }] };
+  const planned = planAutoCamera(doc, ctx, { endPullback: false });
+  const shots = moves(planned);
+  assert.equal(shots.length, 2);
+  const back = shots[1]!.set!.camera!;
+  assert.ok(Number(back.zoom) < 3);
+  assert.ok(Math.abs(Number(back.panX) - 410) < 1e-9, `panX ${back.panX}`);
+  // Both the subject that stays and the new arrival are framed, not just the arrival.
+  for (const frame of [140, 359]) assertInside(planned, ctx, frame);
+});

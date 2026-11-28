@@ -6,6 +6,7 @@
  * references) are files it opens when it wants them. Then the turn's prompt: the video asked for and its passages.
  */
 import { languagePrompt, leansText } from "../engine/language/author.ts";
+import { worldText } from "../engine/style/world.ts";
 import { themeFrom } from "../engine/render/theme.ts";
 import { sceneBuildOptions } from "../pipeline/stages/scene.ts";
 import type { ExtraSkill, VideoRequest } from "./request.ts";
@@ -204,7 +205,7 @@ export function turnPrompt(request: VideoRequest, styles: Style[], revise?: stri
     `Frame: ${request.frame.width} by ${request.frame.height}${request.frame.height > request.frame.width ? ", a phone held upright" : ""}.`,
     request.style === "auto"
       ? `Style: yours to pick, and no style is the default. Read what each looks like and suits, pick the one that fits this subject and its viewer best, and give its id as style in about_video. The styles:\n${styles.map((s) => `- ${s.id} (${s.label}): ${s.description}`).join("\n")}`
-      : `Style: ${request.style}. ${allStyles().find((s) => s.id === request.style)?.description ?? ""}${artOf(request.style)}${leansText(themeFrom(request.style))}`,
+      : `Style: ${request.style}. ${allStyles().find((s) => s.id === request.style)?.description ?? ""}${artOf(request.style)}${leansText(themeFrom(request.style))}${worldText(themeFrom(request.style)) ? ` ${worldText(themeFrom(request.style))}` : ""}`,
     `Passages (${folder ? "what was read from the sources; read the real files in ../sources/ yourself" : "read them with read_passages"}):\n${request.passages.map((p) => `- ${p.id}: ${p.sourceTitle}${p.locator ? `, ${p.locator}` : ""} (${p.text.length} characters): "${p.text.trim().replace(/\s+/g, " ").slice(0, 120)}…"`).join("\n")}`,
   ];
   if (remake) lines.push(remakeText(remake));

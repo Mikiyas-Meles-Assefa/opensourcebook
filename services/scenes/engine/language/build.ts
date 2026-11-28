@@ -16,6 +16,8 @@ import { estimate, graphPositions, layout, TEXT_SIZE, MIN_CONTRAST, readableOn, 
 import { bestOn, colorOf, isRole, readability, roleLook, styleHas } from "../core/roles.ts";
 import { contrast } from "../style/color.ts";
 import { dimColor } from "../style/design.ts";
+import { cameraStyleOf, pointingOf, worldOf } from "../style/world.ts";
+import { planAutoCamera } from "../motion/auto-camera.ts";
 import { expandHolds, holdMoments, type HoldTime } from "./holds.ts";
 import { keywordSteps, type Keyword, type Lettering } from "./keywords.ts";
 import type { LibraryEntry } from "./library.ts";
@@ -2126,22 +2128,38 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   }
   for (const [m, tracks] of byMount) kitsMade.behaviors![`program.${m}`] = () => tracks;
 
+  const world = worldOf(ctx.theme, featureFlags);
+  const defaultPointMode = pointingOf(ctx.theme, featureFlags)?.mode;
   if (
     featureEnabled("pointing", featureFlags) &&
     !steps.some((s) => s.at === 0 && s.set?.camera) &&
-    steps.some((s) => s.play?.some((p) => p.behavior === "point" && (p.args?.mode ?? ctx.theme.design?.pointing?.mode) === "zoom"))
+    steps.some((s) => s.play?.some((p) => p.behavior === "point" && (p.args?.mode ?? defaultPointMode) === "zoom"))
   ) {
     steps.unshift({ at: 0, set: { camera: {} } });
   }
 
   const sceneDoc: SceneDoc = { background: doc.background ?? "paper", steps };
-  if (opts.keywords && featureEnabled("movingType", featureFlags)) {
+  if (opts.keywords && featureEnabled("movingType", featureFlags) && world?.text.keywords?.show !== false) {
     const { words: kwWords, lettering, box } = opts.keywords;
-    sceneDoc.steps.push(...keywordSteps(kwWords, kitCtx, lettering, box));
+    const limit = world?.text.keywords?.maxPerScene;
+    const chosen = limit !== undefined ? kwWords.slice(0, Math.max(0, limit)) : kwWords;
+    sceneDoc.steps.push(...keywordSteps(chosen, kitCtx, lettering, box));
   }
   try {
-    const transition = featureEnabled("continuity", featureFlags) ? opts.transition ?? (doc.states[0]?.carry ? { mode: "carry" as const, frames: Number(doc.states[0].attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
-    const scene = carry(pin(settle(compile(sceneDoc, kitCtx)), pins, ctx), opts.previous, transition ?? { mode: "cut" }, featureFlags);
+    const worldTransition =
+      featureEnabled("continuity", featureFlags) &&
+      opts.previous &&
+      !doc.states[0]?.cut &&
+      !doc.states[0]?.carry &&
+      world?.transition &&
+      (world.transition.mode === "continuous" || world.transition.mode === "carry" || world.transition.neverCut)
+        ? { mode: "carry" as const, frames: world.transition.frames ?? ctx.theme.moveFrames * 2 }
+        : undefined;
+    const transition = featureEnabled("continuity", featureFlags)
+      ? opts.transition ?? (doc.states[0]?.carry ? { mode: "carry" as const, frames: Number(doc.states[0].attrs.move ?? ctx.theme.moveFrames * 2) } : worldTransition)
+      : undefined;
+    const compiledDoc = featureEnabled("autoCamera", featureFlags) ? planAutoCamera(sceneDoc, kitCtx, cameraStyleOf(world)) : sceneDoc;
+    const scene = carry(pin(settle(compile(compiledDoc, kitCtx)), pins, ctx), opts.previous, transition ?? { mode: "cut" }, featureFlags);
     if (heldAt.length) scene.held = heldAt;
     const fonts = keyOf(opts.measure);
     if (fonts) scene.measure = fonts;

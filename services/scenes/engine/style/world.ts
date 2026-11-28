@@ -321,6 +321,26 @@ export function worldOf(
 }
 
 /**
+ * The style's default way of pointing. A world fills `design.pointing` when the style is read, so with worlds
+ * switched off a style with a world points the plain way rather than its world's.
+ */
+export function pointingOf(theme: Pick<Theme, "design"> | undefined, features?: Partial<FeatureFlags>, env?: FeatureEnv): PointingStyle | undefined {
+  const design = theme?.design;
+  if (design?.world && !worldOf(theme, features, env)) return undefined;
+  return design?.pointing;
+}
+
+/**
+ * The world's camera as the camera planner reads it. A world states its push-in as a ratio of zooms (1.25 is a
+ * quarter closer); the planner reads the fraction over the current zoom.
+ */
+export function cameraStyleOf(world: StyleWorld | undefined): (Omit<WorldCamera, "feel"> & { feel?: string }) | undefined {
+  if (!world) return undefined;
+  const { minZoomGain, ...rest } = world.camera;
+  return minZoomGain === undefined ? rest : { ...rest, minZoomGain: minZoomGain - 1 };
+}
+
+/**
  * Ultra-concise one-line summary of the active style world (<= 250 bytes), or "" when disabled/absent.
  * Safe for prompt hooks with strict byte budgets.
  */

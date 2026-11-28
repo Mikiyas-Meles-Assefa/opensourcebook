@@ -18,7 +18,7 @@ export function pointingMode(value: unknown, style: PointingStyle = {}): Pointin
 export function point(a: Parameters<Behavior>[0], style: PointingStyle = {}): Track[] {
   const { ctx, tools, target, start, args } = a;
   if (!featureEnabled("pointing", ctx.features)) return [];
-  const mode = pointingMode(args.mode, style);
+  let mode = pointingMode(args.mode, style);
   const frames = Math.max(1, Math.round(num(args.frames, ctx.theme.moveFrames)));
   const color = args.color ?? style.color ?? "accent";
   const tracks: Track[] = [];
@@ -41,6 +41,13 @@ export function point(a: Parameters<Behavior>[0], style: PointingStyle = {}): Tr
     return tracks;
   }
   const leaves = tree(target).filter((id) => tools.kind(id) !== "group");
+  // A label writes the target's own words; a text target keeps them in its lines.
+  const text = mode === "label" ? str(args.text, str(tools.value(target, "text", start), "") || leaves.filter((id) => tools.kind(id) === "text").map((id) => str(tools.value(id, "text", start), "")).filter(Boolean).join(" ")) : "";
+  if (mode === "label" && !text) {
+    if (args.mode !== undefined) throw new Error("point label needs text= or a text target");
+    // The style's own way has nothing to write here, so the part is redrawn in the accent instead.
+    mode = "redraw";
+  }
   const outline = leaves.flatMap((id) => worldOutline(tools, id, start));
   if (!outline.length) return [];
   const cameraBack = mode === "zoom" && tools.has("camera") ? invert(tools.matrix("camera", start) as Mat) : undefined;
@@ -58,8 +65,6 @@ export function point(a: Parameters<Behavior>[0], style: PointingStyle = {}): Tr
     move(node.id, "drawn", 0, 1);
   };
   if (mode === "label") {
-    const text = str(args.text, str(tools.value(target, "text", start), ""));
-    if (!text) throw new Error("point label needs text= or a text target");
     const look = ctx.theme.roles?.label;
     const size = Math.min(ctx.width, ctx.height) * (look?.size ?? 0.04);
     const font = ctx.theme.fonts[look?.font ?? "body"] ?? ctx.theme.fonts.body;
@@ -70,7 +75,7 @@ export function point(a: Parameters<Behavior>[0], style: PointingStyle = {}): Tr
     // Trace the real paths; a text/image uses its framing outline.
     for (const [i, leaf] of leaves.entries()) reveal({ id: `${id}.${i}`, kind: "path", props: { screen: 1, points: worldOutline(tools, leaf, start).flat(), stroke: color, strokeWidth: num(args.width, ctx.theme.design?.elements.pointer.width ?? 6), fill: "none", drawn: 0 } });
   } else {
-    const grow = num(args.grow, 1.6);
+    const grow = num(args.grow, style.grow ?? 1.6);
     const x = num(args.x, b.cx < ctx.width / 2 ? ctx.width * 0.75 : ctx.width * 0.25);
     const y = num(args.y, b.cy);
     // Snapshot primitives, including their world transforms: copies remain crisp vectors/text.

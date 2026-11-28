@@ -11,6 +11,7 @@ import { bundled } from "../../engine/render/bundle.ts";
 import { evaluate } from "../../engine/core/evaluate.ts";
 import type { CompileContext, Kit, Resolved, Scene, Theme } from "../../engine/core/types.ts";
 import { KITS } from "../../engine/kits/index.ts";
+import { figureKitWithAssets } from "../../engine/kits/figure.ts";
 import { mathKit } from "../../engine/kits/math.ts";
 import { stepLines } from "../../engine/kits/steps.ts";
 import { numbered, reviewText, truthKinds } from "../../engine/language/author.ts";
@@ -166,8 +167,11 @@ export function sceneContext(p: Project, theme: Theme = themeFrom(p.input.style)
 
 // Build options for this project's scene. `assets` maps asset names to an image source the renderer can load.
 // Words are measured in the style's real fonts, so what is laid out is what the renderer draws.
-export function sceneBuildOptions(p: Project, assets: Record<string, string> = {}, toolbox?: Toolbox, features?: Partial<FeatureFlags>): BuildOptions {
+export function sceneBuildOptions(p: Project, assets: Record<string, string> = {}, toolbox?: Toolbox, features?: Partial<FeatureFlags>, figures: Record<string, unknown> = {}): BuildOptions {
   const ctx = sceneContext(p, themeFrom(p.input.style), toolbox, features);
+  if (Object.keys(figures).length > 0) {
+    ctx.kits = ctx.kits?.map((kit) => (kit.name === "figure" ? figureKitWithAssets(figures) : kit));
+  }
   return { ctx, words: p.narration!.words.map((w) => w.text), assets, library: loadLibrary(), seed: 11, measure: fontMeasure(ctx.theme), holds: holdsOf(p), features: ctx.features };
 }
 
