@@ -7,7 +7,7 @@ Repository: https://github.com/Mikiyas-Meles-Assefa/opensourcebook
 
 ## What is true today
 
-- Made and used on a Mac. The Linux and Windows installs are written and not proven yet.
+- Made and used on a Mac; the Mac desktop app works on Apple Silicon. Windows and Linux desktop builds are in beta and have not been tried on those systems.
 - The making is done by the coding agent the person already has: Claude Code, Codex, Antigravity, Cursor, GitHub Copilot or OpenCode. Used most with Claude Code and Codex.
 - No API key is needed on a plan. A Gemini, DeepSeek or OpenRouter key works for chat, flashcards and quizzes; a provider connected in OpenCode works for everything.
 - Every cite is checked word for word against the source.
@@ -15,6 +15,16 @@ Repository: https://github.com/Mikiyas-Meles-Assefa/opensourcebook
 - A video's sound and audio need a voice: a key for a voice service, or a free voice installed on the computer.
 
 ## Install
+
+Desktop app downloads (unsigned; Windows and Linux are in beta):
+
+- [Download for Mac (Apple Silicon, .dmg)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-mac-arm64.dmg)
+- [Download for Windows (beta, .exe)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-win-x64.exe)
+- [Download for Linux (beta, .AppImage)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-linux-x64.AppImage)
+
+First open: on Mac, if macOS says “Apple could not verify…”, click Done, then System Settings → Privacy & Security → Open Anyway. On Windows, if it says “Windows protected your PC”, click More info → Run anyway. On Linux, make the .AppImage executable with `chmod +x Open-Sourcebook-linux-x64.AppImage`, then open it.
+
+Or install with one line:
 
 - Mac or Linux: `curl -fsSL https://opensourcebook.app/install | sh`
 - Windows (PowerShell): `irm https://opensourcebook.app/install.ps1 | iex`

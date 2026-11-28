@@ -1,5 +1,7 @@
 # The one-line install
 
+The site also offers desktop downloads from the latest GitHub release. Their filenames follow `desktop/scripts/package.ts`; unsigned first-open instructions stay visible beside the buttons. Windows and Linux desktop builds are beta and have not been tried on those systems.
+
 A person who has never used a terminal pastes one line, once, and Open Sourcebook is on their computer and open in their browser.
 
 - Mac and Linux: `curl -fsSL https://opensourcebook.app/install | sh`
@@ -21,6 +23,7 @@ This folder holds everything that makes those lines work. Nothing here is used b
 | `site/index.html` | The page a person sees. One file, with its styles and script inside it, and no requests to anywhere else. It shows the line for the visitor's system and works with scripts off. |
 | `site/_headers` | Tells the host to send the two scripts as plain text with a short cache time, and to check for a newer page each time. |
 | `test/try.sh` | Tries the whole line for real in a throwaway home: installs from a local archive and a local package, checks that the four programs answer, runs the line again, and stops it. |
+| `test/site.test.mjs` | Checks the desktop download filenames against the packager, local asset links, unsigned instructions and install controls without a browser or deployment (`node --test install/test/site.test.mjs` from the repo root). |
 | `test/script.sh` | Tries `site/install` by itself against a stand-in package: which Node it picks, the checksum, the PATH line, the failure sentences. |
 | `../.github/workflows/install.yml` | Runs the package's tests, then the line on a bare Linux with no Node and no ffmpeg, and the Windows line in Windows PowerShell 5.1. |
 | `README.md` | This file. |
