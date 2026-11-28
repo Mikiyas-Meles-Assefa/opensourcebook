@@ -25,7 +25,7 @@ This is the usual order for making an Open Sourcebook video, and why each step i
 
 These come from Open Sourcebook itself, not from taste:
 
-- Everything said stands on the passages. Every beat cites at least one passage with a quote copied word for word (only spaces may differ). The web and pictures can show what things look like; what the video claims comes from the passages.
+- Everything said stands on the sources. A beat may cite the passage it stands on with a short quote copied word for word, as a trail; it is not required. The web and pictures can show what things look like; what the video claims comes from the sources.
 - Ids like `s2` or `p1` never appear in anything said or shown.
 - Each beat is cut to from the one before, so every scene starts with a plain state at `@0`, and that first state is on screen from the beat's first frame.
 - The narration is burned in as captions in a band near the bottom of the frame, which the engine keeps clear.

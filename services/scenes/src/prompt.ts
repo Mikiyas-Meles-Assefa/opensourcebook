@@ -52,9 +52,14 @@ export function systemPrompt(workspace?: "files" | "full" | boolean, extra: read
   const access = workspace === true ? "full" : workspace || undefined;
   // With `beside`, the job folder around it is open to read (docs/JOB-FOLDER.md): where its note is, nothing more.
   const around = beside ? " It sits in this video's job folder, one level up (`..`), which you can read but not change: `../README.md` says what is there, the sources and what was read from them." : "";
+  // With its shell and the job folder around it, it is told plainly that the person's real files are there to work on,
+  // and how what it makes gets into the video; how it does that is its own call.
+  const sources = beside
+    ? " The person's real files are linked in `../sources/`: read them yourself, the way you read any file, the PDFs, pictures, slides and recordings. Use them however this video needs: look at a page, crop a real figure, read the text off a scan, rebuild a chart from its numbers, make a picture with whatever this computer has installed. This folder is yours for that scratch work: notes, drafts, crops, scripts. Hand a picture over with save_image (`from=work/FILE`), saying where it came from in `source` so it is credited."
+    : "";
   const folder =
     access === "full"
-      ? `\n\n# Your folder\nYour current folder is this video's own. Your own tools work there: your shell, files, web search and fetch, walled in to that folder and the web.${around}`
+      ? `\n\n# Your folder\nYour current folder is this video's own. Your own tools work there: your shell, files, web search and fetch. You write only in this folder; the rest of this computer is closed to your writes.${around}${sources}`
       : access === "files"
         ? `\n\n# Your folder\nYour current folder is this video's own. Your own file tools work there${beside ? "" : " and only there"}: read, write, edit and search files, and keep notes. You have no shell and no web of your own in this turn; everything else goes through Open Sourcebook's tools.${around}`
         : "";
@@ -75,7 +80,7 @@ ${skillIndex(extra)}`;
 ${skillsPart}${folder}
 
 # What Open Sourcebook needs
-- Every beat stands on the passages: at least one cite with a quote copied word for word (only spaces may differ). Say nothing the passages do not support.
+- Say nothing the sources do not support. A beat may cite the passage it stands on, with a short quote copied word for word, as a trail; it is not required.
 - Never put ids like s2 or p1 in anything said or shown.
 - Each beat is cut to from the one before: every scene starts with a plain state at @0, on screen from the beat's first frame.
 - The narration is burned in as captions in a band near the bottom of the frame, which the engine keeps clear.
@@ -168,7 +173,7 @@ function artOf(style: string): string {
  * what exists; on a polish turn, a fresh viewer's notes on the finished video with the beats as they stand (src/review.ts);
  * on a remake, the beat the person asked to be made again and their note.
  */
-export function turnPrompt(request: VideoRequest, styles: Style[], revise?: string[], carry?: CarryOn, polish?: string, remake?: RemakeTurn): string {
+export function turnPrompt(request: VideoRequest, styles: Style[], revise?: string[], carry?: CarryOn, polish?: string, remake?: RemakeTurn, folder = false): string {
   const lines = [
     `Make the video "${request.title}".`,
     request.brief ? `Brief: ${request.brief}` : "",
@@ -181,7 +186,7 @@ export function turnPrompt(request: VideoRequest, styles: Style[], revise?: stri
     request.style === "auto"
       ? `Style: yours to pick, and no style is the default. Read what each looks like and suits, pick the one that fits this subject and its viewer best, and give its id as style in about_video. The styles:\n${styles.map((s) => `- ${s.id} (${s.label}): ${s.description}`).join("\n")}`
       : `Style: ${request.style}. ${allStyles().find((s) => s.id === request.style)?.description ?? ""}${artOf(request.style)}${leansText(themeFrom(request.style))}`,
-    `Passages (read them with read_passages):\n${request.passages.map((p) => `- ${p.id}: ${p.sourceTitle}${p.locator ? `, ${p.locator}` : ""} (${p.text.length} characters): "${p.text.trim().replace(/\s+/g, " ").slice(0, 120)}…"`).join("\n")}`,
+    `Passages (${folder ? "what was read from the sources; read the real files in ../sources/ yourself" : "read them with read_passages"}):\n${request.passages.map((p) => `- ${p.id}: ${p.sourceTitle}${p.locator ? `, ${p.locator}` : ""} (${p.text.length} characters): "${p.text.trim().replace(/\s+/g, " ").slice(0, 120)}…"`).join("\n")}`,
   ];
   if (remake) lines.push(remakeText(remake));
   if (carry) lines.push(carryOnText(request, carry));
@@ -193,5 +198,8 @@ export function turnPrompt(request: VideoRequest, styles: Style[], revise?: stri
   }
   return lines.filter(Boolean).join("\n\n");
 }
+
+/** What Open Sourcebook's tools are, in one line; with `folder` the agent reads the sources itself, so read_passages is not among them. */
+export const instructionsFor = (folder: boolean) => (folder ? INSTRUCTIONS.replace("read_passages, ", "") : INSTRUCTIONS);
 
 export const INSTRUCTIONS = "Open Sourcebook's tools for making one video: read_passages, read_skill, about_video, write_beat, look, render, watch, viewer_report, sound, find_piece and save_piece for the shelf of ready-made pieces, and finish to end; and, when listed, the tools for finding, making and keeping pictures.";

@@ -91,17 +91,19 @@ test("read_skill reads a skill or one of its files, the scene language written f
   assert.match(unknown.text, /teaching\/references\/craft\.md/);
 });
 
-test("about_video says what the video is; write_beat refuses a misquote, then takes each beat and gives every word's number and time", async () => {
+test("about_video says what the video is; write_beat takes a misquoted beat with the cite left out and noted, then takes each beat and gives every word's number and time", async () => {
   const about = await callTool("about_video", { title: script.title, idea: script.idea, style: "flat", styleWhy: "a lesson" }, ctx);
   assert.equal(about.isError, undefined, about.text);
   assert.match(about.text, /Style: flat \(your pick\)/);
   assert.equal(ctx.draft.style, "flat");
   const wrong = structuredClone(script.scenes[0]!);
   wrong.cites[0]!.quote = "a heavy load is easy";
-  const refused = await callTool("write_beat", wrong, ctx);
-  assert.equal(refused.isError, true);
-  assert.match(refused.text, /s1 was not taken[\s\S]*the quote "a heavy load is easy" is not word for word in p1/);
-  const first = await callTool("write_beat", beat(0), ctx);
+  const taken = await callTool("write_beat", wrong, ctx);
+  assert.equal(taken.isError, undefined, taken.text);
+  assert.match(taken.text, /a cite left out: the quote "a heavy load is easy" is not word for word in p1/);
+  assert.deepEqual(ctx.draft.script!.scenes[0]!.cites, []);
+  // The same beat written again, now with its cite right: it takes s1's place.
+  const first = await callTool("write_beat", beat(0, { beat: "s1" }), ctx);
   assert.equal(first.isError, undefined, first.text);
   assert.match(first.text, /@0 A \d\.\d  @1 lever \d\.\d  @2 is/);
   assert.match(first.text, /No picture yet/);

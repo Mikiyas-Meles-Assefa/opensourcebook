@@ -207,7 +207,7 @@ export function stepNumber(draft: Draft, id: string): string {
 
 const readPassages: Tool = {
   name: "read_passages",
-  description: "Read the full text of passages by id. The video must stand on these words: every scene cites at least one of them word for word.",
+  description: "Read the full text of passages by id: what the video stands on. A scene may cite one with a short quote copied word for word.",
   inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, description: "Passage ids from the list you were given." } }, required: ["ids"] },
   async run(input, ctx) {
     const ids = Array.isArray(input.ids) ? input.ids.map(String) : [];
@@ -345,7 +345,7 @@ const writeBeat: Tool = {
       beat: { type: "string", description: "The beat to change, as the answers name it (s1, s2, …). Leave out to add a new one." },
       after: { type: "string", description: "For a new beat: the beat it comes after, or start. Else it goes at the end." },
       narration: { type: "string", description: "What the voice says in this beat, with [pause N] where it waits for the picture." },
-      cites: { type: "array", items: { type: "object", properties: { passageId: { type: "string" }, quote: { type: "string" } }, required: ["passageId", "quote"] }, description: "The passages this beat stands on, each with a quote copied word for word." },
+      cites: { type: "array", items: { type: "object", properties: { passageId: { type: "string" }, quote: { type: "string" } }, required: ["passageId", "quote"] }, description: "Optional: the passages this beat stands on, each with a short quote copied word for word, as a trail. One that doesn't match is left out, never a reason to refuse the beat." },
       visual: { type: "string", description: "What is on screen, in plain words, for someone who cannot see it." },
       onScreenText: { type: "array", items: { type: "string" }, description: "The few words drawn on screen, if any." },
       emphasis: { type: "array", items: { type: "string" }, description: "Words of this beat's narration the captions light in the accent color as they are said, or none." },
@@ -1051,7 +1051,13 @@ export function unfinished(draft: Draft): string[] {
 export const TOOLS: Tool[] = [readPassages, readSkillTool, aboutVideo, writeBeat, look, render, watch, viewerReport, sound, finish, ...SHELF_TOOLS];
 
 /** The video tools, then the toolbox's tools this computer can run. */
-export const listing = (toolbox?: PictureToolbox) => [...TOOLS, ...boxTools(toolbox)].map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+/**
+ * The tools a video's turn is given. With `folder`, the agent reads the job folder itself (the real files in
+ * `../sources/`, the passages with their ids in `../extracted/`), so read_passages is left out: its own reader is the
+ * one way in, and it opens far more than text.
+ */
+export const listing = (toolbox?: PictureToolbox, folder = false) =>
+  [...TOOLS.filter((t) => !(folder && t.name === "read_passages")), ...boxTools(toolbox)].map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
 
 export async function callTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolAnswer> {
   const tool = TOOLS.find((t) => t.name === name) ?? boxTools(ctx.toolbox).find((t) => t.name === name) ?? (BOX_TOOLS.some((t) => t.name === name) ? { run: async () => fail(`${name} can't run on this computer now.`) } : undefined);

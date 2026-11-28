@@ -85,7 +85,7 @@ const jobs = new Jobs({
   ...(Number.isFinite(minutes) && minutes >= 2 ? { turnMinutes: minutes } : {}),
   ...(idle !== undefined && Number.isFinite(idle) && (idle === 0 || idle >= 5) ? { idleMinutes: idle } : {}),
   toolbox,
-  // The agent's own tools in a boxed folder of each video, where the connector has the box; off with SCENES_AGENT_WORKSPACE=off.
+  // The agent's own tools in a folder of each video, as far as the connector can hold them there (its own lock, else the box); off with SCENES_AGENT_WORKSPACE=off.
   workspace: env.SCENES_AGENT_WORKSPACE?.trim() !== "off",
   // The skills' pages that bear on every video, given whole at the start; SCENES_AGENT_KNOWLEDGE=index gives the index alone.
   knowledge: knowledgeFromEnv(env),

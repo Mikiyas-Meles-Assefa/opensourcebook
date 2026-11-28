@@ -20,7 +20,7 @@ import { join, relative, sep } from "node:path";
 import { readLimit, type AgentProblem, type Connector, type LimitReset } from "./connector.ts";
 import { BESIDE_WORK, copyToLibrary, KEEP, toRemove, writeJobFolder, type Keep } from "./folder.ts";
 import { finalBuild, renderVideo, voiceAll } from "./produce.ts";
-import { forVideo, INSTRUCTIONS, systemPrompt, turnPrompt } from "./prompt.ts";
+import { forVideo, instructionsFor, systemPrompt, turnPrompt } from "./prompt.ts";
 import { writeSkills } from "./skills.ts";
 import { tokens } from "./knowledge.ts";
 import { makingText, type Making } from "./making.ts";
@@ -690,16 +690,17 @@ export class Jobs {
     const system = systemPrompt(work ? (status.access ?? "full") : undefined, job.request.skills ?? [], this.o.knowledge !== false ? { video, style, open: job.request.style === "auto" && !draft.style } : undefined, !!beside);
     // A remake's ask goes with every writing turn of it (a carry-on too), never with a polish, a repair or a revise.
     const remake = job.remake && !polish && !repair && !revise ? { beat: job.remake.beat, ...(job.remake.note ? { note: job.remake.note } : {}), draft } : undefined;
-    const prompt = turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake);
+    const prompt = turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake, !!beside);
     this.log(`job ${job.id}: turn ${turnId} gives the agent a system prompt of about ${tokens(system)} tokens (${system.length} characters${this.o.knowledge !== false ? ", the skills' pages given whole" : ", the index of skills only"}) and a first message of about ${tokens(prompt)} tokens (${prompt.length} characters)`);
     const keepAgentPrompt = this.o.keepAgentPrompt ?? !status.replacesWorkPrompt;
     const started = await this.o.connector.start({
       turnId,
       systemPrompt: system,
       prompt,
-      tools: listing(this.o.toolbox),
+      // An agent that reads the job folder itself reads the sources with its own reader, not read_passages.
+      tools: listing(this.o.toolbox, !!beside),
       callback: { url: `${this.o.callbackBase()}/turns/${encodeURIComponent(turnId)}`, token },
-      instructions: INSTRUCTIONS,
+      instructions: instructionsFor(!!beside),
       // No clock unless one is set: the agent works until it finishes, or the person stops it.
       timeoutMs: this.o.turnMinutes ? this.o.turnMinutes * 60_000 : 0,
       keepAgentPrompt,
@@ -719,7 +720,7 @@ export class Jobs {
     job.agent = { id: started.agent, ...(pickedModel ? { model: pickedModel } : {}), ...(pickedEffort ? { effort: pickedEffort } : {}) };
     this.stepTo(job, repair ? "Your agent is fixing a scene" : polish ? "Your agent is going over a viewer's notes" : "Your agent is writing");
     this.save(job);
-    this.log(`job ${job.id}: turn ${turnId} started (${started.agent}${pickedModel ? `, ${pickedModel}` : ", its own default model"}${pickedEffort ? `, ${pickedEffort}` : ""}${started.workspace ? (status.access === "files" ? ", its file tools only in its folder" : ", own tools on in its boxed folder") : ""})`);
+    this.log(`job ${job.id}: turn ${turnId} started (${started.agent}${pickedModel ? `, ${pickedModel}` : ", its own default model"}${pickedEffort ? `, ${pickedEffort}` : ""}${started.workspace ? (status.access === "files" ? ", its file tools only in its folder" : ", own tools on in its folder") : ""})`);
     const t0 = Date.now();
     const callsBefore = draft.toolCalls;
     // The end, or the turn gone without one: the heartbeat stops as soon as either is known.

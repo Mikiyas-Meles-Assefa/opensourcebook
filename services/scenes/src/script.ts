@@ -144,18 +144,27 @@ export function checkScene(item: unknown, at: string, id: string, passages: Pass
   // Open Sourcebook's one label check (common/labels.ts), the same the engine applies to the finished video.
   const leaks = labelsIn(passages, beats)(`${narration}\n${onScreenText.join("\n")}`);
   if (leaks.length) problems.push(`${at}: narration or on-screen text points at what only you were given: ${leaks.map((l) => `"${l}"`).join(", ")}. The viewer never sees passages, their ids or beat ids; say what the source says instead.`);
-  const cites = (Array.isArray(s.cites) ? s.cites : []).map((c): Cite => {
+  // Cites are optional: a trail from a scene to what it stands on, never a reason to refuse it. One that doesn't hold
+  // (no such passage, no quote, too long, not word for word) is left out with a note. Whether a video says only what its
+  // sources say is for the fresh viewer to judge, not for this text match.
+  const cites: Cite[] = [];
+  for (const c of Array.isArray(s.cites) ? s.cites : []) {
     const cite = (typeof c === "object" && c !== null ? c : {}) as Record<string, unknown>;
-    return { passageId: text(cite.passageId), quote: squash(text(cite.quote)) };
-  });
-  if (!cites.length) problems.push(`${at}: cite at least one passage this scene stands on, with a quote copied from it word for word.`);
-  if (cites.length > limits.cites) problems.push(`${at}: ${cites.length} cites; at most ${limits.cites}.`);
-  for (const c of cites) {
-    const passage = byId.get(c.passageId);
-    if (!passage) problems.push(`${at}: there is no passage "${c.passageId}" (they are ${[...byId.keys()].join(", ")}).`);
-    else if (!c.quote) problems.push(`${at}: the cite of ${c.passageId} has no quote.`);
-    else if (c.quote.length > limits.quoteChars) problems.push(`${at}: a quote from ${c.passageId} is ${c.quote.length} characters; at most ${limits.quoteChars}.`);
-    else if (!squash(passage.text).includes(c.quote)) problems.push(`${at}: the quote "${c.quote.slice(0, 60)}${c.quote.length > 60 ? "…" : ""}" is not word for word in ${c.passageId}. Copy it exactly from read_passages (only spaces may differ).`);
+    const one = { passageId: text(cite.passageId), quote: squash(text(cite.quote)) };
+    const passage = byId.get(one.passageId);
+    const wrong = !passage
+      ? `there is no passage "${one.passageId}"`
+      : !one.quote
+        ? `the cite of ${one.passageId} has no quote`
+        : one.quote.length > limits.quoteChars
+          ? `a quote from ${one.passageId} is ${one.quote.length} characters, over ${limits.quoteChars}`
+          : !squash(passage.text).includes(one.quote)
+            ? `the quote "${one.quote.slice(0, 60)}${one.quote.length > 60 ? "…" : ""}" is not word for word in ${one.passageId}`
+            : cites.length >= limits.cites
+              ? `more than ${limits.cites} cites`
+              : undefined;
+    if (wrong) notes.push(`${at}: a cite left out: ${wrong}.`);
+    else cites.push(one);
   }
   // Key words for the captions: kept when the narration says them, so a stray pick never lights nothing.
   const said = new Set(wordsOf(narration).map(plain));

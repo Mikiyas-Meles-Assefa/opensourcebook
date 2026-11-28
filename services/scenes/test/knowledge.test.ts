@@ -58,7 +58,7 @@ test("the pages come in the order that serves the agent: viewers, explaining, th
   assert.ok(prompt.indexOf("## The pieces on the shelf") < prompt.indexOf("## Reference: the scene language"));
   assert.match(prompt, /## Reference: the scene language\n\nEverything below is reference/);
   // What Open Sourcebook needs is said once, at the top; the video page says where it is.
-  assert.equal(prompt.split("Every beat stands on the passages").length, 2);
+  assert.equal(prompt.split("Say nothing the sources do not support").length, 2);
   assert.match(prompt, /## What Open Sourcebook needs from a video\n\nAs under What Open Sourcebook needs at the top of these instructions\./);
   for (const heading of ["# Programs", "# How things move", "# Things as themselves", "# A board", "# Readable", "# Craft"]) {
     assert.ok(prompt.includes(`\n${heading}\n`), `core syntax and guidance ${heading} stays whole`);

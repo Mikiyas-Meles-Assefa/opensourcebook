@@ -15,24 +15,30 @@ test("a grounded script is taken, with scene ids in order", () => {
   assert.equal(r.script!.style, "flat");
 });
 
-test("a quote must be word for word in its passage; only spaces may differ", () => {
+test("a cite is kept when its quote is word for word in its passage (only spaces may differ), and left out with a note, never refused, when it isn't", () => {
   const spaced = structuredClone(script);
   spaced.scenes[0]!.cites[0]!.quote = "A lever is a  stiff bar\nthat turns on a fixed point called the fulcrum.";
-  assert.deepEqual(checkScript(spaced, passages, DEFAULT_LIMITS, styles).problems, []);
+  const kept = checkScript(spaced, passages, DEFAULT_LIMITS, styles);
+  assert.deepEqual(kept.problems, []);
+  assert.equal(kept.script!.scenes[0]!.cites.length, 1);
   const changed = structuredClone(script);
   changed.scenes[0]!.cites[0]!.quote = "A lever is a rigid bar that turns on a fixed point.";
-  assert.match(checkScript(changed, passages, DEFAULT_LIMITS, styles).problems.join("\n"), /not word for word in p1/);
+  const dropped = checkScript(changed, passages, DEFAULT_LIMITS, styles);
+  assert.deepEqual(dropped.problems, []);
+  assert.equal(dropped.script!.scenes[0]!.cites.length, 0);
+  assert.match(dropped.notes.join("\n"), /a cite left out: the quote .* is not word for word in p1/);
 });
 
-test("every scene cites a known passage, and lengths stay inside the limits", () => {
+test("cites are optional and a wrong one is only noted, while lengths stay inside the limits", () => {
   const bad = structuredClone(script) as any;
   bad.scenes[0].cites = [];
   bad.scenes[1].cites = [{ passageId: "nope", quote: "x" }];
   bad.scenes[1].visual = "short";
   bad.scenes[1].onScreenText = ["a", "b", "c", "d", "e"];
-  const problems = checkScript(bad, passages, DEFAULT_LIMITS, styles).problems.join("\n");
-  assert.match(problems, /scene 1: cite at least one passage/);
-  assert.match(problems, /no passage "nope"/);
+  const checked = checkScript(bad, passages, DEFAULT_LIMITS, styles);
+  const problems = checked.problems.join("\n");
+  assert.doesNotMatch(problems, /cite/);
+  assert.match(checked.notes.join("\n"), /no passage "nope"/);
   assert.match(problems, /scene 2: visual is 5 characters/);
   assert.match(problems, /scene 2: onScreenText has 5 entries; at most 4\. Keep the 4 a viewer most needs \(you sent "/);
   assert.match(checkScript({ ...script, scenes: [script.scenes[0]] }, passages, DEFAULT_LIMITS, styles).problems.join("\n"), /scenes: 1; write 2 to 12/);
