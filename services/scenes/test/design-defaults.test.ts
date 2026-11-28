@@ -24,9 +24,10 @@ import { useChrome } from "../src/chrome.ts";
 import type { Cut } from "../src/cut.ts";
 import { featureEnabled } from "../src/features.ts";
 import { DESIGN_FROM_IDEA_PAGE, givenPages, knowledgeText, shelfIntro } from "../src/knowledge.ts";
-import { forVideo } from "../src/prompt.ts";
+import { forVideo, notGiven } from "../src/prompt.ts";
 import { polishText, reviewBannedDefaults, reviewFromText, viewerCall, viewerPrompt, type Review, type ViewerSession } from "../src/review.ts";
-import { findPiece, findPieceDescription, shelfForIdea, shelfToolFraming } from "../src/shelf-tools.ts";
+import { pieceAnatomy, shippedPieces } from "../src/shelf.ts";
+import { anatomyText, findPiece, findPieceDescription, shelfForIdea, shelfToolFraming } from "../src/shelf-tools.ts";
 import { readSkill } from "../src/skills.ts";
 import { listStyles } from "../src/styles.ts";
 import { emptyDraft, type Draft, type ToolContext } from "../src/tools.ts";
@@ -431,4 +432,102 @@ test("buildingBlocks gates shelf framing in knowledge.ts and shelf-tools.ts (ON 
     if (savedDisable === undefined) delete process.env.SCENES_DISABLE;
     else process.env.SCENES_DISABLE = savedDisable;
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Building-block anatomy and the on-demand composition handbook
+
+test("pieceAnatomy reads parts, helpers, settings and timing from real shipped pieces", () => {
+  const pieces = shippedPieces();
+  assert.ok(pieces.length >= 10);
+  let withParts = 0;
+  let timed = 0;
+  for (const p of pieces) {
+    const a = pieceAnatomy(p);
+    assert.deepEqual(a.params.map((x) => x.name), Object.keys(p.params));
+    for (const x of a.params) {
+      assert.equal(x.defaultValue, p.params[x.name]);
+      assert.equal(x.about, p.about?.[x.name]);
+    }
+    for (const part of a.parts) assert.match(part, /^[^\s]+ \((path|text|group)\)$/);
+    assert.equal(a.composable, a.parts.length > 0 && /\b[WH]\b/.test(p.source));
+    if (a.parts.length) withParts++;
+    if (a.timed) timed++;
+  }
+  assert.ok(withParts >= pieces.length * 0.9, "nearly every piece draws addressable parts");
+  assert.ok(timed >= 1);
+});
+
+test("pieceAnatomy ignores comments and names families with a star", () => {
+  const entry = {
+    name: "probe",
+    doc: "x",
+    params: { n: "3" },
+    about: { n: "how many" },
+    source: [
+      '// path("commented", {}) text("also-commented", {})',
+      'const at = beats(3, args.when, []);',
+      'const g = group("holder", {});',
+      'for (let i = 0; i < 3; i++) {',
+      '  path("dot" + i, { points: circle(0, 0, W / 10) });',
+      '  text(`name${i}-${i}`, { text: "x", size: fitSize("x", 10, W) });',
+      '  appear("dot0", at[i]);',
+      '}',
+      'path("ring", { points: arc(0, 0, 5, 0, TAU) }); // text("trailing", {})',
+    ].join("\n"),
+  } as never;
+  const a = pieceAnatomy(entry);
+  assert.deepEqual(a.parts, ["holder (group)", "dot* (path)", "name*-* (text)", "ring (path)"]);
+  assert.ok(a.helpers.includes("circle") && a.helpers.includes("arc") && a.helpers.includes("fitSize") && a.helpers.includes("beats") && a.helpers.includes("appear"));
+  assert.deepEqual(a.params, [{ name: "n", defaultValue: "3", about: "how many" }]);
+  assert.equal(a.timed, true);
+  assert.equal(a.composable, true);
+});
+
+test("find_piece with a name adds the Building-block anatomy only when buildingBlocks is on", async () => {
+  const ctx = { draft: { scenes: {} }, folder: join(root, "anatomy") } as unknown as ToolContext;
+  const p = shippedPieces()[0]!;
+  const saved = process.env.SCENES_DISABLE;
+  try {
+    process.env.SCENES_DISABLE = "";
+    const on = await findPiece.run({ name: p.name }, ctx);
+    assert.match(on.text, /Building-block anatomy/);
+    assert.ok(on.text.indexOf("Building-block anatomy") < on.text.indexOf(`program my-${p.name}`));
+    assert.ok(on.text.includes(anatomyText(p)));
+    assert.match(on.text, /Addressable parts:/);
+    assert.match(on.text, /Settings that bend it:/);
+    for (const k of Object.keys(p.params)) assert.ok(on.text.includes(k));
+
+    process.env.SCENES_DISABLE = "buildingBlocks";
+    const off = await findPiece.run({ name: p.name }, ctx);
+    assert.doesNotMatch(off.text, /Building-block anatomy/);
+    assert.ok(off.text.includes(`program my-${p.name}`));
+  } finally {
+    if (saved === undefined) delete process.env.SCENES_DISABLE;
+    else process.env.SCENES_DISABLE = saved;
+  }
+});
+
+test("visual-composition.md is read on demand, not given with every video", () => {
+  const style = listStyles()[0]!.id;
+  const video = forVideo(makeRequest(style), style);
+  const file = "references/visual-composition.md";
+  const doc = readSkill("make-a-video", file, video);
+  assert.ok(doc, "visual-composition.md should be readable via readSkill");
+  assert.match(doc, /radial web/i);
+  assert.match(doc, /draining vessel/i);
+  assert.match(doc, /Building-block anatomy/);
+  assert.match(doc, /@0 carry/);
+  assert.ok(doc.length >= 8_000 && doc.length <= 14_000);
+  assert.ok(!givenPages({ ideaDesign: true, buildingBlocks: true }).some((f) => f.endsWith("visual-composition.md")));
+  assert.ok(notGiven(video, { features: { ideaDesign: true, buildingBlocks: true } }).some((f) => f.endsWith("visual-composition.md")));
+});
+
+test("design-from-idea.md stays small and points at the on-demand references", () => {
+  const style = listStyles()[0]!.id;
+  const video = forVideo(makeRequest(style), style);
+  const doc = readSkill("make-a-video", "references/design-from-idea.md", video)!;
+  assert.ok(Buffer.byteLength(doc) <= 1_700);
+  assert.match(doc, /references\/visual-composition\.md/);
+  assert.match(doc, /references\/style-worlds\.md/);
 });
