@@ -9,14 +9,14 @@
  * the desktop app uses: the secrets, the engine's settings file, what it set up, and a log per program. A copy's own
  * folders from before that (`.opensourcebook/` at the repo root and the rest) are moved there once (old-data.ts).
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { newRunKeys } from "./opener.ts";
 import { join } from "node:path";
 import { gather, lines, render } from "./check.ts";
 import { CHROME_SIZE, downloadChrome, dropSecondCopy, findChrome } from "./chrome.ts";
 import { appDataOf, chooseAppData, engineState, usualAppData, useAppData } from "./app-data.ts";
 import { settleOldData } from "./old-data.ts";
-import { databaseId, earlierDatabases, earlierLine, migrate, migrationFiles, needsMigrations, pastDatabaseIds, type Applied } from "./database.ts";
+import { databaseId, earlierDatabases, earlierLine, migrate, migrationFiles, needsMigrations, pastDatabaseIds, reconcileLocalDatabases, recoveryMarker, type Applied } from "./database.ts";
 import { build, buildFailed, isStale, planBuild, type Plan } from "./build.ts";
 import { install, installParts, linkedLine, linkedPackages, missingPackages, took, type Part } from "./install.ts";
 import { claimPort, pickPorts } from "./ports.ts";
@@ -146,7 +146,9 @@ async function ensureDatabase(): Promise<boolean> {
   // An older record (`migrations`, one list for whatever database was in use) says nothing about the one in use now.
   const { migrations: _old, ...state } = readJson<{ migrations?: string[]; databases?: Applied }>(stateFile()) ?? {};
   const applied = state.databases ?? {};
-  if (!needsMigrations(engineDir, applied)) return true;
+  const ids = [...Object.keys(applied), ...pastDatabaseIds(ROOT)];
+  const reconciled = reconcileLocalDatabases(engineDir, ROOT, { say, ids });
+  if (!reconciled.copied && !needsMigrations(engineDir, applied)) return true;
   const id = databaseId(engineDir);
   const line = progress("Setting up where your projects are kept (a database on this computer)");
   const log = join(logs(), "database.log");
@@ -155,9 +157,12 @@ async function ensureDatabase(): Promise<boolean> {
     return false;
   }
   writePrivate(stateFile(), `${JSON.stringify({ ...state, databases: { ...applied, [id]: migrationFiles(engineDir) } }, null, 2)}\n`);
+  rmSync(recoveryMarker(engineDir), { force: true });
   line.done("done");
-  const earlier = earlierLine(engineDir, ROOT, earlierDatabases(engineDir, [...Object.keys(applied), ...pastDatabaseIds(ROOT)]));
-  if (earlier) say(earlier);
+  if (!reconciled.warning) {
+    const earlier = earlierLine(engineDir, ROOT, earlierDatabases(engineDir, ids));
+    if (earlier) say(earlier);
+  }
   return true;
 }
 
