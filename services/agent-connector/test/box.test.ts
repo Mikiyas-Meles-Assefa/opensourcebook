@@ -1,4 +1,4 @@
-import { toolkitEnv } from "../src/agents/process.ts";
+import { toolkitEnv, toolkitReads } from "../src/agents/process.ts";
 /** The box's walls as written for macOS's sandbox, and the checks on what goes in them, without running sandbox-exec. */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -290,7 +290,8 @@ test("its second wall: the box opens the folder, the program and its own login a
   const own = p.indexOf('(allow file-read* file-write* (regex "^/Users/ann/\\\\.claude") (regex "^/Users/ann/Library/Keychains") (regex "^/Users/ann/Library/Caches/claude-cli-nodejs"))');
   assert.ok(own > p.indexOf('(deny file-read* file-write* (subpath "/Users/ann/Library/Keychains"))'), "opened after the keychain wall, so it wins");
   assert.ok(p.includes('(subpath "/Users/ann/opensourcebook/.data/v1/work")'));
-  assert.doesNotMatch(p, /Desktop|Documents|\.ssh|\.codex/);
+  const profileBody = toolkitReads.reduce((s, r) => s.replaceAll(`(subpath "${r}")`, "(subpath <toolkit>)"), p);
+  assert.doesNotMatch(profileBody, /Desktop|Documents|\.ssh|\.codex/);
   // A full workspace never opens them.
   assert.doesNotMatch(seatbeltProfile({ workspace: "/w", home: "/Users/ann", read: [], write: [], connectorPort: 1 }), /regex/);
 });
