@@ -110,7 +110,7 @@ export const Video: React.FC<{ timeline: Timeline; scenes?: Record<string, strin
         t.clips.slice(1).map((c, i) => {
           const pen = engine.theme!.style!.motion;
           const before = t.clips[i]!;
-          if (before.type !== "engine") return null;
+          if (before.type !== "engine" || c.transition?.mode === "carry" || c.transition?.mode === "cut") return null;
           const half = Math.round(pen.cutFrames / 2);
           // Never longer than a third of either side, so a short scene is not mostly change.
           const k = Math.max(1, Math.min(half, Math.floor(before.frames / 3), Math.floor(c.frames / 3)));

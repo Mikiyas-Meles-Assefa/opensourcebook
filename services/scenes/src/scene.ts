@@ -1,3 +1,4 @@
+import { handoff, type Handoff, type Transition } from "../engine/language/continuity.ts";
 /**
  * One scene of an Open Sourcebook video, built and read the way the scene stage builds and reads a section: each scene of
  * the script is its own part, with its own words numbered from 0, its own length from the voice, and the video's
@@ -45,6 +46,8 @@ export interface Hold {
 }
 
 export interface SceneContext {
+  previous?: Handoff;
+  transition?: Transition;
   title: string;
   idea: string;
   brief: string;
@@ -79,10 +82,15 @@ export function sceneJob(c: SceneContext, folder: string): Job {
   const p = sceneProject(c);
   const words = wordsOf(c.scene.narration);
   if (words.length !== c.timing.words.length) throw new Error(`${c.scene.id}: ${words.length} words in the narration but ${c.timing.words.length} timed`);
-  return { p, range: { id: c.scene.id, firstWord: 0, lastWord: words.length - 1 }, carry: [], handoff: [], system: "", request: "", opts: sceneBuildOptions(p, c.assets?.files ?? {}, c.toolbox ?? emptyToolbox(), c.features), folder, log: () => undefined };
+  const opts = sceneBuildOptions(p, c.assets?.files ?? {}, c.toolbox ?? emptyToolbox(), c.features);
+  opts.previous = c.previous;
+  opts.transition = c.transition;
+  return { p, range: { id: c.scene.id, firstWord: 0, lastWord: words.length - 1 }, carry: [], handoff: [], system: "", request: "", opts, folder, log: () => undefined };
 }
 
 export interface Built {
+  handoff?: Handoff;
+  transition?: Transition;
   ok: boolean;
   scene?: Scene;
   theme: Theme;
@@ -135,7 +143,7 @@ export function opening(source: string): string {
     }
     if (/^program\s/.test(t)) inProgram = true;
     else if (/^@\S/.test(t)) {
-      if (!/(^|\s)(cut|enter=\S+)(\s|$)/.test(t.replace(/#.*$/, ""))) lines[i] = `${line.replace(/\s+$/, "")} cut`;
+      if (!/(^|\s)(cut|carry|enter=\S+)(\s|$)/.test(t.replace(/#.*$/, ""))) lines[i] = `${line.replace(/\s+$/, "")} cut`;
       break;
     }
   }
@@ -180,7 +188,7 @@ export async function buildScene(c: SceneContext, written: string, folder: strin
   const found = measured(job, scene, source);
   serious.push(...found.filter((x) => SERIOUS.has(x.kind)).map((x) => x.text));
   const rest = [...checked.warnings, ...found.filter((x) => !SERIOUS.has(x.kind)).map((x) => x.text), ...crafted.filter((w) => !serious.includes(w))];
-  return { ok: true, scene, theme, problems: [], warnings: [...serious, ...rest], serious, notes, seconds };
+  return { ok: true, scene, handoff: handoff(scene), transition: result.transition, theme, problems: [], warnings: [...serious, ...rest], serious, notes, seconds };
 }
 
 /** What the depicter is asked for a thing, as the agent answers it: the depicter's own request, unchanged. */

@@ -1,3 +1,4 @@
+import { transformName } from "../motion/transforms.ts";
 import { ROLES } from "../core/types.ts";
 
 // Reads the scene language into a plain tree. It never throws: every mistake becomes a problem with a line number and a
@@ -40,7 +41,7 @@ export type Command =
 
 // `cut`: everything changes at once, with no fades or moves, as a film cuts.
 // `relations`: where things of a stage are, written at the state's edge so a keep state can place what joins a stage.
-export type State = { line: number; at: Time; keep: boolean; cut: boolean; attrs: Attrs; items: Item[]; commands: Command[]; relations?: StageRelation[] };
+export type State = { line: number; at: Time; keep: boolean; cut: boolean; carry?: boolean; attrs: Attrs; items: Item[]; commands: Command[]; relations?: StageRelation[] };
 export type ProgramDef = { name: string; line: number; params: Attrs; doc?: string; proves?: string; source: string };
 // `read` overrides the style's readability settings for this scene: text (smallest text, share of the frame) and dim.
 // `withholds`: things that must not be on screen before a moment (the answer before its reveal); none names nothing,
@@ -337,9 +338,9 @@ export function parse(source: string, kitKinds: Iterable<string> = []): ParseRes
         continue;
       }
       const { plain, attrs } = split(toks.slice(1), ATTRS.state!, "A state", fail);
-      const extra = plain.filter((p) => p !== "keep" && p !== "cut");
-      if (extra.length) fail(`A state line only takes "keep", "cut" and settings, not "${extra[0]}". Put content on the lines below it.`);
-      state = { line: number, at, keep: plain.includes("keep"), cut: plain.includes("cut"), attrs, items: [], commands: [] };
+      const extra = plain.filter((p) => p !== "keep" && p !== "cut" && p !== "carry");
+      if (extra.length) fail(`A state line only takes "keep", "cut", "carry" and settings, not "${extra[0]}". Put content on the lines below it.`);
+      state = { line: number, at, keep: plain.includes("keep"), cut: plain.includes("cut"), carry: plain.includes("carry"), attrs, items: [], commands: [] };
       doc.states.push(state);
       stack = [];
       auto = 0; // unnamed lines count per state, so an unnamed line in a later plain state is the same line
@@ -579,7 +580,7 @@ function command(head: string, toks: string[], line: number, fail: Fail, state: 
       fail(`do is written as do BEHAVIOR target, as in do pulse a1`);
       return;
     }
-    return { do: "play", line, behavior: plain[0]!, targets: targetList(plain.slice(1), fail), attrs };
+    return { do: "play", line, behavior: transformName(plain[0]!), targets: targetList(plain.slice(1), fail), attrs };
   }
   if (head === "camera") {
     const { plain, attrs } = split(toks, ATTRS.camera!, "camera", fail);

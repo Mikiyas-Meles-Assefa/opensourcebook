@@ -1,3 +1,5 @@
+import { featureEnabled } from "../core/features.ts";
+import { TRANSFORMS } from "../motion/transforms.ts";
 // The scene language's guide for a writer, filled in with what this engine can really do, and the notes code can give
 // a writer about a scene that builds. This file once also had a hosted model write a scene in rounds (`author`); that
 // loop is left out: in Open Sourcebook the person's own agent writes, through the tools in src/tools.ts.
@@ -24,7 +26,7 @@ let motionCache: Record<string, string> | undefined;
 export function motionDocs(): Record<string, string> {
   if (motionCache) return motionCache;
   const out: Record<string, string> = {};
-  for (const file of ["moves.ts", "parts.ts", "effects.ts"]) {
+  for (const file of ["moves.ts", "parts.ts", "effects.ts", "transforms.ts"]) {
     let src = "";
     try {
       src = readFileSync(join(PROMPTS, "..", "engine", "motion", file), "utf8");
@@ -79,7 +81,7 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
   const kinds = kits.flatMap((k) => Object.keys(k.kinds ?? {}).map((name) => ({ name, doc: k.docs?.[name] })));
   const docs: Record<string, string> = { ...motionDocs(), flow: "`do flow id color=accent frames=20`: a pulse of color runs along a line", pulse: "`do pulse id size=1.25 frames=16`: a quick grow and return", shake: "`do shake id size=14`: a short shake" };
   // Several kits share a behavior (every truth kit plays `steps`): its line is taught once.
-  const behaviors = [...new Set([...Object.keys(BEHAVIORS).map((name) => docs[name] ?? `\`do ${name} id\``), ...kits.flatMap((k) => Object.keys(k.behaviors ?? {}).map((name) => k.docs?.[name] ?? `\`do ${name} id\``))])];
+  const behaviors = [...new Set([...Object.keys(BEHAVIORS).filter((name) => !TRANSFORMS[name] || name === "split" || name === "merge" || featureEnabled("transforms", { ...ctx.features, ...opts.features })).map((name) => docs[name] ?? `\`do ${name} id\``), ...kits.flatMap((k) => Object.keys(k.behaviors ?? {}).map((name) => k.docs?.[name] ?? `\`do ${name} id\``))])];
   const assets = Object.keys(opts.assets ?? {});
   const fill: Record<string, string> = {
     fps: String(ctx.fps),
@@ -103,7 +105,9 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
   const pictures = kits.some((k) => k.name === "toolbox" && (k as { pictures?: boolean }).pictures === true);
   if (!toolbox) fill.leans = "";
   Object.assign(fill, say);
-  return withLooks(read("engine-language.md").replace(toolbox ? /^$/ : /\{\{leans\}\}\n/, ""), roles)
+  const extra = readFileSync(join(PROMPTS, "..", "skills", "make-a-video", "prompts", "engine-language.md"), "utf8")
+    .replace(/\[\[(transforms|continuity)\]\]([\s\S]*?)\[\[\/\1\]\]/g, (_, feature: "transforms" | "continuity", body: string) => featureEnabled(feature, { ...ctx.features, ...opts.features }) ? body : "");
+  return withLooks((read("engine-language.md") + "\n" + extra).replace(toolbox ? /^$/ : /\{\{leans\}\}\n/, ""), roles)
     .replace(/\[\[toolbox\]\]\n?([\s\S]*?)\[\[\/toolbox\]\]\n?/g, (_, body: string) => (toolbox ? body : ""))
     .replace(/\[\[pictures\]\]\n?([\s\S]*?)\[\[\/pictures\]\]\n?/g, (_, body: string) => (pictures ? body : ""))
     .replace(/\{\{(\w+)\}\}/g, (_, k: string) => fill[k] ?? "");
