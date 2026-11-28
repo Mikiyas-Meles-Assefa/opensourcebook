@@ -59,6 +59,7 @@ export function layout(root: string): Layout {
  */
 export interface Carried {
   node: string;
+  ffmpeg: string;
   installer: string;
   payload: string;
   payloadInfo: string;
@@ -67,6 +68,7 @@ export interface Carried {
 export function carried(resources: string, platform: NodeJS.Platform = process.platform): Carried {
   return {
     node: platform === "win32" ? join(resources, "node", "node.exe") : join(resources, "node", "bin", "node"),
+    ffmpeg: join(resources, "ffmpeg"),
     installer: join(resources, "installer"),
     payload: join(resources, "payload", "opensourcebook.tar.gz"),
     payloadInfo: join(resources, "payload", "payload.json"),

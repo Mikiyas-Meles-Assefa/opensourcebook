@@ -2,13 +2,13 @@
 
 Open Sourcebook in its own window, opened like any other app. It starts the four programs when it opens and stops them when it quits, and it keeps them up to date by itself. It shows the same web app the browser shows, so nothing is built twice.
 
-macOS first. Windows (#12) and Linux (#9) are later steps; the folders below already name their places.
+Desktop packaging supports macOS, Windows (beta) and Linux (beta). Each carries Node with npm, ffmpeg and ffprobe, so those programs need no separate install.
 
 ## What happens when it opens
 
 1. **Programs in place.** The programs are files in the app data folder, not in the app. The first start puts in place the copy the app carries. A newer version downloaded earlier is put in place here, before anything starts. Both use the one-line install's own code (`install/package/lib/archive.mjs`), which changes only the files the last version brought, so projects and settings are never touched.
-2. **ffmpeg.** When the computer has no ffmpeg or ffprobe, they are fetched once into the app data folder by the install's own code (`install/package/lib/tools.mjs`).
-3. **The PATH.** An app opened from the Finder gets a bare PATH, so the person's agent would not be found. The app asks the person's login shell for its PATH once, adds `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, and puts its own Node and tools first.
+2. **Video and audio tools.** The carried ffmpeg and ffprobe are put on PATH before the programs start. The install library can fetch a missing tool into the app data folder as a fallback.
+3. **The PATH.** An app opened from the Finder gets a bare PATH, so the person's agent would not be found. The app asks the person's login shell for its PATH once, adds `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, and puts its own Node, npm, ffmpeg and ffprobe first. Windows uses the person's PATH directly, with the carried programs added first.
 4. **The programs.** It runs the launcher in the app data folder (`opensourcebook start --background --json`) with its own Node, and shows each line the launcher says on a plain starting page. The first start installs each program's packages and builds them once, which takes a few minutes. Later starts take seconds.
 5. **The window.** It asks the launcher for the one-time address that lets this window in (`opensourcebook open --print`) and shows the web app. Links to other sites open in the person's own browser.
 
@@ -18,9 +18,9 @@ When something goes wrong the page says what, with **Try again** and **Show log*
 
 ## Updates
 
-About 20 seconds after the window shows Open Sourcebook, the app asks GitHub for the newest release of the repository named in `package.json` (`opensourcebook.releases`). When that release is newer than what is in place, it is downloaded into `updates/` and a notification says it is used at the next start. The archive is the release's own `opensourcebook-app.tar.gz` when it has one, else the source archive of its tag. A cut-off download is never put in place.
+About 20 seconds after the window shows Open Sourcebook, the app asks GitHub for the newest release of the repository named in `package.json` (`opensourcebook.releases`). When that release is newer than what is in place, it is downloaded into `updates/` and a notification says it is used at the next start. The archive is the release's `opensourcebook-app-<platform>-<arch>.tar.gz`, then `opensourcebook-app-<platform>.tar.gz`, then the shared `opensourcebook-app.tar.gz`, else the source archive of its tag. Only HTTPS download addresses are accepted. The release check also resolves the installer for this operating system and chip: a DMG, EXE or AppImage. A cut-off download is never put in place.
 
-This updates the programs, not the app around them. The app itself has no self-update, since macOS allows that only for an app signed with a paid Apple certificate. A new app is a new download, and it brings its own newer copy of the programs.
+The programs update automatically on all three operating systems. To update the desktop window and its bundled Node and video tools, download the new installer for your operating system from the release. Replacing the app keeps your projects and settings in the app data folder.
 
 ## Where things are
 
@@ -42,10 +42,12 @@ Nothing is ever written inside the app itself, so it also runs from the disk ima
 | Inside `Open Sourcebook.app/Contents/Resources/` | Why |
 | --- | --- |
 | `node/` | Node 24 with npm, from nodejs.org, checked against its checksum when the app is built. The launcher needs Node 24 and npm, and a person may have neither |
+| `ffmpeg/` | ffmpeg and ffprobe, with the available package licence and readme files |
+| `icon.png` | The window icon on Windows and Linux |
 | `installer/` | The one-line install's library (`install/package/lib`) |
 | `payload/` | The programs, as the archive of the commit the app was built from, and which version that is |
 
-Node is carried and ffmpeg is fetched. Node has to be there before anything else can run, npm included, and carrying it means the first start never depends on nodejs.org. ffmpeg is about as big as Node again, many computers already have it, and the install already fetches it the same way. The Electron runtime has its own Node, but without npm, so it does not replace this one.
+Node, npm, ffmpeg and ffprobe are carried on every system. Node is checked against nodejs.org's published SHA-256 sums. Video tools use the same npm packages and binary paths as the one-line installer. Resource staging copies real files and rejects symbolic links in the carried Node and video tools. The Electron runtime has its own Node without npm, so it does not replace the carried one.
 
 ## Run it and build it
 
@@ -53,12 +55,21 @@ Node is carried and ffmpeg is fetched. Node has to be there before anything else
 npm install                # Electron and the packager (about 400 MB with Electron's download)
 npm test                   # the PATH, the app data folders, the update check, putting versions in place
 npm run typecheck
-npm run resources          # stages node/, installer/ and payload/ in out/resources, for npm start
+npm run resources          # stages node/, ffmpeg/, installer/ and payload/ in out/resources, for npm start
 npm start                  # builds the main process and opens the app from this folder
-npm run package            # out/app/.../Open Sourcebook.app and out/Open Sourcebook-<version>-<arch>.dmg
+npm run package            # makes this operating system's installer in out/
+npm run smoke              # checks an artifact installed under RUNNER_TEMP (as in the release workflow)
 ```
 
-`npm run package` builds for this Mac's chip. It makes the app with Electron's packager, signs it ad hoc (`codesign --sign -`) so an Apple Silicon Mac runs it, and makes a disk image holding the app, a link to Applications and `Open this first.txt`. The payload comes from the last commit (`git archive HEAD`), so files that are not committed are not in it.
+`npm run package` builds for the host system and chip:
+
+- macOS: `out/Open-Sourcebook-mac-arm64.dmg` (or `x64`). The app is signed ad hoc and verified, without a paid Apple certificate. The disk image holds the app, a link to Applications and `Open this first.txt`.
+- Windows (beta): `out/Open-Sourcebook-win-x64.exe`. NSIS must be installed. The unsigned installer runs for the current account, supports `/S` and `/D=`, creates shortcuts and an uninstaller, and leaves app data alone.
+- Linux (beta): `out/Open-Sourcebook-linux-x64.AppImage`. The build uses appimagetool from PATH or downloads it into the build cache. AppRun handles systems that restrict unprivileged user namespaces.
+
+Every build also makes `out/opensourcebook-app.tar.gz` for in-app updates. The payload comes from the last commit (`git archive HEAD`), so files that are not committed are not in it.
+
+The release workflow, [desktop-release.yml](../.github/workflows/desktop-release.yml), builds on all three systems, installs or opens each artifact in a clean app data folder, checks all four programs and HTTP health, then verifies quitting removes the running record, stops the recorded processes and frees their ports. Windows also checks uninstall preserves app data. The workflow uploads build artifacts and SHA-256 sums. Published releases receive the files automatically; a manual run can name an existing release tag, or leave it empty to build without attaching files.
 
 ## Opening it the first time
 
@@ -66,6 +77,8 @@ The app is not signed with a paid Apple Developer ID, so the first open is one e
 
 1. Drag Open Sourcebook into Applications and open it. The Mac says it cannot check it: click Done.
 2. System Settings, then Privacy & Security: click **Open Anyway** beside Open Sourcebook, then confirm.
+
+On Windows, SmartScreen may say **Windows protected your PC**: choose **More info**, then **Run anyway**. On Linux, make the AppImage executable (`chmod +x Open-Sourcebook-linux-*.AppImage`) and open it. Windows and Linux builds are unsigned beta releases.
 
 After that it opens like any other app.
 
@@ -80,4 +93,5 @@ After that it opens like any other app.
 | `src/paths.ts` | The app data folder and what the app carries |
 | `src/launcher.ts` | Running `opensourcebook` and reading its answers |
 | `src/preload.cts`, `page/` | The starting and error page |
-| `scripts/resources.ts`, `scripts/package.ts` | Staging what the app carries; the app and the disk image |
+| `scripts/smoke.cjs` | Checking an installed or unpacked artifact, its carried tools, service health and clean shutdown |
+| `scripts/resources.ts`, `scripts/package.ts` | Staging what the app carries; the app and its installer |

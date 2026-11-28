@@ -1,0 +1,205 @@
+---
+name: Desktop release
+'on':
+  release:
+    types:
+    - published
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to attach files to (leave empty to build
+          only)
+        type: string
+        required: false
+jobs:
+  mac:
+    name: mac
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: desktop/package-lock.json
+    - name: Build and test
+      working-directory: desktop
+      run: |-
+        npm ci
+        npm run typecheck
+        npm test
+        npm run package
+    - name: Install disk image in a clean folder
+      run: |-
+        test -f desktop/out/Open-Sourcebook-mac-arm64.dmg
+        test -f desktop/out/opensourcebook-app.tar.gz
+        MNT="$RUNNER_TEMP/dmg"
+        mkdir -p "$MNT" "$RUNNER_TEMP/installed"
+        hdiutil attach -nobrowse -readonly -mountpoint "$MNT" desktop/out/Open-Sourcebook-mac-arm64.dmg
+        trap 'hdiutil detach "$MNT" || true' EXIT
+        test -d "$MNT/Open Sourcebook.app"
+        test -L "$MNT/Applications"
+        test -f "$MNT/Open this first.txt"
+        cp -R "$MNT/Open Sourcebook.app" "$RUNNER_TEMP/installed/"
+        hdiutil detach "$MNT"
+        trap - EXIT
+        codesign --verify --deep --strict "$RUNNER_TEMP/installed/Open Sourcebook.app"
+    - name: Smoke test startup and clean shutdown
+      run: |-
+        node desktop/scripts/smoke.cjs
+    - uses: actions/upload-artifact@v4
+      with:
+        name: mac-desktop
+        path: |-
+          desktop/out/Open-Sourcebook-mac-arm64.dmg
+          desktop/out/opensourcebook-app.tar.gz
+        if-no-files-found: error
+  windows:
+    name: windows (Beta)
+    runs-on: windows-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: desktop/package-lock.json
+    - name: Prepare Windows installer tools
+      shell: pwsh
+      run: |-
+        git config --global core.autocrlf false
+        $nsis = Get-Command makensis.exe -ErrorAction SilentlyContinue
+        if (!$nsis -and !(Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe') -and !(Test-Path 'C:\Program Files\NSIS\makensis.exe')) {
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+    - name: Build and test
+      working-directory: desktop
+      run: |-
+        npm ci
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        npm run typecheck
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        npm test
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        npm run package
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      shell: pwsh
+    - name: Install for the current account
+      shell: pwsh
+      run: |-
+        $installer = (Resolve-Path 'desktop/out/Open-Sourcebook-win-x64.exe').Path
+        $p = Start-Process -FilePath $installer -ArgumentList "/S /D=$env:RUNNER_TEMP\installed" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { throw "Installer failed: $($p.ExitCode)" }
+    - name: Smoke test startup and clean shutdown
+      shell: pwsh
+      run: |-
+        node desktop/scripts/smoke.cjs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    - uses: actions/upload-artifact@v4
+      with:
+        name: windows-desktop
+        path: desktop/out/Open-Sourcebook-win-x64.exe
+        if-no-files-found: error
+  linux:
+    name: linux (Beta)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.release.tag_name || inputs.release_tag || github.ref }}
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: desktop/package-lock.json
+    - name: Install desktop libraries
+      run: |-
+        sudo apt-get update
+        sudo apt-get install -y xvfb libgtk-3-0 libnss3
+        sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+        sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
+    - name: Build and test
+      working-directory: desktop
+      run: |-
+        npm ci
+        npm run typecheck
+        npm test
+        npm run package
+    - name: Smoke test startup and clean shutdown
+      run: |-
+        appimage="$GITHUB_WORKSPACE/desktop/out/Open-Sourcebook-linux-x64.AppImage"
+        rm -rf "$RUNNER_TEMP/extracted"
+        mkdir -p "$RUNNER_TEMP/extracted"
+        (cd "$RUNNER_TEMP/extracted" && "$appimage" --appimage-extract)
+        for file in node/bin/node ffmpeg/ffmpeg ffmpeg/ffprobe; do
+          test -x "$RUNNER_TEMP/extracted/squashfs-root/usr/bin/resources/$file"
+        done
+        xvfb-run -a node desktop/scripts/smoke.cjs
+    - uses: actions/upload-artifact@v4
+      with:
+        name: linux-desktop
+        path: desktop/out/Open-Sourcebook-linux-x64.AppImage
+        if-no-files-found: error
+  attach:
+    runs-on: ubuntu-latest
+    needs:
+    - mac
+    - windows
+    - linux
+    permissions:
+      contents: write
+    outputs:
+      mac: "${{ steps.assets.outputs.mac }}"
+      windows: "${{ steps.assets.outputs.windows }}"
+      linux: "${{ steps.assets.outputs.linux }}"
+      archive: "${{ steps.assets.outputs.archive }}"
+    steps:
+    - uses: actions/download-artifact@v4
+      with:
+        path: release-assets
+        merge-multiple: true
+    - name: Describe and checksum release files
+      id: assets
+      working-directory: release-assets
+      run: |
+        sha256sum Open-Sourcebook-* opensourcebook-app.tar.gz > SHA256SUMS.txt
+        cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
+        | File | System |
+        | --- | --- |
+        | Open-Sourcebook-mac-arm64.dmg | macOS Apple Silicon, unsigned |
+        | Open-Sourcebook-win-x64.exe | Windows x64, **beta**, unsigned |
+        | Open-Sourcebook-linux-x64.AppImage | Linux x64, **beta**, unsigned |
+        | opensourcebook-app.tar.gz | Programs archive for in-app updates |
+        SUMMARY
+        echo 'mac=Open-Sourcebook-mac-arm64.dmg (macOS Apple Silicon, unsigned)' >> "$GITHUB_OUTPUT"
+        echo 'windows=Open-Sourcebook-win-x64.exe (Windows x64, beta, unsigned)' >> "$GITHUB_OUTPUT"
+        echo 'linux=Open-Sourcebook-linux-x64.AppImage (Linux x64, beta, unsigned)' >> "$GITHUB_OUTPUT"
+        echo 'archive=opensourcebook-app.tar.gz (programs archive for in-app updates)' >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: desktop-release-files
+        path: release-assets/*
+        if-no-files-found: error
+    - name: Attach files to the selected release
+      if: github.event_name == 'release' || inputs.release_tag != ''
+      working-directory: release-assets
+      env:
+        GH_TOKEN: "${{ github.token }}"
+        GH_REPO: "${{ github.repository }}"
+        TAG: "${{ github.event.release.tag_name || inputs.release_tag }}"
+      run: gh release upload "$TAG" Open-Sourcebook-* opensourcebook-app.tar.gz SHA256SUMS.txt
+        --clobber

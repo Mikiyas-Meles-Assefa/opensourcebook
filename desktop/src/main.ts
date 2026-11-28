@@ -5,7 +5,7 @@
  * it running. While it starts the window shows one plain line of what is happening; when something goes wrong it says what,
  * with "Try again" and "Show log".
  */
-import { appendFileSync, mkdirSync, statSync, truncateSync, readFileSync, watchFile } from "node:fs";
+import { existsSync, appendFileSync, mkdirSync, statSync, truncateSync, readFileSync, watchFile } from "node:fs";
 import { dirname, join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from "electron";
 import { failure, openingTo, reopenRequest, runLauncher, runningCopy } from "./launcher.ts";
@@ -58,11 +58,12 @@ const statusPage = () => join(app.getAppPath(), "page", "index.html");
 
 async function launcherEnv(): Promise<NodeJS.ProcessEnv> {
   if (env) return env;
-  const { path, fromShell } = await resolvePath({ first: [dirname(carried.node), at.bin] });
+  const { path, fromShell } = await resolvePath({ first: [dirname(carried.node), carried.ffmpeg, at.bin] });
   if (!fromShell) log("The login shell did not say its PATH; the usual folders are used.");
-  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("ELECTRON_")));
+  const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("ELECTRON_") && k.toUpperCase() !== "PATH"));
   // The launcher asks this window, not the browser, for the fresh page a tab from an earlier run wants (reopen below).
-  env = { ...clean, PATH: path, OPENSOURCEBOOK_APP_DATA: at.root, OPENSOURCEBOOK_NO_OPEN: "1", OPENSOURCEBOOK_REOPEN_FILE: at.reopen };
+  env = { ...clean, [pathKey]: path, OPENSOURCEBOOK_APP_DATA: at.root, OPENSOURCEBOOK_NO_OPEN: "1", OPENSOURCEBOOK_REOPEN_FILE: at.reopen };
   return env;
 }
 
@@ -170,6 +171,8 @@ async function lookForUpdate(): Promise<void> {
 
 function createWindow(): void {
   window = new BrowserWindow({
+    autoHideMenuBar: true,
+    ...(process.platform !== "darwin" && existsSync(join(resources, "icon.png")) ? { icon: join(resources, "icon.png") } : {}),
     width: 1280,
     height: 860,
     minWidth: 720,
@@ -230,4 +233,9 @@ else {
     log(`${new Date().toISOString()}  Quitting: stopping the programs.`);
     void stopPrograms().finally(() => app.quit());
   });
+}
+
+if (process.platform !== "win32") {
+  process.on("SIGTERM", () => app.quit());
+  process.on("SIGINT", () => app.quit());
 }

@@ -12,6 +12,7 @@
     "resources": "node scripts/resources.ts",
     "start": "npm run build && electron .",
     "package": "node scripts/package.ts",
+    "smoke": "node scripts/smoke.cjs",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit -p ."
   },
