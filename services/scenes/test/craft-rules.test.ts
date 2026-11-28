@@ -69,3 +69,182 @@ test("viewer reports expose measured craft metrics, warnings and blocking severi
   assert.equal(off.craft, undefined);
   assert.ok(!observe(off, heard).observations.some((o) => o.kind.startsWith("craft-")));
 });
+
+// The style's world, written out here with the numbers each test needs; no style is named.
+import type { Theme } from "../engine/core/types.ts";
+import type { StyleWorld } from "../engine/style/world.ts";
+const world = (over: { lineWeight?: Partial<StyleWorld["rules"]["lineWeight"]>; fullness?: Partial<StyleWorld["rules"]["fullness"]>; titleLabelRatio?: number; maxAccentShare?: number; maxWordsPerFrame?: number } = {}): StyleWorld => ({
+  space: "canvas", transition: { mode: "carry" }, transforms: ["morph"], pointing: { mode: "dim" }, camera: { feel: "glide" },
+  pacing: { holdFrames: 20, maxConcurrent: 2 },
+  text: { maxWordsPerFrame: over.maxWordsPerFrame ?? 12, titleRatio: 2 },
+  sound: {},
+  rules: { lineWeight: { min: 2, max: 8, boldThinRatio: 2.5, ...over.lineWeight }, fullness: { maxItems: 6, minEmptyShare: 0.3, ...over.fullness }, pacingMinHoldFrames: 12, titleLabelRatio: over.titleLabelRatio ?? 2.5, maxAccentShare: over.maxAccentShare ?? 0.2 },
+});
+const themed = (w: StyleWorld | undefined): Theme => ({ colors: { accent: "#e63946", ink: "#111111", paper: "#ffffff" }, fonts: { title: "serif", body: "sans-serif" }, moveFrames: 12, ease: "smooth", design: w ? { world: w } : {} } as unknown as Theme);
+const on = { styleWorlds: true };
+const world_ = (s: Scene, w = world(), features: Partial<{ styleWorlds: boolean }> = on) => measureCraftFrame(s, 0, "a", undefined, themed(w), features);
+const of = (r: ReturnType<typeof measureCraftFrame>, rule: string) => r.issues.filter((i) => i.rule === rule);
+const box = (id: string, x: number, y: number, size = 40, fill = "#5588aa"): SceneNode => ({ id, kind: "path", props: { x, y, points: [-size / 2, -size / 2, size / 2, -size / 2, size / 2, size / 2, -size / 2, size / 2, -size / 2, -size / 2], fill, stroke: "none" } });
+const stroke = (id: string, y: number, width: number): SceneNode => ({ id, kind: "path", props: { points: [100, y, 700, y], stroke: "#111111", strokeWidth: width } });
+
+test("without a theme, a world or the switch, nothing changes and no world is measured", () => {
+  const s = scene([shape(), label()]);
+  assert.equal(measureCraftFrame(s, 0, "a").metrics.world, undefined);
+  assert.equal(measureCraftFrame(s, 0, "a", undefined, themed(undefined), on).metrics.world, undefined);
+  assert.equal(world_(s, world(), { styleWorlds: false }).metrics.world, undefined);
+  assert.deepEqual(measureCraftFrame(s, 0, "a").issues, world_(s, world(), { styleWorlds: false }).issues);
+});
+
+test("a calm frame in a world draws no world complaint, and the measurements are there to read", () => {
+  const r = world_(scene([shape(), label("title", 90), label("note", 30)].map((n, i) => (i ? { ...n, props: { ...n.props, y: 100 + i * 60 } } : n))));
+  assert.ok(!r.issues.some((i) => i.rule.startsWith("world-")), JSON.stringify(r.issues));
+  assert.ok(!r.issues.some((i) => i.blocking && i.rule.startsWith("world-")));
+  const w = r.metrics.world!;
+  assert.equal(w.items, 3);
+  assert.ok(w.emptyShare > 0.3 && w.emptyShare < 1);
+  assert.ok(Math.abs(w.textRatio! - 3) < 1e-9);
+  assert.equal(w.words, 6);
+  assert.equal(w.accentShare, 0);
+});
+
+test("lines thinner than the world's minimum are named once, as a warning", () => {
+  // 3 px on an 800 by 600 frame is 1.8 points on a phone: fine for the general rule, thin for a world that wants 2.
+  const r = world_(scene([stroke("a", 100, 3), stroke("b", 200, 12), stroke("c", 300, 6)]));
+  const thin = of(r, "world-line-weight").filter((i) => i.limit === 2);
+  assert.equal(thin.length, 1);
+  assert.deepEqual(thin[0]!.ids, ["a"]);
+  assert.equal(thin[0]!.severity, "warning");
+  assert.equal(thin[0]!.blocking, false);
+  assert.ok(Math.abs(thin[0]!.value - 1.8) < 1e-9);
+  assert.ok(!of(measureCraftFrame(scene([stroke("a", 100, 3)]), 0, "a"), "world-line-weight").length);
+  assert.ok(!of(world_(scene([stroke("a", 100, 3)]), world({ lineWeight: { min: 1.5 } })), "world-line-weight").length);
+});
+
+test("lines that are all one weight are flagged only with three or more and a world that wants contrast", () => {
+  const flat = of(world_(scene([stroke("a", 100, 6), stroke("b", 200, 6), stroke("c", 300, 6)])), "world-line-weight");
+  assert.equal(flat.length, 1);
+  assert.deepEqual(flat[0]!.ids, ["a", "b", "c"]);
+  assert.equal(flat[0]!.limit, 1.25);
+  assert.equal(flat[0]!.blocking, false);
+  assert.equal(of(world_(scene([stroke("a", 100, 6), stroke("b", 200, 6)])), "world-line-weight").length, 0);
+  assert.equal(of(world_(scene([stroke("a", 100, 6), stroke("b", 200, 6), stroke("c", 300, 12)])), "world-line-weight").length, 0);
+  // The limit never rises above 1.4, however bold the world asks its lines to be.
+  const bold = of(world_(scene([stroke("a", 100, 6), stroke("b", 200, 6), stroke("c", 300, 6.5)]), world({ lineWeight: { boldThinRatio: 6 } })), "world-line-weight");
+  assert.equal(bold[0]!.limit, 1.4);
+  // A world that asks for no contrast is never short of it.
+  assert.equal(of(world_(scene([stroke("a", 100, 6), stroke("b", 200, 6), stroke("c", 300, 6)]), world({ lineWeight: { boldThinRatio: 1 } })), "world-line-weight").length, 0);
+});
+
+test("too many things at once warn, and twice too many block", () => {
+  const items = (n: number) => scene(Array.from({ length: n }, (_, i) => box(`item${i}`, 80 + (i % 7) * 100, 80 + Math.floor(i / 7) * 100)));
+  assert.equal(of(world_(items(6)), "world-fullness").length, 0);
+  const seven = of(world_(items(7)), "world-fullness").filter((i) => i.limit === 6);
+  assert.equal(seven.length, 1);
+  assert.equal(seven[0]!.severity, "warning");
+  assert.equal(seven[0]!.blocking, false);
+  assert.equal(seven[0]!.value, 7);
+  assert.equal(of(world_(items(12)), "world-fullness").filter((i) => i.limit === 6)[0]!.blocking, false);
+  const many = of(world_(items(13)), "world-fullness").filter((i) => i.limit === 6)[0]!;
+  assert.equal(many.blocking, true);
+  assert.equal(many.severity, "error");
+  // Parts of one thing count once: ids that share a first dotted name are one owner.
+  const parts = scene(Array.from({ length: 10 }, (_, i) => box(`chart.bar${i}`, 80 + i * 60, 300)));
+  assert.equal(world_(parts).metrics.world!.items, 1);
+  assert.equal(of(world_(parts), "world-fullness").filter((i) => i.limit === 6).length, 0);
+  // A panel that fills the frame is the page, not one more thing.
+  assert.equal(world_(scene([box("page", 400, 300, 790, "#eeeeee"), ...items(6).nodes])).metrics.world!.items, 6);
+});
+
+test("a frame filled edge to edge warns of no room, and room held for later counts as taken", () => {
+  const crowded = of(world_(scene([shape("a", 740, 560)])), "world-fullness");
+  assert.equal(crowded.length, 1);
+  assert.equal(crowded[0]!.blocking, false);
+  assert.equal(crowded[0]!.limit, 0.3);
+  assert.ok(crowded[0]!.value < 0.3);
+  assert.equal(of(world_(scene([box("a", 400, 300, 200)])), "world-fullness").length, 0);
+  const held = { ...scene([box("a", 400, 300, 200)]), held: [{ from: 0, to: 30, boxes: [{ x: 0, y: 0, w: 800, h: 600 }] }] };
+  assert.equal(of(world_(held), "world-fullness").length, 1);
+  assert.equal(of(world_({ ...held, held: [{ from: 10, to: 30, boxes: held.held[0]!.boxes }] }), "world-fullness").length, 0);
+  assert.equal(world_(scene([])).metrics.world!.emptyShare, 1);
+});
+
+test("a title that barely leads its labels is flagged, and sizes in one tier are not", () => {
+  const sizes = (...s: number[]) => scene(s.map((v, i) => ({ ...label(`t${i}`, v), props: { ...label(`t${i}`, v).props, y: 80 + i * 90 } })));
+  const close = of(world_(sizes(40, 52)), "world-title-ratio");
+  assert.equal(close.length, 1);
+  assert.equal(close[0]!.blocking, false);
+  assert.ok(Math.abs(close[0]!.limit - 1.375) < 1e-9);
+  assert.ok(Math.abs(close[0]!.value - 1.3) < 1e-9);
+  assert.equal(of(world_(sizes(40, 100)), "world-title-ratio").length, 0);
+  assert.equal(of(world_(sizes(40, 42)), "world-title-ratio").length, 0);
+  assert.equal(of(world_(sizes(40)), "world-title-ratio").length, 0);
+  assert.equal(of(world_(sizes(40, 52), world({ titleLabelRatio: 1.5 })), "world-title-ratio").length, 0);
+  assert.equal(world_(sizes(40)).metrics.world!.textRatio, 1);
+  assert.equal(world_(scene([])).metrics.world!.textRatio, null);
+});
+
+test("the accent is counted by what is painted in it, shapes, lines and writing alike", () => {
+  const accent = "#e63946";
+  const heavy = world_(scene([box("a", 200, 300, 300, accent), box("b", 600, 300, 60, "#5588aa")]));
+  assert.equal(of(heavy, "world-accent").length, 1);
+  assert.equal(of(heavy, "world-accent")[0]!.blocking, false);
+  assert.ok(of(heavy, "world-accent")[0]!.value > 0.8);
+  assert.ok(Math.abs(heavy.metrics.world!.accentShare - 300 * 300 / (300 * 300 + 60 * 60)) < 1e-6);
+  assert.equal(of(world_(scene([box("a", 200, 300, 300, "#5588aa"), box("b", 600, 300, 60, accent)])), "world-accent").length, 0);
+  assert.equal(of(world_(scene([box("a", 200, 300, 300, accent), box("b", 600, 300, 60)]), world({ maxAccentShare: 0.5 })), "world-accent").length, 1);
+  assert.equal(of(world_(scene([box("a", 200, 300, 300, "#E63946"), box("b", 600, 300, 60)])), "world-accent").length, 1, "colour names match whatever the case");
+  const ink = { id: "ink", kind: "path" as const, props: { points: [100, 300, 700, 300], stroke: accent, strokeWidth: 20 } };
+  assert.ok(world_(scene([ink, box("b", 600, 100, 60)])).metrics.world!.accentShare > 0.1);
+  const words = { ...label("w", 60), props: { ...label("w", 60).props, color: accent } };
+  assert.ok(world_(scene([words, box("b", 600, 100, 100)])).metrics.world!.accentShare > 0.1);
+  // A mark too small to weigh does not fill the share on its own.
+  assert.equal(of(world_(scene([box("dot", 400, 300, 10, accent)])), "world-accent").length, 0);
+  const noAccent = { ...themed(world()), colors: { ink: "#111111" } } as Theme;
+  assert.equal(of(measureCraftFrame(scene([box("a", 200, 300, 300, accent)]), 0, "a", undefined, noAccent, on), "world-accent").length, 0);
+});
+
+test("too many words on one frame warn, counting words and numbers but not marks", () => {
+  const text = (t: string, id = "t") => ({ id, kind: "text" as const, props: { x: 400, y: 300, text: t, size: 30 } });
+  const r = world_(scene([text("one two three four five"), text("six — 7 & !", "u")]), world({ maxWordsPerFrame: 6 }));
+  assert.equal(r.metrics.world!.words, 7);
+  assert.equal(of(r, "world-words").length, 1);
+  assert.equal(of(r, "world-words")[0]!.value, 7);
+  assert.equal(of(r, "world-words")[0]!.limit, 6);
+  assert.equal(of(r, "world-words")[0]!.blocking, false);
+  assert.equal(of(world_(scene([text("one two three four five six")]), world({ maxWordsPerFrame: 6 })), "world-words").length, 0);
+});
+
+test("over a video, each world rule is named once per scene, and the worse sighting wins", () => {
+  const many = (n: number, late: number): Scene => {
+    const nodes = Array.from({ length: n }, (_, i) => box(`item${i}`, 80 + (i % 7) * 100, 80 + Math.floor(i / 7) * 100));
+    return { ...scene(nodes), tracks: nodes.slice(n - late).map((node) => ({ target: node.id, prop: "opacity", keys: [{ at: 0, value: 0 }, { at: 29, value: 0 }, { at: 30, value: 1 }] })) };
+  };
+  const report = measureCraftVideo([{ id: "a", scene: many(13, 6), offset: 0 }], { craftRules: true, styleWorlds: true }, themed(world()))!;
+  const crowd = report.issues.filter((i) => i.rule === "world-fullness" && i.limit === 6);
+  assert.equal(crowd.length, 1);
+  assert.equal(crowd[0]!.blocking, true, "seven things at the start, thirteen later: the thirteen is the one reported");
+  assert.equal(report.blocking, true);
+  assert.ok(report.metrics.every((m) => m.world));
+  // Another scene reports its own.
+  const twice = measureCraftVideo([{ id: "a", scene: many(7, 0), offset: 0 }, { id: "b", scene: many(7, 0), offset: 3 }], { craftRules: true, styleWorlds: true }, themed(world()))!;
+  assert.equal(twice.issues.filter((i) => i.rule === "world-fullness" && i.limit === 6).length, 2);
+  assert.ok(!twice.issues.some((i) => i.blocking && i.rule.startsWith("world-")));
+  // Old calls, and calls with worlds off, see none of it.
+  const old = measureCraftVideo([{ id: "a", scene: many(13, 0), offset: 0 }], { craftRules: true })!;
+  assert.ok(!old.issues.some((i) => i.rule.startsWith("world-")) && old.metrics.every((m) => !m.world));
+  const off = measureCraftVideo([{ id: "a", scene: many(13, 0), offset: 0 }], { craftRules: true, styleWorlds: false }, themed(world()))!;
+  assert.ok(!off.issues.some((i) => i.rule.startsWith("world-")));
+  assert.equal(measureCraftVideo([{ id: "a", scene: many(13, 0), offset: 0 }], { craftRules: false, styleWorlds: true }, themed(world())), undefined);
+});
+
+test("the viewer report carries the world's measurements when it is given the theme", () => {
+  const heard: Heard = { durationMs: 2000, spans: [{ id: "a", startMs: 0, endMs: 2000 }], words: [], holds: [], voice: { real: true } };
+  const crowded = [{ id: "a", scene: scene(Array.from({ length: 8 }, (_, i) => box(`item${i}`, 80 + i * 90, 300))), offset: 0 }];
+  const facts = sampleScenes(crowded, { craftRules: true, styleWorlds: true }, themed(world()));
+  const r = observe(facts, heard);
+  assert.ok(r.craft?.issues.some((i) => i.rule === "world-fullness"));
+  assert.equal(r.blocking, facts.craft!.blocking);
+  assert.match(reportText(r, "Test"), /8 separate things are on screen at once/);
+  assert.ok(!sampleScenes(crowded, { craftRules: true, styleWorlds: true }).craft!.issues.some((i) => i.rule.startsWith("world-")));
+  assert.ok(!sampleScenes(crowded, { craftRules: true }).craft!.issues.some((i) => i.rule.startsWith("world-")));
+});

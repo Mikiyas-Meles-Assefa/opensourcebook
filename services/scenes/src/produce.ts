@@ -6,7 +6,8 @@ import type { Handoff } from "../engine/language/continuity.ts";
  */
 import { existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { mix, placements } from "./sound.ts";
+import { defaultWorldSound, mix, placements } from "./sound.ts";
+import { worldOf } from "../engine/style/world.ts";
 import { render, WAIT_WORDS } from "../pipeline/stages/render.ts";
 import { buildScene } from "./scene.ts";
 import { sceneContext, styleOf, type ToolContext } from "./tools.ts";
@@ -92,7 +93,10 @@ export async function renderVideo(ctx: ToolContext, placed: Placed[], spoken: Sp
     // The sound goes under a real voice; a silent voice (no audio) stays silent.
     const seconds = laid.timeline.frames / laid.timeline.fps;
     const scenes = placed.map((p, i) => ({ id: p.id, offset: laid.offsets[i]!, words: p.spoken.words }));
-    const { hits, music } = placements(ctx.draft.sound ?? { music: [], effects: [] }, scenes, seconds);
+    // What the agent chose is kept as it is, even when it chose silence; the style's own bed fills in only when nothing was chosen.
+    const world = worldOf(placed[0]?.theme);
+    const plan = ctx.draft.sound ?? defaultWorldSound(world, placed[0]?.id) ?? { music: [], effects: [] };
+    const { hits, music } = placements(plan, scenes, seconds, { sparse: world?.sound.sparse });
     const mixed = await mix({ voice: join(ctx.folder, voice), hits, music, seconds, folder: ctx.folder, kitDir: join(dirname(ctx.folder), ".kit"), ...(ctx.signal ? { signal: ctx.signal } : {}) });
     sound = { music: music.filter((c) => c.level > -80).map((c) => c.name), effects: hits.map((h) => h.name), lufs: mixed.lufs, truePeak: mixed.truePeak };
     laid.timeline.audio = "mix.wav";

@@ -11,7 +11,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { measureCraftVideo, type CraftReport } from "./craft-rules.ts";
 import type { FeatureFlags } from "../engine/core/features.ts";
-import type { Scene } from "../engine/core/types.ts";
+import type { Scene, Theme } from "../engine/core/types.ts";
 import { inventory, type Rect, type Thing } from "../pipeline/lib/look.ts";
 
 const run = promisify(execFile);
@@ -180,15 +180,18 @@ export function sampleOf(scene: Scene, frame: number, t: number, beat: string): 
   };
 }
 
-/** The scenes of a cut, each at its offset in the video (seconds), sampled `VIEWER.sampleFps` times a second. */
-export function sampleScenes(scenes: { id: string; scene: Scene; offset: number }[], features?: Partial<FeatureFlags>): Facts {
+/**
+ * The scenes of a cut, each at its offset in the video (seconds), sampled `VIEWER.sampleFps` times a second. Given the
+ * video's theme, the craft measurements include the balance its style's world asks for.
+ */
+export function sampleScenes(scenes: { id: string; scene: Scene; offset: number }[], features?: Partial<FeatureFlags>, theme?: Theme): Facts {
   const first = scenes[0]?.scene;
   const samples: Sample[] = [];
   for (const { id, scene, offset } of scenes) {
     const every = Math.max(1, Math.round(scene.fps / VIEWER.sampleFps));
     for (let f = 0; f < scene.frames; f += every) samples.push(sampleOf(scene, f, offset + f / scene.fps, id));
   }
-  const craft = measureCraftVideo(scenes, features);
+  const craft = measureCraftVideo(scenes, features, theme);
   return { width: first?.width ?? 1080, height: first?.height ?? 1920, step: 1 / VIEWER.sampleFps, samples, ...(craft ? { craft } : {}) };
 }
 
