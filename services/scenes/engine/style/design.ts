@@ -8,6 +8,7 @@ import { ROLES, type Role, type RoleLook, type StyleSpec, type Theme } from "../
 import { pointingMode, type PointingStyle } from "../language/pointing.ts";
 import { blend, contrast } from "./color.ts";
 import { paintSurface } from "./paint.ts";
+import { resolveWorld, type StyleWorld } from "./world.ts";
 
 export type RoleSpec = {
   color: string; // a color name from palette or design.colors
@@ -50,6 +51,7 @@ export type Design = {
    */
   moves: { leans: { move: string; why: string }[] };
   pointing?: PointingStyle;
+  world?: StyleWorld;
 };
 
 export const TEXT_ROLES: Role[] = ROLES.filter((r) => r !== "panel" && r !== "pointer");
@@ -169,7 +171,7 @@ function only(where: string, raw: Raw, keys: string[]) {
   for (const k of Object.keys(raw)) if (!keys.includes(k)) throw new Error(`style ${where}.${k}: unknown setting. Known: ${keys.join(", ")}`);
 }
 
-export const DESIGN_KEYS = ["colors", "scale", "roles", "surfaces", "elements", "picture", "moves", "pointing"];
+export const DESIGN_KEYS = ["colors", "scale", "roles", "surfaces", "elements", "picture", "moves", "pointing", "world"];
 
 // Reads `design` from a style file and refuses it unless every role is complete and every allowed pairing reads.
 export function resolveDesign(file: { palette?: Palette; design?: Raw }, style: StyleSpec): Design {
@@ -310,6 +312,10 @@ export function resolveDesign(file: { palette?: Palette; design?: Raw }, style: 
     if (!raw.pointing || typeof raw.pointing !== "object") throw new Error("style design.pointing must be an object with mode");
     only("design.pointing", raw.pointing, ["mode"]);
     design.pointing = { mode: pointingMode(raw.pointing.mode) };
+  }
+  if (raw.world !== undefined) {
+    design.world = resolveWorld(raw.world, design, colors);
+    design.pointing = design.pointing ? { ...design.world.pointing, ...design.pointing } : { ...design.world.pointing };
   }
 
   // The table rule and the highlight are marks on the page; a highlight drawn behind words is a surface for them.

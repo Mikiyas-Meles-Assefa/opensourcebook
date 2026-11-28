@@ -188,6 +188,15 @@ design.picture:  how every picture is treated so archival photos and generated p
                  border (color or none), borderWidth 0 to 40 px, shadow 0 to 1, rotate 0 to 4 degrees.
 design.moves:    optional. leans: [{ move, why }], moves of the motion vocabulary this style leans toward (spring,
                  squash, cut, fade ...), each with its reason. Suggestions shown to the agents, never a limit.
+design.pointing: optional. { mode } (react | dim | zoom | pullout | redraw | label): default pointing mode.
+design.world:    optional. Makes the style a whole world beyond paint: space (canvas | drafting | stage | vector |
+                 editorial | slate | panel | sheet), transition { mode (continuous | carry | cut), frames?, neverCut? },
+                 transforms (preferred transform moves), pointing { mode, color?, dim?, grow? }, camera { feel
+                 (travel | orbit | step | glide | snappy | panel), minZoomGain?, holdFrames?, zoomGapFrames?,
+                 endPullback?, maxZoom?, moveFrames? }, pacing { holdFrames, maxConcurrent, cadence? }, text
+                 { maxWordsPerFrame, titleRatio, keywords? { show?, maxPerScene? } }, sound { beds?, cues?, sparse? },
+                 and rules { lineWeight { min, max, boldThinRatio }, fullness { maxItems, minEmptyShare },
+                 pacingMinHoldFrames, titleLabelRatio, maxAccentShare }.
 
 Example render block, "pencil on grey paper, unhurried":
 { "line": { "pen": "ink", "pressure": 0.3, "grain": 0.4, "passes": 2 }, "fill": { "kind": "hatch" }, "surface": { "kind": "paper" }, "motion": { "feel": "calm" } }`;

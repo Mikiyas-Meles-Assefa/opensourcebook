@@ -287,6 +287,72 @@
       "borderWidth": 16,
       "shadow": 0.25,
       "rotate": 1.5
+    },
+    "world": {
+      "space": "canvas",
+      "transition": {
+        "mode": "continuous",
+        "frames": 24,
+        "neverCut": true
+      },
+      "transforms": [
+        "drawOn",
+        "morph",
+        "eraseAndRedraw",
+        "liftOut"
+      ],
+      "pointing": {
+        "mode": "label",
+        "color": "red"
+      },
+      "camera": {
+        "feel": "travel",
+        "minZoomGain": 1.25,
+        "holdFrames": 24,
+        "zoomGapFrames": 75,
+        "endPullback": true,
+        "maxZoom": 2.2,
+        "moveFrames": 24
+      },
+      "pacing": {
+        "holdFrames": 24,
+        "maxConcurrent": 2,
+        "cadence": "steady"
+      },
+      "text": {
+        "maxWordsPerFrame": 16,
+        "titleRatio": 2.4,
+        "keywords": {
+          "show": true,
+          "maxPerScene": 2
+        }
+      },
+      "sound": {
+        "beds": [
+          "curious",
+          "focus"
+        ],
+        "cues": [
+          "pop",
+          "finger-tap",
+          "sorted-chime"
+        ],
+        "sparse": false
+      },
+      "rules": {
+        "lineWeight": {
+          "min": 3,
+          "max": 9,
+          "boldThinRatio": 2.2
+        },
+        "fullness": {
+          "maxItems": 6,
+          "minEmptyShare": 0.35
+        },
+        "pacingMinHoldFrames": 18,
+        "titleLabelRatio": 3.0,
+        "maxAccentShare": 0.18
+      }
     }
   }
 }

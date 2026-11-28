@@ -297,6 +297,73 @@
       "borderWidth": 0,
       "shadow": 0,
       "rotate": 0
+    },
+    "world": {
+      "space": "stage",
+      "transition": {
+        "mode": "carry",
+        "frames": 12,
+        "neverCut": false
+      },
+      "transforms": [
+        "morph",
+        "split",
+        "merge",
+        "growFrom",
+        "buildUp"
+      ],
+      "pointing": {
+        "mode": "react",
+        "color": "accent",
+        "grow": 1.08
+      },
+      "camera": {
+        "feel": "snappy",
+        "minZoomGain": 1.2,
+        "holdFrames": 14,
+        "zoomGapFrames": 45,
+        "endPullback": false,
+        "maxZoom": 2.0,
+        "moveFrames": 12
+      },
+      "pacing": {
+        "holdFrames": 14,
+        "maxConcurrent": 3,
+        "cadence": "snappy"
+      },
+      "text": {
+        "maxWordsPerFrame": 12,
+        "titleRatio": 2.35,
+        "keywords": {
+          "show": true,
+          "maxPerScene": 3
+        }
+      },
+      "sound": {
+        "beds": [
+          "curious"
+        ],
+        "cues": [
+          "pop",
+          "whoosh",
+          "sorted-chime"
+        ],
+        "sparse": false
+      },
+      "rules": {
+        "lineWeight": {
+          "min": 2,
+          "max": 8,
+          "boldThinRatio": 2.5
+        },
+        "fullness": {
+          "maxItems": 5,
+          "minEmptyShare": 0.4
+        },
+        "pacingMinHoldFrames": 12,
+        "titleLabelRatio": 3.1,
+        "maxAccentShare": 0.16
+      }
     }
   }
 }
