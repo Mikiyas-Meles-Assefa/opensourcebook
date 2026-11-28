@@ -64,20 +64,42 @@ export function point(a: Parameters<Behavior>[0], style: PointingStyle = {}): Tr
     tracks.push({ target: node.id, prop: "opacity", keys: [{ at: 0, value: 0 }, { at: start, value: 1, ease: "step" }] });
     move(node.id, "drawn", 0, 1);
   };
+  // A pause on the part: whatever is added stays clear of the frame's edges.
+  const margin = Math.min(ctx.width, ctx.height) * 0.05;
+  const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
   if (mode === "label") {
     const look = ctx.theme.roles?.label;
     const size = Math.min(ctx.width, ctx.height) * (look?.size ?? 0.04);
     const font = ctx.theme.fonts[look?.font ?? "body"] ?? ctx.theme.fonts.body;
     const lettering = look?.case === "upper" ? text.toUpperCase() : text;
     const tw = (ctx.measure?.({ clusters: Array.from(lettering), font, weight: look?.weight ?? 700 }).edges.at(-1) ?? lettering.length * 0.6) * size;
-    reveal({ id, kind: "text", props: { screen: 1, text: lettering, tw, x: num(args.x, b.cx), y: num(args.y, b.y1 + 30), size, font, weight: look?.weight ?? 700, color: look?.color ?? color } });
+    // The label sits a clear gap below the part, above it when there is no room below, and never past the margins.
+    const pad = Math.max(size * 0.9, 24);
+    const half = size / 2;
+    const room = (center: number) => center - half >= margin && center + half <= ctx.height - margin;
+    const below = b.y1 + pad + half;
+    const above = b.y0 - pad - half;
+    const placed = args.y === undefined ? (room(below) ? below : room(above) ? above : below) : num(args.y, below);
+    const y = within(placed, margin + half, ctx.height - margin - half);
+    const x = within(num(args.x, b.cx), margin + tw / 2, ctx.width - margin - tw / 2);
+    reveal({ id, kind: "text", props: { screen: 1, text: lettering, tw, x, y, size, font, weight: look?.weight ?? 700, color: look?.color ?? color } });
+    // A short stem joins a label that is not touching the part, so it reads as that part's own.
+    const clear = y - half > b.y1 || y + half < b.y0;
+    if (clear) {
+      const sx = within(x, b.x0, b.x1);
+      const from = y > b.cy ? b.y1 : b.y0;
+      const to = y > b.cy ? y - half - size * 0.2 : y + half + size * 0.2;
+      if (Math.abs(to - from) >= size * 0.3) reveal({ id: unique(tools, `${target}.leader`), kind: "path", props: { screen: 1, points: [sx, from, sx, to], stroke: look?.color ?? color, strokeWidth: Math.max(2, num(args.width, ctx.theme.design?.elements.pointer.width ?? 6) * 0.5), fill: "none", drawn: 0 } });
+    }
   } else if (mode === "redraw") {
     // Trace the real paths; a text/image uses its framing outline.
     for (const [i, leaf] of leaves.entries()) reveal({ id: `${id}.${i}`, kind: "path", props: { screen: 1, points: worldOutline(tools, leaf, start).flat(), stroke: color, strokeWidth: num(args.width, ctx.theme.design?.elements.pointer.width ?? 6), fill: "none", drawn: 0 } });
   } else {
-    const grow = num(args.grow, style.grow ?? 1.6);
-    const x = num(args.x, b.cx < ctx.width / 2 ? ctx.width * 0.75 : ctx.width * 0.25);
-    const y = num(args.y, b.cy);
+    // The enlarged copy shrinks to the frame if it must, and its center keeps all of it inside the margins.
+    const fit = Math.min((ctx.width - margin * 2) / Math.max(1, b.w), (ctx.height - margin * 2) / Math.max(1, b.h));
+    const grow = Math.max(0.1, Math.min(num(args.grow, style.grow ?? 1.6), fit));
+    const x = within(num(args.x, b.cx < ctx.width / 2 ? ctx.width * 0.75 : ctx.width * 0.25), margin + (b.w * grow) / 2, ctx.width - margin - (b.w * grow) / 2);
+    const y = within(num(args.y, b.cy), margin + (b.h * grow) / 2, ctx.height - margin - (b.h * grow) / 2);
     // Snapshot primitives, including their world transforms: copies remain crisp vectors/text.
     for (const [i, leaf] of leaves.entries()) {
       const m = decompose(tools.matrix(leaf, start) as Mat);
