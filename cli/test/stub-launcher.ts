@@ -14,7 +14,7 @@ const stub: Program = {
   about: "a stand-in for the test",
   dir: ".",
   port,
-  readyWithinMs: 10_000,
+  readyWithinMs: process.platform === "win32" ? 30_000 : 10_000,
   start: () => ({ args: [join(import.meta.dirname, "stub-program.ts")], env: { STUB_PORT: String(port), STUB_COUNTER: join(root, "starts.txt"), STUB_EXIT_FIRST: process.env.STUB_EXIT_FIRST ?? "0" } }),
   health: () => ({ path: "/up" }),
 };
