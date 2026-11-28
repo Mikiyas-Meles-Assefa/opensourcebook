@@ -42,6 +42,8 @@ test("Windows installer stays in the user's programs folder and preserves data",
   assert.match(script, /Open Sourcebook \(Beta\)/);
   assert.match(script, /app\$\$test/);
   assert.match(script, /WriteUninstaller/);
+  // NSIS reads a /oname= whose name has spaces only when the whole switch is quoted.
+  assert.match(script, /^File "\/oname=Open this first\.txt" "first\.txt"$/m);
   const uninstall = script.split('Section "Uninstall"')[1]!;
   assert.match(uninstall, /RMDir \/r "\$INSTDIR"/);
   assert.doesNotMatch(uninstall, /APPDATA|tools|projects/);

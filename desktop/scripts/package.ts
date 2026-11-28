@@ -149,7 +149,7 @@ Section
 SetShellVarContext current
 SetOutPath "$INSTDIR"
 File /r "${q(o.appDir)}\\*"
-File /oname="Open this first.txt" "${q(o.firstOpenFile)}"
+File "/oname=Open this first.txt" "${q(o.firstOpenFile)}"
 CreateShortcut "$SMPROGRAMS\\Open Sourcebook.lnk" "$INSTDIR\\Open Sourcebook.exe"
 CreateShortcut "$DESKTOP\\Open Sourcebook.lnk" "$INSTDIR\\Open Sourcebook.exe"
 WriteUninstaller "$INSTDIR\\Uninstall.exe"
