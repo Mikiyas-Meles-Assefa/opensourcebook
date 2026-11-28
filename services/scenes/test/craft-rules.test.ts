@@ -1,0 +1,71 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Scene, SceneNode } from "../engine/core/types.ts";
+import { crossesLabel, measureCraftFrame, measureCraftVideo, sizeTiers } from "../src/craft-rules.ts";
+import { observe, reportText, sampleScenes, type Heard } from "../src/report.ts";
+import { featureEnabled } from "../engine/core/features.ts";
+const scene = (nodes: SceneNode[], width = 800, height = 600): Scene => ({ nodes, width, height, fps: 30, frames: 60, tracks: [], events: [], background: "#ffffff" });
+const shape = (id = "subject", width = 600, height = 400): SceneNode => ({ id, kind: "path", props: { x: 400, y: 300, points: [-width / 2, -height / 2, width / 2, -height / 2, width / 2, height / 2, -width / 2, height / 2, -width / 2, -height / 2], stroke: "#111111", strokeWidth: 6, fill: "#5588aa" } });
+const line = (width: number): SceneNode => ({ id: "arrow", kind: "path", props: { points: [20, 300, 780, 300], stroke: "#111111", strokeWidth: width } });
+const label = (id = "label", size = 40): SceneNode => ({ id, kind: "text", props: { x: 400, y: 300, text: "A clear label", size } });
+test("stroke measurement includes parent scaling and scales to either frame orientation", () => {
+  const s = scene([{ id: "g", kind: "group", props: { scaleX: 0.2, scaleY: 0.2 } }, { ...line(2), parent: "g" }]);
+  const r = measureCraftFrame(s, 0, "a");
+  assert.ok(Math.abs(r.metrics.minStrokePoints! - 0.24) < 1e-9);
+  assert.ok(r.issues.some((i) => i.rule === "stroke" && i.blocking && i.severity === "error"));
+  assert.ok(Math.abs(measureCraftFrame(scene([line(6)], 600, 800), 0, "a").metrics.minStrokePoints! - 3.6) < 1e-9);
+  assert.ok(Math.abs(measureCraftFrame(scene([line(6)], 800, 600), 0, "a").metrics.minStrokePoints! - 3.6) < 1e-9);
+});
+test("geometry crossing uses actual segments, not a line's bounding rectangle", () => {
+  const box = { x0: 40, y0: 40, x1: 60, y1: 60 };
+  assert.equal(crossesLabel([0, 50], [100, 50], box), true);
+  assert.equal(crossesLabel([50, 0], [50, 100], box), true);
+  assert.equal(crossesLabel([0, 0], [100, 100], box), true);
+  assert.equal(crossesLabel([0, 0], [100, 30], box), false);
+  const r = measureCraftFrame(scene([line(6), label()]), 0, "a");
+  assert.equal(r.metrics.labelCrossings, 1);
+  assert.ok(r.issues.find((i) => i.rule === "label-crossing")!.blocking);
+  const ring = shape();
+  assert.equal(measureCraftFrame(scene([ring, label()]), 0, "a").metrics.labelCrossings, 0);
+});
+test("subject coverage is frame-relative, clips offscreen area and groups compound subjects", () => {
+  assert.equal(measureCraftFrame(scene([shape()]), 0, "a").metrics.subjectCoverage, 0.5);
+  assert.ok(!measureCraftFrame(scene([shape()]), 0, "a").issues.some((i) => i.rule === "subject"));
+  const small = measureCraftFrame(scene([shape("small", 40, 40)]), 0, "a");
+  assert.ok(small.issues.find((i) => i.rule === "subject")!.blocking);
+  const portrait = scene([shape("subject", 400, 600)], 600, 800);
+  portrait.nodes[0]!.props.x = 300; portrait.nodes[0]!.props.y = 400;
+  assert.equal(measureCraftFrame(portrait, 0, "a").metrics.subjectCoverage, 0.5);
+  const off = shape(); off.props.x = -100;
+  assert.ok(measureCraftFrame(scene([off]), 0, "a").metrics.subjectCoverage < 1 / 3);
+});
+test("size tiers cluster small differences while flagging conflicting scales", () => {
+  assert.equal(sizeTiers([30, 31, 32, 45, 46, 70]), 3);
+  const r = measureCraftFrame(scene([20, 30, 45, 70].map((s, i) => label(`text${i}`, s))), 0, "a");
+  assert.equal(r.metrics.textTiers, 4);
+  assert.equal(r.issues.find((i) => i.rule === "size-tiers")!.severity, "warning");
+});
+test("signature uses are counted once per event across scenes, never per sampled frame", () => {
+  const scenes = Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, scene: { ...scene([shape()]), events: [{ name: "signature", at: 10 }] }, offset: i * 2 }));
+  const r = measureCraftVideo(scenes, { craftRules: true })!;
+  assert.equal(r.signatureUses, 4);
+  assert.equal(r.issues.filter((i) => i.rule === "signature").length, 2);
+  assert.equal(r.issues.filter((i) => i.rule === "signature")[0]!.severity, "warning");
+  assert.ok(r.blocking);
+  assert.equal(measureCraftVideo(scenes.slice(0, 2), { craftRules: true })!.issues.filter((i) => i.rule === "signature").length, 0);
+  assert.equal(measureCraftVideo(scenes, { craftRules: false }), undefined);
+  assert.equal(featureEnabled("craftRules", { craftRules: false }), false);
+});
+test("viewer reports expose measured craft metrics, warnings and blocking severity; off omits them", () => {
+  const heard: Heard = { durationMs: 2000, spans: [{ id: "a", startMs: 0, endMs: 2000 }], words: [], holds: [], voice: { real: true } };
+  const scenes = [{ id: "a", scene: scene([line(0.4), label()]), offset: 0 }];
+  const facts = sampleScenes(scenes, { craftRules: true });
+  const r = observe(facts, heard);
+  assert.ok(r.craft?.metrics.length);
+  assert.equal(r.blocking, true);
+  assert.ok(r.craft?.issues.some((o) => o.rule === "label-crossing" && o.severity === "error"));
+  assert.match(reportText(r, "Test"), /render-blocking/);
+  const off = sampleScenes(scenes, { craftRules: false });
+  assert.equal(off.craft, undefined);
+  assert.ok(!observe(off, heard).observations.some((o) => o.kind.startsWith("craft-")));
+});
