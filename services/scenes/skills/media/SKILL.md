@@ -56,3 +56,14 @@ With your shell on, `osb` is on PATH. Each command prints JSON; failures print J
 - `osb chart render SPEC.json --out chart.svg --png chart.png` lays out Vega-Lite JSON; Vega JSON is recognized by its schema or `--vega`. `chart layout` is an alias. `osb chart render --data '[2,5,3]' --mark line --width 640 --height 400 --out chart.png` draws numbers directly. A PNG output uses SVG rasterization.
 
 `osb --help` lists commands and flags. Keep figures grounded in their source, inspect the output, then keep an image through `save_image from=work/FILE` with its source credit.
+
+
+## Rebuild figures as moving parts
+
+For charts, plots, diagrams and flows, crop the relevant figure with `osb pdf render --crop` or `osb img crop`, then rebuild its structure as vectors. Start with `osb img rebuild crop.png --simplify 1 --out figure.json`. Tracing follows boundaries, keeps holes, removes the dominant border surface and simplifies polylines; it does not recover the meaning of labels or numerical data. Inspect the result against the source, name important paths and groups, and replace traced lettering with readable labels. A larger `--simplify` removes more detail. If the trace is too busy, crop smaller parts or rebuild from the source numbers.
+
+For numbers, use `osb chart rebuild data.json --out figure.json` (also `osb img rebuild --data 'JSON'`). The input has `width`, `height`, optional `bars: [{id,value,label}]`, `lines: [{id,points:[[x,y],…]}]`, `axes: {x,y}`, or diagram `nodes: [{id,x,y,width,height,label}]` and `flows: [{id,from,to}]`. Chart series share a zero-inclusive vertical domain; diagram coordinates are figure pixels. Parts may name a role and a group. Labels can be supplied as `{id,x,y,text,role,size}`. Keep the source's units and values.
+
+The output is `{width,height,paths,labels}`. Paths contain `{id,points:[x,y,…],closed,fill,role,group}`; labels contain `{id,x,y,text,role,group}`. Read the JSON and place it in `figure f spec={…}` (or inline `width=… height=… paths=[…] labels=[…]`). An integration with preloaded JSON assets can use `figure f asset=NAME`. The figure takes the active style's inks and fonts. Address parts as `f.path.ID`, `f.label.ID` or `f.group.ID`; draw a curve with a `drawn` track, build up a group, lift out a part, morph a path, or point at its label while explaining it. This makes the actual relationship move; pasting a screenshot and circling it is no longer the default for figures. `SCENES_DISABLE=rebuiltFigures` disables rebuilding and the figure kit.
+
+Keep real photographs of a person, place, artwork or physical scene as real images, with source credit. Their appearance is evidence; a vector reconstruction would lose it.
