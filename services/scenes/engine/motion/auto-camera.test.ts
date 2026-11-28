@@ -4,8 +4,10 @@ import { compile } from "../core/compile.ts";
 import { evaluate } from "../core/evaluate.ts";
 import { featureEnabled } from "../core/features.ts";
 import type { CompileContext, NodeSpec, Resolved, SceneDoc } from "../core/types.ts";
-import { clusterCameraBeats, planAutoCamera } from "./auto-camera.ts";
-import { frameCameraBounds, usesCamera } from "./camera.ts";
+import { cameraStyleOf, WORLD_CAMERA_FEELS } from "../style/world.ts";
+import { themeFrom } from "../render/theme.ts";
+import { cameraFeels, choreographyOf, clusterCameraBeats, planAutoCamera, svgPathBounds } from "./auto-camera.ts";
+import { frameCameraBounds, usesCamera, type CameraBounds } from "./camera.ts";
 import { apply, IDENTITY, local, mul, type Mat } from "./matrix.ts";
 
 const context = (): CompileContext => ({ width: 1000, height: 600, fps: 30, frames: 360, features: { autoCamera: true }, theme: { colors: {}, fonts: { title: "sans-serif", body: "sans-serif" }, moveFrames: 10, ease: "smooth" } });
@@ -30,6 +32,39 @@ function assertInside(doc: SceneDoc, ctx: CompileContext, frame: number) {
   };
   evaluate(compile(doc, ctx), frame).forEach((r) => visit(r, IDENTITY, 1));
 }
+
+// A paused frame: every image showing is whole, never sliced by the frame's edge.
+function assertComposed(doc: SceneDoc, ctx: CompileContext, frames = settledFrames(doc, ctx)) {
+  const scene = compile(doc, ctx);
+  // A node added with enter=none has no opacity track, so it is held back until its step by hand.
+  const births = new Map<string, number>();
+  for (const step of doc.steps) for (const n of step.add ?? []) births.set(n.id, Number(step.at));
+  for (const frame of frames) {
+    const visit = (r: Resolved, parent: Mat, opacity: number) => {
+      const p = r.props;
+      if (frame < (births.get(r.id) ?? 0)) return;
+      const get = (key: string, fallback: number) => typeof p[key] === "number" ? p[key] as number : fallback;
+      const matrix = mul(parent, local({ x: get("x", 0), y: get("y", 0), rotate: get("rotate", 0), skew: get("skew", 0), scaleX: get("scaleX", 1), scaleY: get("scaleY", 1) }));
+      opacity *= get("opacity", 1);
+      if (r.kind === "image" && opacity > 0.01 && !p.screen) {
+        const [w, h] = [get("w", 0) / 2, get("h", 0) / 2];
+        const pts = ([[-w, -h], [w, -h], [w, h], [-w, h]] as [number, number][]).map((q) => apply(matrix, q));
+        const [x0, x1, y0, y1] = [Math.min(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[1]))];
+        const whole = x0 >= -1 && x1 <= ctx.width + 1 && y0 >= -1 && y1 <= ctx.height + 1;
+        const gone = x1 <= 1 || x0 >= ctx.width - 1 || y1 <= 1 || y0 >= ctx.height - 1;
+        assert.ok(whole || gone, `frame ${frame}: ${r.id} is sliced at ${x0.toFixed(1)}..${x1.toFixed(1)} x ${y0.toFixed(1)}..${y1.toFixed(1)}`);
+      }
+      r.children.forEach((child) => visit(child, matrix, opacity));
+    };
+    evaluate(scene, frame).forEach((r) => visit(r, IDENTITY, 1));
+  }
+}
+// Frames where no framing move is under way (a slow push during a hold is part of the hold).
+function settledFrames(doc: SceneDoc, ctx: CompileContext): number[] {
+  const moving = moves(doc).filter((s) => s.move?.ease !== "linear" || s.set!.camera!.panX !== undefined).map((s) => [Number(s.at), Number(s.at) + Number(s.move?.frames ?? 0)] as const);
+  return Array.from({ length: ctx.frames }, (_, f) => f).filter((f) => !moving.some(([a, b]) => f >= a && f < b));
+}
+const views = (doc: SceneDoc) => moves(doc).filter((s) => s.set!.camera!.panX !== undefined).map((s) => s.set!.camera!);
 
 test("beat clusters concurrent arrivals without chaining a long stagger", () => {
   assert.deepEqual(clusterCameraBeats([{ at: 7, id: "c" }, { at: 0, id: "a" }, { at: 4, id: "b" }], 5), [{ at: 0, ids: ["a", "b"] }, { at: 7, ids: ["c"] }]);
@@ -126,8 +161,59 @@ test("text anchors, measured widths and path control points contribute to framin
   const view = moves(planAutoCamera(doc, context(), { endPullback: false }))[0]!.set!.camera!;
   assert.ok(Number(view.zoom) <= 840 / 308);
   assert.ok(Number(view.panX) > 440 && Number(view.panX) < 460);
-  const unknown: SceneDoc = { steps: [{ at: 0, enter: "none", add: [{ id: "svg", kind: "path", props: { d: "M0 0 L500 500" } }] }] };
-  assert.equal(planAutoCamera(unknown, context()), unknown);
+});
+
+test("SVG d paths are measured and framed, and an empty or unreadable one leaves the scene unchanged", () => {
+  const ctx = context();
+  const svg = (d: unknown, extra: Record<string, unknown> = {}): SceneDoc => ({ steps: [{ at: 0, enter: "none", add: [{ id: "svg", kind: "path", props: { x: 400, y: 250, d, ...extra } as NodeSpec["props"] }] }] });
+  // A cubic bowl reaches 75 below its ends, not the 100 its controls do.
+  const bowl = moves(planAutoCamera(svg("M0 0 C0 100 100 100 100 0"), ctx, { endPullback: false }))[0]!.set!.camera!;
+  assert.deepEqual(bowl, { panX: 450, panY: 287.5, zoom: 3 });
+  const line = moves(planAutoCamera(svg("M0 0 L500 200", { strokeWidth: 10 }), ctx, { endPullback: false }))[0]!.set!.camera!;
+  assert.deepEqual(line, { panX: 650, panY: 350, zoom: 840 / 510 });
+  assertComposed(planAutoCamera(svg("M0 0 L500 200", { strokeWidth: 10 }), ctx), ctx);
+  // A path the renderer draws from `d` is measured from `d`, even when it also carries points.
+  const both = moves(planAutoCamera(svg("M0 0 L100 0 L100 60", { points: [0, 0, 900, 900] }), ctx, { endPullback: false }))[0]!.set!.camera!;
+  assert.equal(both.panX, 450);
+  for (const bad of ["", "   ", "L0 0 L10 10", "M0", "M0 0 L1", "M0 0 X1 1", "M0 0 Z 5 5", "M0 0 A1 1 0 2 0 5 5", "M0 0 L# 4", 42]) {
+    const doc = svg(bad);
+    assert.equal(planAutoCamera(doc, ctx), doc, `d ${JSON.stringify(bad)}`);
+  }
+  // A lone moveto draws nothing, so it is not a subject.
+  const nothing = svg("M10 10");
+  assert.equal(planAutoCamera(nothing, ctx), nothing);
+});
+
+test("SVG path bounds read every command, curve and arc extreme, relative step and compact number", () => {
+  const close = (actual: CameraBounds | null | undefined, expected: CameraBounds) => {
+    assert.ok(actual, "measured");
+    for (const k of ["x0", "y0", "x1", "y1"] as const) assert.ok(Math.abs(actual[k] - expected[k]) < 1e-6, `${k} ${actual[k]} vs ${expected[k]}`);
+  };
+  close(svgPathBounds("M0 0 L10 20"), { x0: 0, y0: 0, x1: 10, y1: 20 });
+  close(svgPathBounds("m5 5 l10 0 l0 10 h-20 v-30 z"), { x0: -5, y0: -15, x1: 15, y1: 15 });
+  close(svgPathBounds("M0 0 H40 V-10 H-5"), { x0: -5, y0: -10, x1: 40, y1: 0 });
+  close(svgPathBounds("M0 0 C0 100 100 100 100 0"), { x0: 0, y0: 0, x1: 100, y1: 75 });
+  close(svgPathBounds("M0 0 c0 100 100 100 100 0 s100 -100 100 0"), { x0: 0, y0: -75, x1: 200, y1: 75 });
+  close(svgPathBounds("M0 0 Q50 100 100 0"), { x0: 0, y0: 0, x1: 100, y1: 50 });
+  close(svgPathBounds("M0 0 Q50 100 100 0 T200 0"), { x0: 0, y0: -50, x1: 200, y1: 50 });
+  close(svgPathBounds("M0 0 q50 100 100 0 t100 0"), { x0: 0, y0: -50, x1: 200, y1: 50 });
+  // Arcs: a half circle bulges by its radius, on the side its sweep says, and radii too small to reach are scaled up.
+  close(svgPathBounds("M0 0 A50 50 0 0 1 100 0"), { x0: 0, y0: -50, x1: 100, y1: 0 });
+  close(svgPathBounds("M0 0 A50 50 0 0 0 100 0"), { x0: 0, y0: 0, x1: 100, y1: 50 });
+  close(svgPathBounds("M0 0 A10 10 0 0 1 100 0"), { x0: 0, y0: -50, x1: 100, y1: 0 });
+  close(svgPathBounds("M0 0 a50 50 0 1 1 0 100"), { x0: 0, y0: 0, x1: 50, y1: 100 });
+  close(svgPathBounds("M0 0 A60 30 90 0 1 0 120"), { x0: 0, y0: 0, x1: 30, y1: 120 });
+  close(svgPathBounds("M0 0 A0 10 0 0 1 30 40"), { x0: 0, y0: 0, x1: 30, y1: 40 });
+  // Compact forms: flags run into numbers, signs and dots separate numbers, exponents, implicit repeats.
+  close(svgPathBounds("M0,0a50,50,0,01100,0"), { x0: 0, y0: -50, x1: 100, y1: 0 });
+  close(svgPathBounds("M10-20.5L.5.5h3e1"), { x0: 0.5, y0: -20.5, x1: 30.5, y1: 0.5 });
+  close(svgPathBounds("M0 0 10 10 20 -5"), { x0: 0, y0: -5, x1: 20, y1: 10 });
+  close(svgPathBounds("M0 0 L10 10 M100 100 L110 90"), { x0: 0, y0: 0, x1: 110, y1: 100 });
+  assert.equal(svgPathBounds("M3 4"), null);
+  assert.equal(svgPathBounds("M3 4 m10 10"), null);
+  for (const bad of ["", " ", "Z", "L1 1", "M1", "M1 1 C1 2", "M0 0 A1 1 0 2 0 5 5", "M0 0 Q1 1 2 2 3", "M0 0 L1e 2", "M0 0 Z 1 1", "M0 0 B1 1", undefined, null, 7]) {
+    assert.equal(svgPathBounds(bad), undefined, `d ${JSON.stringify(bad)}`);
+  }
 });
 
 test("moving subjects fit throughout their reading hold", () => {
@@ -184,4 +270,185 @@ test("an arrival too big for the current zoom steps back to keep what is in view
   assert.ok(Math.abs(Number(back.panX) - 410) < 1e-9, `panX ${back.panX}`);
   // Both the subject that stays and the new arrival are framed, not just the arrival.
   for (const frame of [140, 359]) assertInside(planned, ctx, frame);
+});
+
+test("every world camera feel has its own choreography, and easing names keep the plain one", () => {
+  assert.deepEqual([...cameraFeels()].sort(), [...WORLD_CAMERA_FEELS].sort());
+  assert.equal(choreographyOf("travel").pace > 0, true);
+  assert.equal(choreographyOf("orbit").projected, true);
+  assert.ok(choreographyOf("glide").drift > 0);
+  for (const feel of ["snappy", "step", "panel"]) assert.equal(choreographyOf(feel).ease, "out");
+  assert.equal(choreographyOf("linear").ease, "linear");
+  assert.deepEqual(choreographyOf("unfamiliar"), choreographyOf(undefined));
+  assert.equal(choreographyOf("toString").ease, "smooth");
+  const plans = ["travel", "orbit", "glide", "snappy"].map((feel) => JSON.stringify(moves(planAutoCamera(board(), context(), { feel }))));
+  assert.equal(new Set(plans).size, plans.length, "each feel moves differently on the same board");
+});
+
+test("travel takes long trips longer and short adjustments quicker, landing before the overview", () => {
+  const ctx = context();
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 200, 300, 60, 50)] }, { at: 100, enter: "none", add: [image("b", 330, 300, 60, 50)] }, { at: 200, enter: "none", add: [image("c", 800, 300, 60, 50)] }] };
+  const style = { moveFrames: 24, holdFrames: 12, zoomGapFrames: 12 };
+  const plain = moves(planAutoCamera(doc, ctx, style));
+  const travel = moves(planAutoCamera(doc, ctx, { ...style, feel: "travel" }));
+  assert.ok(plain.every((s) => s.move!.frames === 24 && s.move!.ease === "smooth"));
+  assert.equal(travel.length, plain.length);
+  const [first, short, long] = travel.map((s) => s.move!.frames!);
+  assert.ok(short! < 24 && short! >= 18, `short trip ${short}`);
+  assert.ok(long! > 24 && long! <= 36, `long trip ${long}`);
+  assert.ok(first! > short!);
+  assert.deepEqual(views(planAutoCamera(doc, ctx, { ...style, feel: "travel" })), views(planAutoCamera(doc, ctx, style)), "same framing, different pacing");
+  assert.equal(travel.at(-1)!.set!.camera!.zoom, 1);
+  assertComposed(planAutoCamera(doc, ctx, { ...style, feel: "travel" }), ctx);
+});
+
+test("orbit tips the board into a drafting projection, leans side to side per beat, and returns flat for the overview", () => {
+  const ctx = context();
+  const planned = planAutoCamera(board(), ctx, { feel: "orbit" });
+  const shots = views(planned);
+  assert.equal(shots.length, 3);
+  assert.deepEqual(shots.map((v) => [v.pitch, v.tilt]), [[16, 2.5], [16, -2.5], [0, 0]]);
+  // The swing shifts each subject sideways into the room the framing leaves, toward alternating sides.
+  assert.ok(Number(shots[0]!.panX) < 200 && Number(shots[1]!.panX) > 800, `${shots[0]!.panX} ${shots[1]!.panX}`);
+  assert.deepEqual({ panX: shots[2]!.panX, panY: shots[2]!.panY, zoom: shots[2]!.zoom }, { panX: 500, panY: 300, zoom: 1 });
+  assertComposed(planned, ctx);
+  const custom = views(planAutoCamera(board(), ctx, { feel: "orbit", pitch: 30, tilt: -6, orbit: 0 }));
+  assert.deepEqual(custom.map((v) => [v.pitch, v.tilt]), [[30, -6], [30, 6], [0, 0]]);
+  assert.equal(custom[0]!.panX, 200, "no swing without an orbit");
+  // Out-of-range settings are held to the projection's limits.
+  assert.deepEqual(views(planAutoCamera(board(), ctx, { feel: "orbit", pitch: 90, tilt: 40 }))[0]!.pitch, 40);
+  // Flat feels never write a projection.
+  for (const feel of ["travel", "glide", "snappy", undefined]) for (const v of views(planAutoCamera(board(), ctx, { feel, pitch: 20, tilt: 4 }))) assert.deepEqual(Object.keys(v).sort(), ["panX", "panY", "zoom"]);
+  // A tipped and leaning frame still keeps the subject inside the margin.
+  const wide: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("wide", 500, 300, 600, 80)] }] };
+  assertComposed(planAutoCamera(wide, ctx, { feel: "orbit", tilt: 15, pitch: 40 }), ctx);
+});
+
+test("glide pushes slowly through a long hold, within maxZoom and short of the frame's edge", () => {
+  const ctx = context();
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 400, 300, 300, 150)] }] };
+  const planned = planAutoCamera(doc, ctx, { feel: "glide", maxZoom: 4, endPullback: false });
+  const steps = moves(planned);
+  assert.equal(steps.length, 2);
+  const [land, push] = steps;
+  assert.equal(land!.move!.ease, "smooth");
+  assert.deepEqual(Object.keys(push!.set!.camera!), ["zoom"]);
+  assert.equal(push!.move!.ease, "linear");
+  assert.equal(Number(push!.at), Number(land!.at) + land!.move!.frames!);
+  assert.equal(Number(push!.at) + push!.move!.frames!, ctx.frames - 1);
+  const [from, to] = [Number(land!.set!.camera!.zoom), Number(push!.set!.camera!.zoom)];
+  assert.ok(to > from && to <= 4, `${from} -> ${to}`);
+  assert.ok(to / from <= 0.46 / 0.42 + 1e-6, "stops short of the breathing room");
+  assertComposed(planned, ctx, [Number(push!.at), ctx.frames - 1]);
+  // A gentler rate pushes less; none, or a hold too short to read, does not push at all.
+  const gentle = moves(planAutoCamera(doc, ctx, { feel: "glide", maxZoom: 4, endPullback: false, drift: 0.005 }))[1]!;
+  assert.ok(Number(gentle.set!.camera!.zoom) < to);
+  assert.equal(moves(planAutoCamera(doc, ctx, { feel: "glide", maxZoom: 4, endPullback: false, drift: 0 })).length, 1);
+  assert.equal(moves(planAutoCamera(doc, { ...ctx, frames: 80 }, { feel: "glide", maxZoom: 4, endPullback: false, holdFrames: 20 })).length, 1);
+  // Never past maxZoom, even when the subject has room to grow.
+  const small: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 400, 300, 60, 40)] }] };
+  assert.equal(moves(planAutoCamera(small, ctx, { feel: "glide", endPullback: false })).length, 1);
+  // A drift is generic: any feel may ask for one.
+  assert.equal(moves(planAutoCamera(doc, ctx, { feel: "travel", maxZoom: 4, endPullback: false, drift: 0.04 })).length, 2);
+});
+
+test("glide holds back its push for a subject that arrives later in the hold", () => {
+  const ctx = context();
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 400, 300, 300, 150)] }, { at: 120, enter: "none", add: [image("b", 820, 300, 60, 60)] }] };
+  const planned = planAutoCamera(doc, ctx, { feel: "glide", endPullback: false, holdFrames: 400 });
+  assertComposed(planned, ctx);
+});
+
+test("snappy, step and panel arrive crisply, landing with the subject rather than after it", () => {
+  const ctx = context();
+  for (const feel of ["snappy", "step", "panel"]) {
+    const shots = moves(planAutoCamera(board(), ctx, { feel }));
+    assert.ok(shots.every((s) => s.move!.ease === "out"), feel);
+    assert.equal(shots[0]!.at, 0);
+    assert.equal(shots[1]!.at, 100 - 12, `${feel} starts half a move early`);
+    assert.equal(Number(shots[1]!.at) + shots[1]!.move!.frames!, 112);
+    assertComposed(planAutoCamera(board(), ctx, { feel }), ctx);
+  }
+  assert.equal(moves(planAutoCamera(board(), ctx))[1]!.at, 100);
+});
+
+test("minZoomGain reads as a ratio of zooms from one and as a fraction below one, as cameraStyleOf hands it over", () => {
+  const ctx = context();
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("wide", 500, 300, 780, 460)] }] };
+  for (const [ratio, fraction] of [[1.25, 0.25], [1.05, 0.05], [1.5, 0.5], [1, 0]]) {
+    assert.deepEqual(planAutoCamera(board(), ctx, { minZoomGain: ratio }), planAutoCamera(board(), ctx, { minZoomGain: fraction }), `${ratio}`);
+    assert.deepEqual(planAutoCamera(doc, ctx, { minZoomGain: ratio }), planAutoCamera(doc, ctx, { minZoomGain: fraction }), `${ratio}`);
+  }
+  assert.equal(planAutoCamera(doc, ctx, { minZoomGain: 1.1 }), doc);
+  assert.ok(moves(planAutoCamera(doc, ctx, { minZoomGain: 1.05 })).length > 0);
+  for (const name of ["whiteboard", "blueprint", "flat", "documentary"]) {
+    const world = themeFrom(name).design.world!;
+    assert.deepEqual(planAutoCamera(board(), ctx, cameraStyleOf(world)), planAutoCamera(board(), ctx, world.camera), name);
+  }
+});
+
+test("a board that already fits the frame is never shown smaller than laid out", () => {
+  const ctx = context();
+  const big = image("big", 500, 300, 900, 500);
+  // Framing it with the margin would need 0.93; the camera stays home instead and adds nothing.
+  const alone: SceneDoc = { steps: [{ at: 0, enter: "none", add: [big] }] };
+  assert.equal(planAutoCamera(alone, ctx), alone);
+  const after: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("small", 200, 300, 60, 50)] }, { at: 100, enter: "none", add: [big] }] };
+  for (const feel of [undefined, "travel", "orbit", "glide", "snappy"]) {
+    const planned = planAutoCamera(after, ctx, { feel, endPullback: false });
+    const back = views(planned).at(-1)!;
+    assert.deepEqual({ panX: back.panX, panY: back.panY, zoom: back.zoom }, { panX: 500, panY: 300, zoom: 1 }, String(feel));
+    for (const v of views(planned)) assert.ok(Number(v.zoom) >= 1, `${feel} zoom ${v.zoom}`);
+    assertComposed(planned, ctx);
+  }
+  // A board bigger than the frame still pulls back past one to show it whole.
+  const huge: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("a", 200, 300, 60, 50)] }, { at: 100, enter: "none", add: [image("b", -400, 300, 200, 100), image("c", 1400, 300, 200, 100)] }] };
+  assert.ok(Number(views(planAutoCamera(huge, ctx)).at(-1)!.zoom) < 1);
+  assertComposed(planAutoCamera(huge, ctx), ctx);
+});
+
+test("a subject the edge would slice is nudged out when it is a sliver, and framed in when it is not", () => {
+  const ctx = context();
+  const row = (bx: number): SceneDoc => ({ steps: [{ at: 0, enter: "none", add: [image("a", 300, 300, 160, 100)] }, { at: 100, enter: "none", add: [image("b", bx, 300, 160, 100)] }] });
+  // At b's travel framing a's right edge would show as a sliver: the camera travels a little further instead.
+  const sliver = planAutoCamera(row(520), ctx, { endPullback: false });
+  const nudged = views(sliver).at(-1)!;
+  assert.equal(nudged.zoom, 3);
+  assert.ok(Math.abs(Number(nudged.panX) - (380 + 500 / 3)) < 1e-6, `panX ${nudged.panX}`);
+  assertComposed(sliver, ctx);
+  // Closer neighbors cannot be split apart, so both are framed together.
+  const pair = planAutoCamera(row(450), ctx, { endPullback: false });
+  const both = views(pair).at(-1)!;
+  assert.ok(Number(both.zoom) < 3);
+  assert.ok(Math.abs(Number(both.panX) - 375) < 1e-6, `panX ${both.panX}`);
+  assertComposed(pair, ctx);
+});
+
+test("a surface wider than the frame never forces the camera home", () => {
+  const ctx = context();
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("backdrop", 500, 300, 1000, 600), image("a", 200, 300, 60, 50)] }, { at: 100, enter: "none", add: [image("b", 800, 300, 60, 50)] }] };
+  const shots = views(planAutoCamera(doc, ctx, { endPullback: false }));
+  assert.ok(shots.length >= 1 && shots.every((v) => Number(v.zoom) > 1), JSON.stringify(shots));
+});
+
+test("every feel keeps every settled frame composed and never repeats a view", () => {
+  const ctx = context();
+  const scenes: SceneDoc[] = [
+    board(),
+    { steps: [0, 40, 80, 120, 160, 200].map((at, i) => ({ at, enter: "none" as const, add: [image(`r${i}`, 120 + i * 150, 200 + (i % 2) * 200, 140, 90)] })) },
+    { steps: [{ at: 0, enter: "none", add: [image("a", 300, 300, 160, 100)] }, { at: 60, enter: "none", add: [image("b", 520, 300, 160, 100)] }, { at: 150, enter: "none", add: [image("c", 700, 150, 120, 80)] }] },
+    { steps: [{ at: 0, enter: "none", add: [{ id: "g", kind: "group", props: { x: 500, y: 300, rotate: 20 } }, { ...image("n", -150, 0, 160, 120), parent: "g" }, { ...image("m", 150, 0, 160, 120), parent: "g" }] }] },
+  ];
+  for (const feel of [undefined, ...cameraFeels()]) {
+    for (const [k, doc] of scenes.entries()) {
+      for (const endPullback of [true, false]) {
+        const planned = planAutoCamera(doc, ctx, { feel, endPullback });
+        assertComposed(planned, ctx);
+        const seen = views(planned);
+        for (let i = 1; i < seen.length; i++) assert.notDeepEqual(seen[i], seen[i - 1], `${feel} scene ${k}: no-op move ${i}`);
+        // Every one of these boards fits the frame, so none is ever shown smaller than laid out.
+        for (const v of seen) assert.ok(Number(v.zoom) >= 1, `${feel} scene ${k}: zoom ${v.zoom}`);
+      }
+    }
+  }
 });
