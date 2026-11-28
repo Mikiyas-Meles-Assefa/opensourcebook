@@ -29,3 +29,15 @@ export function cameraConstraint(ctx: CompileContext): Constraint {
     },
   };
 }
+
+// Bounds use scene coordinates and edges, before the camera transform. Margins stay in screen pixels.
+export type CameraBounds = { x0: number; y0: number; x1: number; y1: number };
+export type CameraView = { panX: number; panY: number; zoom: number };
+
+export function frameCameraBounds(box: CameraBounds, ctx: Pick<CompileContext, "width" | "height">, maxZoom = 3, margin = 0.08): CameraView {
+  return {
+    panX: (box.x0 + box.x1) / 2,
+    panY: (box.y0 + box.y1) / 2,
+    zoom: Math.min(maxZoom, ctx.width * (1 - 2 * margin) / Math.max(1, box.x1 - box.x0), ctx.height * (1 - 2 * margin) / Math.max(1, box.y1 - box.y0)),
+  };
+}
