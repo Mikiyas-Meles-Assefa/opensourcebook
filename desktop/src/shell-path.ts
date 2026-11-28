@@ -6,7 +6,7 @@
  */
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
-import { delimiter as hostDelimiter, join } from "node:path";
+import { delimiter as hostDelimiter, posix } from "node:path";
 
 const MARK = "__OPENSOURCEBOOK_PATH__";
 
@@ -28,7 +28,8 @@ export function parseShellPath(output: string): string | undefined {
 /** The usual places an agent or a tool is installed in, after the shell's own. */
 export function usualFolders(platform: NodeJS.Platform = process.platform, home = homedir()): string[] {
   if (platform === "win32") return [];
-  const folders = [join(home, ".local", "bin")];
+  // Mac and Linux folders always use forward slashes, whichever system builds the list.
+  const folders = [posix.join(home, ".local", "bin")];
   if (platform === "darwin") folders.push("/opt/homebrew/bin", "/opt/homebrew/sbin");
   folders.push("/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin");
   return folders;
