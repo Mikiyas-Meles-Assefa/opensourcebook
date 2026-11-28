@@ -211,6 +211,16 @@ test("its JSON events: the last message, token counts, a failed turn; its warnin
   assert.ok(OWN_TOOL_FEATURES.includes("shell_tool"));
 });
 
+test("a folder held by its own lock: its own tools on, its sandbox writing only in the folder, the network on, its own login", () => {
+  const args = codexArgs({ turnId: "t1", systemPrompt: "s", prompt: "p", cwd: "/jobs/j1/work", mcp: { name: "opensourcebook", url: "http://127.0.0.1:1/mcp/t1", headers: {} }, workspace: { access: "full", own: true, connectorPort: 1 } });
+  assert.equal(args[args.indexOf("-s") + 1], "workspace-write");
+  assert.ok(args.includes("sandbox_workspace_write.network_access=true"));
+  assert.ok(!args.some((a) => a.startsWith("features.")), "no tool of its own turned off");
+  assert.ok(!args.some((a) => a.includes("model_provider")), "its own login, not the connector");
+  assert.ok(args.includes('approval_policy="never"'));
+  assert.ok(codexAdapter().ownLock);
+});
+
 test("codexAdapter sets high work effort and weights its efforts", () => {
   const adapter = codexAdapter();
   assert.deepEqual(adapter.defaultEfforts, { work: "high" });

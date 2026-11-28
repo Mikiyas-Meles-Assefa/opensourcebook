@@ -52,10 +52,14 @@ export interface TurnSpec {
    * - `files`: its file tools only (read, write, edit, search), limited to this folder by the agent's own permission
    *   rules, no shell and no web of its own, on its own login. `box`, when there is one, is a second wall around it
    *   that still lets the program reach its own login the way it normally does. Only adapters with `filesOnly`.
-   * - `full`: its shell, files and web, inside the box (`../box.ts`), on an API key. Only adapters with `boxing`.
+   * - `full`: its shell, files and web. With `own`, on the person's own login, held to the folder by the agent's own
+   *   lock (its sandbox and permission rules; adapters with `ownLock`). Without it, inside the box (`../box.ts`), on an
+   *   API key (adapters with `boxing`).
    */
   workspace?: {
     access: WorkspaceAccess;
+    /** A full workspace held by the agent's own lock on its own login, not by the box (`AgentAdapter.ownLock`). */
+    own?: boolean;
     box?: Box;
     connectorPort: number;
     /**
@@ -192,6 +196,12 @@ export interface AgentAdapter {
   readonly install?: AgentInstall;
   info(): Promise<AgentInfo>;
   run(spec: TurnSpec): RunningTurn;
+  /**
+   * Set when the agent can work in a folder with its shell, files and web on the person's own login, held there by its
+   * own lock (`full` with `own`). Preferred over `boxing`: it needs no API key and no box, so it works for anyone signed
+   * in, on any system the agent's own lock covers.
+   */
+  readonly ownLock?: OwnLock;
   /** Set when the agent can run inside the box with its shell, files and web (`full`). */
   readonly boxing?: Boxing;
   /** Set when the agent can work in a folder with its file tools only, on its own login (`files`). */
@@ -213,6 +223,17 @@ export interface FilesOnly {
    * alone: rules of an agent's own that open a path open it to writes too, or a whole folder for one file.
    */
   readonly reads?: boolean;
+}
+
+/**
+ * A full workspace on the person's own login, as the agent has it: its shell, files and web on, never asking, and
+ * held by the agent's own lock. Writes go only to the folder (and the agent's own temporary and state folders); what
+ * the caller named beside it (`TurnSpec.workspace.reach`) is opened to read. Keeping the agent inside is the agent's own
+ * job, the way it does it for anyone who runs it: Open Sourcebook only turns its lock on and never touches the login.
+ */
+export interface OwnLock {
+  /** What the agent gets there, in one plain sentence, for the person. */
+  readonly note: string;
 }
 
 /**

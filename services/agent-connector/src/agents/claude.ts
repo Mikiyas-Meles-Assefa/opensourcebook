@@ -55,6 +55,8 @@ export interface ClaudeOptions {
   apiKey?: string;
   /** Where Anthropic's API is; only changed by tests. */
   apiOrigin?: string;
+  /** The system it runs on, for whether its own sandbox is there; only changed by tests. */
+  platform?: NodeJS.Platform;
 }
 
 /** Its own tools that a full workspace turns on; everything else stays refused. */
@@ -91,6 +93,36 @@ const ANTHROPIC = "https://api.anthropic.com";
 /** The model calls Claude Code makes, the only ones forwarded for it. */
 export const anthropicAllows = (method: string, path: string) => method === "POST" && /^\/v1\/messages(\/count_tokens)?$/.test(path);
 
+/**
+ * The settings of a turn held by Claude Code's own lock, on the person's own login: its sandbox on for everything its
+ * shell runs (writes only to the folder and its temporary folder; on macOS through Seatbelt, on Linux and WSL2 through
+ * bubblewrap), with no way to run a command outside it and no start without it, and its file tools held by its own
+ * rules. What is named beside the folder is read only to both: `Edit` refused there and the sandbox's writes too.
+ * Sources: code.claude.com/docs/en/sandboxing and /permission-modes (read 2026-11-28).
+ */
+export function claudeOwnSettings(reach: Reach | undefined): { dirs: string[]; settings: Record<string, unknown> } {
+  const { dirs, settings } = claudeReach(reach);
+  const readOnly = reach ? [...new Set([...reach.folders, ...reach.files, ...dirs.filter((d) => !reach.write.some((w) => within(w, d)))])] : [];
+  return {
+    dirs,
+    settings: {
+      ...settings,
+      sandbox: {
+        enabled: true,
+        autoAllowBashIfSandboxed: true,
+        allowUnsandboxedCommands: false,
+        failIfUnavailable: true,
+        ...(readOnly.length ? { filesystem: { denyWrite: readOnly } } : {}),
+      },
+    },
+  };
+}
+
+/** Where Claude Code's own sandbox runs: macOS and Linux (WSL2 too); native Windows has none. */
+export const CLAUDE_LOCK_PLATFORMS: readonly NodeJS.Platform[] = ["darwin", "linux"];
+
+export const CLAUDE_OWN = "Works in each piece of work's own folder with its own shell, files and web, on your own Claude login, held to that folder by Claude Code's own sandbox.";
+
 export const NO_CLAUDE_KEY = "Its shell and the web in a workspace need an Anthropic API key in Open Sourcebook's connector settings (OPENSOURCEBOOK_ANTHROPIC_API_KEY); without one it works there with its file tools only.";
 export const CLAUDE_ON_KEY = "Answers with the Anthropic API key in Open Sourcebook's connector settings, billed to that key, as Claude Code is not signed in.";
 export const CLAUDE_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on your own Claude login: no shell or web of its own. An Anthropic API key in Open Sourcebook's connector settings adds those, in the box.";
@@ -110,6 +142,8 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
     replacesWorkPrompt: true,
     // With its file tools only it runs inside the box where there is one, which opens what is beside its folder exactly.
     filesOnly: { note: CLAUDE_FILES, reads: true },
+    // Its own sandbox where it has one: its shell, files and web on the person's own login, no key and no box.
+    ...(CLAUDE_LOCK_PLATFORMS.includes(options.platform ?? process.platform) ? { ownLock: { note: CLAUDE_OWN } } : {}),
     boxing: {
       note: CLAUDE_FULL,
       unready: () => (options.apiKey ? undefined : NO_CLAUDE_KEY),
@@ -149,7 +183,8 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
     },
     run(spec: TurnSpec): RunningTurn {
       const bin = where();
-      if (spec.workspace?.access === "full" && (!spec.workspace.model || !spec.workspace.box)) return { done: Promise.resolve({ ok: false, problem: "error", detail: NO_CLAUDE_KEY }), kill: () => undefined };
+      const boxedTurn = spec.workspace?.access === "full" && !spec.workspace.own;
+      if (boxedTurn && (!spec.workspace!.model || !spec.workspace!.box)) return { done: Promise.resolve({ ok: false, problem: "error", detail: NO_CLAUDE_KEY }), kill: () => undefined };
       // Passed via file so long prompts stay clear of OS argv limits; inside a boxed turn's own tmp when boxed.
       const promptDir = spec.workspace?.tmp ? undefined : mkdtempSync(join(tmpdir(), "opensourcebook-claude-prompt-"));
       const promptFile = spec.workspace?.tmp ? join(spec.workspace.tmp, "opensourcebook-system-prompt.txt") : join(promptDir!, "prompt.txt");
@@ -162,9 +197,10 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
       const done = (async (): Promise<TurnEnd> => {
         try {
           let command: { bin: string; args: string[]; env: NodeJS.ProcessEnv };
-          if (spec.workspace?.access === "full") command = boxed(bin, args, spec);
+          if (boxedTurn) command = boxed(bin, args, spec);
           else {
-            // Its own login as it has it; the key only when it has none.
+            // Its own login as it has it; the key only when it has none. A turn held by its own lock runs here too:
+            // its sandbox is in its settings (`claudeOwnSettings`), and no box is around it (a sandbox can't nest in one).
             const onKey = !!options.apiKey && (await login.get(() => signedIn(bin))).signedIn === false;
             const env = agentEnv(process.env, { ...(onKey ? { ANTHROPIC_API_KEY: options.apiKey } : {}), ENABLE_TOOL_SEARCH: "false" });
             // A files-only workspace runs in the box too where there is one, reaching its own login as it always does.
@@ -276,7 +312,7 @@ export function claudeArgs(spec: TurnSpec, promptFile?: string): string[] {
     "--verbose",
     // Its own tools: all of them in a full workspace (inside the box), its file tools confined to the folder in a
     // files-only one, none otherwise.
-    ...(access === "full" ? (reach ? ["--settings", JSON.stringify(claudeReach(reach).settings)] : []) : access === "files" ? ["--restricted", "--tools", FILE_TOOLS.join(","), "--settings", JSON.stringify(claudeReach(reach, FILES_SETTINGS).settings)] : ["--tools", ""]),
+    ...(access === "full" && spec.workspace?.own ? ["--settings", JSON.stringify(claudeOwnSettings(reach).settings)] : access === "full" ? (reach ? ["--settings", JSON.stringify(claudeReach(reach).settings)] : []) : access === "files" ? ["--restricted", "--tools", FILE_TOOLS.join(","), "--settings", JSON.stringify(claudeReach(reach, FILES_SETTINGS).settings)] : ["--tools", ""]),
     // The folders of what it may read beside its own (`claudeReach`, which keeps them read only).
     ...(access && reach ? claudeReach(reach).dirs.flatMap((dir) => ["--add-dir", dir]) : []),
     "--strict-mcp-config",

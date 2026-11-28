@@ -72,7 +72,7 @@ const { server } = createConnector({
 server.listen(port, "127.0.0.1", () => {
   const own = !agent || !offer
     ? `${agents.list().length} agents, none of its own (each turn names one)`
-    : `${agent}${chatModel ? ` (${chatModel} in chat)` : " (its own default model)"}${effort ? `, effort ${effort}` : ""}${!offer.access ? ", no workspaces" : offer.access === "full" ? ", workspaces with its own tools, boxed" : `, workspaces with its file tools only${box ? ", boxed" : ""}`}`;
+    : `${agent}${chatModel ? ` (${chatModel} in chat)` : " (its own default model)"}${effort ? `, effort ${effort}` : ""}${!offer.access ? ", no workspaces" : offer.own ? ", workspaces with its own tools, held by its own lock" : offer.access === "full" ? ", workspaces with its own tools, boxed" : `, workspaces with its file tools only${box ? ", boxed" : ""}`}`;
   console.log(`Open Sourcebook agent connector on http://127.0.0.1:${port}: ${own}. This computer only.`);
 });
 // Why it ends is written to its log (the launcher keeps it), so a connector that went away explains itself. A stray

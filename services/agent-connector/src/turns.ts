@@ -128,12 +128,15 @@ const PROBE_SYSTEM = "You are checking that you can answer. Reply in one word.";
 const PROBE_PROMPT = "Reply with the single word ok.";
 
 /**
- * What a turn that asks for a workspace gets with this agent here: everything of its own inside the box when there is
- * a box and the agent is ready for it (an API key), else its file tools only on its own login when its adapter can,
- * else nothing of its own. `note` says it in the adapter's words; `unavailable` says why it doesn't get everything.
+ * What a turn that asks for a workspace gets with this agent here: everything of its own on its own login, held by its
+ * own lock, when its adapter can; else everything inside the box when there is a box and the agent is ready for it (an
+ * API key); else its file tools only on its own login when its adapter can; else nothing of its own. `note` says it in
+ * the adapter's words; `unavailable` says why it doesn't get everything.
  */
-export function workspaceAccess(agent: AgentAdapter, box: Box | undefined, off = false): { access?: WorkspaceAccess; note?: string; unavailable?: string; reads?: boolean } {
+export function workspaceAccess(agent: AgentAdapter, box: Box | undefined, off = false): { access?: WorkspaceAccess; own?: boolean; note?: string; unavailable?: string; reads?: boolean } {
   if (off) return {};
+  // Its own lock needs no box and no key, and opens what is named beside the folder to read.
+  if (agent.ownLock) return { access: "full", own: true, note: agent.ownLock.note, reads: true };
   const unready = box && agent.boxing ? agent.boxing.unready() : undefined;
   // What is named beside the folder is opened read only only where the box holds it (`FilesOnly.reads`).
   if (box && agent.boxing && !unready) return { access: "full", note: agent.boxing.note, reads: true };
@@ -273,9 +276,10 @@ export class Turns {
     this.turns.set(turn.id, turn);
     turn.cwd = workspace ?? (await mkdtemp(join(tmpdir(), "opensourcebook-agent-")));
     if (workspace) turn.workspace = true;
-    // A boxed agent's own temporary folder: the shared ones are shut in the box.
-    if (workspace && this.options.box) turn.tmp = await boxTemp();
-    const upstream = workspace && offer.access === "full" ? agent.boxing?.upstream?.() : undefined;
+    // A boxed agent's own temporary folder: the shared ones are shut in the box. An agent held by its own lock is not boxed.
+    const boxed = !!workspace && !!this.options.box && !offer.own;
+    if (boxed) turn.tmp = await boxTemp();
+    const upstream = workspace && offer.access === "full" && !offer.own ? agent.boxing?.upstream?.() : undefined;
     if (upstream) turn.model = { secret: randomBytes(32).toString("hex"), upstream };
     const own = agent.id === this.options.defaults.agent;
     const model = turnModel(agent, read, own ? this.options.defaults.model : undefined);
@@ -296,7 +300,8 @@ export class Turns {
         ? {
             workspace: {
               access: offer.access!,
-              ...(this.options.box ? { box: withReach(this.options.box, reach) } : {}),
+              ...(offer.own ? { own: true } : {}),
+              ...(boxed ? { box: withReach(this.options.box!, reach) } : {}),
               ...(reach ? { reach } : {}),
               connectorPort: Number(new URL(this.options.baseUrl()).port),
               ...(turn.tmp ? { tmp: turn.tmp } : {}),
@@ -307,7 +312,7 @@ export class Turns {
     });
     const timeoutMs = turnTimeoutMs(read.timeoutMs, this.options.timeoutMs);
     if (timeoutMs !== undefined) turn.timer = setTimeout(() => this.end(turn, "timedOut"), timeoutMs);
-    this.log(`turn ${short(turn.id)}: started ${agent.id}${model ? ` (${model}${effort ? `, ${effort}` : ""})` : effort ? ` (${effort})` : ""}${!workspace ? "" : offer.access === "full" ? ", own tools on in its boxed workspace" : `, its file tools only in its workspace${this.options.box ? ", boxed" : ""}`}${reach ? `, ${readsOf(reach).length} more read only beside it` : ""}`);
+    this.log(`turn ${short(turn.id)}: started ${agent.id}${model ? ` (${model}${effort ? `, ${effort}` : ""})` : effort ? ` (${effort})` : ""}${!workspace ? "" : offer.own ? ", own tools on in its workspace, held by its own lock" : offer.access === "full" ? ", own tools on in its boxed workspace" : `, its file tools only in its workspace${boxed ? ", boxed" : ""}`}${reach ? `, ${readsOf(reach).length} more read only beside it` : ""}`);
     void turn.running.done.then((result) => this.finished(turn, result));
     return { ok: true, agent: agent.id, ...(model ? { model } : {}), ...(effort ? { effort } : {}), workspace: !!workspace, ...(workspace ? { access: offer.access! } : {}), ...(reach ? { read: true } : {}) };
   }

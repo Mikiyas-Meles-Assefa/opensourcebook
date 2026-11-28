@@ -205,3 +205,26 @@ test("claudeAdapter tags its model tiers, effort weights, and high work effort",
     [["low", "light"], ["medium", "medium"], ["high", "high"], ["xhigh", "max"], ["max", "max"]],
   );
 });
+
+test("a folder held by its own lock: every tool of its own, its sandbox on with no way around it, and what is beside the folder read only", () => {
+  const reach = { write: ["/jobs/j1/work"], folders: ["/jobs/j1/sources"], files: ["/jobs/j1/README.md", "/people/a/paper.pdf"] };
+  const args = claudeArgs({ ...spec, cwd: "/jobs/j1/work", workspace: { access: "full", own: true, connectorPort: 1, reach } });
+  const after = (flag: string) => args[args.indexOf(flag) + 1] ?? "";
+  assert.ok(!args.includes("--restricted"));
+  assert.ok(!args.includes("--tools"), "its own tools are all there");
+  const settings = JSON.parse(after("--settings"));
+  const { filesystem, ...sandbox } = settings.sandbox;
+  assert.deepEqual(sandbox, { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, failIfUnavailable: true });
+  assert.ok(filesystem.denyWrite.includes("/jobs/j1/sources"));
+  assert.ok(filesystem.denyWrite.includes("/people/a"), "a source's own folder is never written");
+  assert.ok(!filesystem.denyWrite.includes("/jobs/j1"), "the folder that holds the work stays writable to the work");
+  assert.ok(settings.permissions.deny.includes("Edit(//jobs/j1/sources/**)"));
+  assert.ok(after("--allowedTools").split(",").includes("Bash"));
+  assert.equal(after("--permission-mode"), "dontAsk");
+});
+
+test("its own lock is offered where its sandbox runs, macOS and Linux, and not on Windows", () => {
+  assert.ok(claudeAdapter({ platform: "darwin" }).ownLock);
+  assert.ok(claudeAdapter({ platform: "linux" }).ownLock);
+  assert.equal(claudeAdapter({ platform: "win32" }).ownLock, undefined);
+});

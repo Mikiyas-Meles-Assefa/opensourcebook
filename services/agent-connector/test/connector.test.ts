@@ -1063,3 +1063,26 @@ test("a work folder's turn may read what the caller named beside it, read only a
     rmSync(jobs, { recursive: true, force: true });
   }
 });
+
+test("an agent with its own lock gets its shell, files and web in the folder on its own login, with no box, no key and no model calls through the connector", async () => {
+  const work = mkdtempSync(join(tmpdir(), "opensourcebook-work-"));
+  const box: Box = { kind: "seatbelt", wrap: (bin, args) => ({ bin, args }) };
+  const locked = { ...fakeAgent(async () => ({ ok: true })), ownLock: { note: "held by its own sandbox" }, filesOnly: { note: "its file tools only" }, boxing: { note: "everything", unready: () => "no key" } };
+  const t = await setup(locked, undefined, undefined, box);
+  try {
+    assert.deepEqual(await (await t.post("/turns", { ...t.turn("o1"), workspace: { path: work } })).json(), { ok: true, agent: "fake", model: "small", workspace: true, access: "full" });
+    await t.engine.finish;
+    const spec = locked.specs[0]!;
+    assert.equal(spec.cwd, realpathSync(work));
+    assert.equal(spec.workspace?.access, "full");
+    assert.equal(spec.workspace?.own, true);
+    assert.equal(spec.workspace?.box, undefined, "no box around it: its own sandbox can't nest in one");
+    assert.equal(spec.workspace?.model, undefined, "its own login, never a key");
+    assert.equal(spec.workspace?.tmp, undefined);
+    const s = (await (await fetch(`${t.url}/status`, { headers: { authorization: `Bearer ${TOKEN}` } })).json()).agents[0];
+    assert.deepEqual([s.workspace, s.workspaceAccess, s.workspaceNote, s.workspaceUnavailable], [true, "full", "held by its own sandbox", undefined]);
+  } finally {
+    t.close();
+    rmSync(work, { recursive: true, force: true });
+  }
+});

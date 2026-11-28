@@ -38,6 +38,7 @@ export interface CodexOptions {
 
 export const NO_CODEX_KEY = "Its own tools in a workspace need an OpenAI API key in Open Sourcebook's connector settings (OPENSOURCEBOOK_OPENAI_API_KEY); without one it works with Open Sourcebook's tools only.";
 export const CODEX_ON_KEY = "Answers with the OpenAI API key in Open Sourcebook's connector settings, billed to that key, as Codex is not signed in.";
+export const CODEX_OWN = "Works in each piece of work's own folder with its own shell, files and web, on your own Codex login, held to that folder by Codex's own sandbox.";
 export const CODEX_FULL = "Works in each piece of work's own folder with its own shell, files and web, walled in on this Mac, on the OpenAI API key in Open Sourcebook's connector settings.";
 
 const OPENAI = "https://api.openai.com";
@@ -66,6 +67,8 @@ export function codexAdapter(options: CodexOptions = {}): AgentAdapter {
     label: "Codex",
     mark: marks.openai,
     maker: "openai",
+    // Its own sandbox, on macOS, Linux and Windows: no key and no box.
+    ownLock: { note: CODEX_OWN },
     boxing: { note: CODEX_FULL, unready, upstream: () => (options.apiKey ? { origin: options.apiOrigin ?? OPENAI, headers: { authorization: `Bearer ${options.apiKey}` }, allows: openaiAllows } : undefined) },
     signIn: `${name} login`,
     // From its own install page.
@@ -90,13 +93,15 @@ export function codexAdapter(options: CodexOptions = {}): AgentAdapter {
     },
     run(spec: TurnSpec): RunningTurn {
       const bin = where();
-      if (spec.workspace && (spec.workspace.access !== "full" || unready() || !spec.workspace.model || !spec.workspace.box)) return { done: Promise.resolve({ ok: false, problem: "error", detail: unready() ?? NO_CODEX_KEY }), kill: () => undefined };
+      // A turn held by its own lock runs on its own login; a boxed one needs the key and the box.
+      const own = spec.workspace?.access === "full" && !!spec.workspace.own;
+      if (spec.workspace && !own && (spec.workspace.access !== "full" || unready() || !spec.workspace.model || !spec.workspace.box)) return { done: Promise.resolve({ ok: false, problem: "error", detail: unready() ?? NO_CODEX_KEY }), kill: () => undefined };
       const seen: CodexFacts = {};
       let killed = false;
       let child: ReturnType<typeof run>["child"] | undefined;
       const done = (async (): Promise<TurnEnd> => {
         let command: { bin: string; args: string[]; env: NodeJS.ProcessEnv };
-        if (spec.workspace?.access === "full") command = boxedCodex(bin, codexArgs(spec), spec);
+        if (spec.workspace?.access === "full" && !own) command = boxedCodex(bin, codexArgs(spec), spec);
         else {
           // Its own login as it has it; the key only when it has none. Without either it can't answer: said at once.
           const status = await login.get(() => signedIn(bin));
@@ -141,7 +146,8 @@ const toml = (value: string) => JSON.stringify(value);
 /** The command line for one turn. The prompt goes on stdin. */
 export function codexArgs(spec: TurnSpec): string[] {
   const headers = Object.entries(spec.mcp.headers).map(([k, v]) => `${toml(k)}=${toml(v)}`).join(",");
-  const boxed = spec.workspace?.access === "full";
+  const own = spec.workspace?.access === "full" && !!spec.workspace.own;
+  const boxed = spec.workspace?.access === "full" && !own;
   return [
     "exec",
     "--json",
@@ -151,9 +157,12 @@ export function codexArgs(spec: TurnSpec): string[] {
     "--ignore-rules",
     // In the box its own tools are on and the box is the wall (Codex's own sandbox can't nest in it). Without a box its
     // own tools are off, and its sandbox stays at its strictest besides.
+    // Held by its own lock: its sandbox lets it write only in the folder and its temporary folders, on every system it
+    // runs on, with the network on so it can fetch what a video needs (learn.chatgpt.com/docs/sandboxing, 2026-11-28).
     "-s",
-    boxed ? "danger-full-access" : "read-only",
-    ...(boxed ? [] : [...OWN_TOOL_FEATURES.flatMap((name) => ["-c", `features.${name}=false`]), "-c", 'web_search="disabled"']),
+    own ? "workspace-write" : boxed ? "danger-full-access" : "read-only",
+    ...(own ? ["-c", "sandbox_workspace_write.network_access=true"] : []),
+    ...(boxed || own ? [] : [...OWN_TOOL_FEATURES.flatMap((name) => ["-c", `features.${name}=false`]), "-c", 'web_search="disabled"']),
     "-c",
     'approval_policy="never"',
     "-C",
