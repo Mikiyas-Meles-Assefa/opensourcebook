@@ -10,6 +10,7 @@ import { boxPoint } from "../design/depict/points.ts";
 import type { RelationKind } from "../design/types.ts";
 
 export type Box = { x: number; y: number; w: number; h: number }; // x and y are the center
+export const keywordArea = (box: Box) => ({ x: box.x - box.w / 2, y: box.y - box.h / 2, w: box.w, h: box.h });
 export type Part = NodeSpec & { props: Props; line: number };
 export type Measure = (text: string, size: number, font?: string) => number;
 export type Env = {

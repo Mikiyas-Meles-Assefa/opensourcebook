@@ -17,6 +17,7 @@ import { bestOn, colorOf, isRole, readability, roleLook, styleHas } from "../cor
 import { contrast } from "../style/color.ts";
 import { dimColor } from "../style/design.ts";
 import { expandHolds, holdMoments, type HoldTime } from "./holds.ts";
+import { keywordSteps, type Keyword, type Lettering } from "./keywords.ts";
 import type { LibraryEntry } from "./library.ts";
 import { checkOutput } from "./program.ts";
 import { runProgram, type RunResult } from "./sandbox.ts";
@@ -35,6 +36,7 @@ export type BuildOptions = {
   measure?: Measure;
   holds?: HoldTime[]; // silences on the narration clock, so `@h2` and `@h2.end` name their start and end
   features?: Partial<FeatureFlags>;
+  keywords?: { words: Keyword[]; lettering: Lettering; box: { x: number; y: number; w: number; h: number } };
 };
 // `truth`: each thing a truth kit computed, with its numbered steps, so a writer can bind steps to the words that speak them.
 // `notes`: how states read, which is not an error but a writer may act on: a frame crowded with sentences, or one that
@@ -2124,7 +2126,19 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   }
   for (const [m, tracks] of byMount) kitsMade.behaviors![`program.${m}`] = () => tracks;
 
+  if (
+    featureEnabled("pointing", featureFlags) &&
+    !steps.some((s) => s.at === 0 && s.set?.camera) &&
+    steps.some((s) => s.play?.some((p) => p.behavior === "point" && (p.args?.mode ?? ctx.theme.design?.pointing?.mode) === "zoom"))
+  ) {
+    steps.unshift({ at: 0, set: { camera: {} } });
+  }
+
   const sceneDoc: SceneDoc = { background: doc.background ?? "paper", steps };
+  if (opts.keywords && featureEnabled("movingType", featureFlags)) {
+    const { words: kwWords, lettering, box } = opts.keywords;
+    sceneDoc.steps.push(...keywordSteps(kwWords, kitCtx, lettering, box));
+  }
   try {
     const transition = featureEnabled("continuity", featureFlags) ? opts.transition ?? (doc.states[0]?.carry ? { mode: "carry" as const, frames: Number(doc.states[0].attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
     const scene = carry(pin(settle(compile(sceneDoc, kitCtx)), pins, ctx), opts.previous, transition ?? { mode: "cut" }, featureFlags);

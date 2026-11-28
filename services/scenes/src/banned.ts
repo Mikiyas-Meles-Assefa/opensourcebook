@@ -615,10 +615,12 @@ export function formatBannedFindings(matches: readonly BannedMatch[]): string {
 export function bannedDefaultsPromptSection(folder?: string, options?: BannedOptions): string {
   const entries = readBannedDefaults(folder, options);
   if (!entries.length) return "";
+  const lines = entries.map((e, i) =>
+    `${i + 1}. ${e.pattern}${e.origin === "review" && e.instead ? ` — instead: ${e.instead}` : ""}`
+  );
   return [
     "# Cheap defaults to avoid",
-    "",
-    "Avoid these generic defaults; design each scene's structure and motion from the idea instead:",
-    formatBannedDefaultsList(entries),
+    "Design each scene from the idea instead of falling into:",
+    ...lines,
   ].join("\n");
 }

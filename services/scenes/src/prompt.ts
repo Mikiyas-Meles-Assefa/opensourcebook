@@ -11,8 +11,10 @@ import { sceneBuildOptions } from "../pipeline/stages/scene.ts";
 import type { ExtraSkill, VideoRequest } from "./request.ts";
 import { estimate } from "./voice.ts";
 import { emptyToolbox } from "../engine/language/toolbox.ts";
+import { bannedDefaultsPromptSection } from "./banned.ts";
+import { featureEnabled } from "./features.ts";
 import { extraSkills, skillFiles, skillIndex, type ForVideo } from "./skills.ts";
-import { GIVEN_PAGES, knowledgeText, type Knowledge } from "./knowledge.ts";
+import { givenPages, knowledgeText, type Knowledge } from "./knowledge.ts";
 import { sceneProject } from "./scene.ts";
 import { allStyles, styleFile, type Style } from "./styles.ts";
 import type { Draft } from "./tools.ts";
@@ -36,10 +38,15 @@ export const forVideo = (request: VideoRequest, style: string): ForVideo => ({ l
 /** The pages given whole with the instructions (src/knowledge.ts): the video they are written for, and its style. */
 export interface GivenKnowledge extends Knowledge {
   video: ForVideo;
+  /** Optional job folder holding `banned-defaults.json`. */
+  bannedFolder?: string;
 }
 
 /** The skills' files that are not given whole: to open when one would help. */
-export const notGiven = (video: ForVideo): string[] => skillFiles(video).filter((f) => !GIVEN_PAGES.includes(f));
+export const notGiven = (video: ForVideo, k?: Pick<Knowledge, "features" | "env">): string[] => {
+  const included = givenPages(k?.features, k?.env);
+  return skillFiles(video).filter((f) => !included.includes(f));
+};
 
 /**
  * The instructions for a video's turn: the work, what Open Sourcebook needs, where the skills are, and what the agent's own tools can
@@ -71,10 +78,13 @@ export function systemPrompt(workspace?: "files" | "full" | boolean, extra: read
 The pages that bear on every video are given whole after these instructions: what viewers notice, the teaching skill with its four references, the make-a-video skill with the pieces on the shelf, and the scene language as reference. The skills:
 ${skillIndex(extra)}
 Their other files are there to open when one would help, ${access ? "in skills/ in your folder (read_skill reads them too)" : "with read_skill"}:
-${notGiven(knowledge.video).map((f) => `- ${f}`).join("\n")}`
+${notGiven(knowledge.video, knowledge).map((f) => `- ${f}`).join("\n")}`
     : `# Skills
 ${where}
 ${skillIndex(extra)}`;
+  const continuityRule = featureEnabled("continuity", knowledge?.features, knowledge?.env)
+    ? "- What is on screen can carry across scenes with `@0 carry` (items with matching ids move or transform into what comes next), or start fresh with a full cut when the scene really changes."
+    : "- Each beat is cut to from the one before: every scene starts with a plain state at @0, on screen from the beat's first frame.";
   const head = `You are making one short video for Open Sourcebook, a study app, from passages of the person's own sources, with Open Sourcebook's tools (the opensourcebook tools). The person watches the finished video on their phone; it is for someone trying to understand this.
 
 ${skillsPart}${folder}
@@ -82,12 +92,17 @@ ${skillsPart}${folder}
 # What Open Sourcebook needs
 - Say nothing the sources do not support. A beat may cite the passage it stands on, with a short quote copied word for word, as a trail; it is not required.
 - Never put ids like s2 or p1 in anything said or shown.
-- Each beat is cut to from the one before: every scene starts with a plain state at @0, on screen from the beat's first frame.
+${continuityRule}
 - The narration is burned in as captions in a band near the bottom of the frame, which the engine keeps clear.
 
 Do not stop to ask anything: nobody answers until the video is done. When the video is ready, call finish and stop.
 `;
-  return knowledge ? `${head}\n${knowledgeText(knowledge.video, knowledge)}\n` : head;
+  if (!knowledge) return head;
+  const banned = bannedDefaultsPromptSection(knowledge.bannedFolder, {
+    flags: knowledge.features,
+    env: knowledge.env,
+  });
+  return `${[head.trimEnd(), banned, knowledgeText(knowledge.video, knowledge)].filter(Boolean).join("\n\n")}\n`;
 }
 
 /** How many words a voice speaks in a second, as a rule of thumb for turning the asked length into words (the voices here run about 2.4 to 2.7). */

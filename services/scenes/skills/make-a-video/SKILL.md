@@ -13,7 +13,7 @@ This is the usual order for making an Open Sourcebook video, and why each step i
 
 1. **Read the passages.** Everything said must stand on them, and what they hold decides what the video can be.
 2. **Decide what the video is:** its title and the one idea the viewer should leave with (about_video). Pick a style only when it is left to you. Every beat then serves that idea, and a beat that does not can go.
-3. **Design each beat from the idea** (`references/design-from-idea.md`): ask *"What is this idea like, and what should the viewer see or feel?"* and let that decide the spatial structure, metaphor, motion arc, and pacing — never a default title-diagram-caption skeleton or a shelf piece picked first.
+3. **Design each beat from the idea** (`references/design-from-idea.md`): ask *"What is this idea like, and what should the viewer see or feel?"* first — never start from a slide skeleton or shelf template.
 4. **Write each scene, words and picture together** (write_beat). The words decide when the picture changes, and the picture decides what the words need to say; written apart, they drift into two people talking.
 5. **Look at scenes as you go**, above all the one that carries the idea. A build's measures say what the engine can count; only stills and strips show whether the thing is on screen when it is named.
 6. **Place the sound** (sound), once the scenes build, since it sits on their words and mixes into the render.
@@ -59,7 +59,7 @@ Inside it, let the style do the styling. Name what a thing is (`role=title`, `ke
 
 Now and then the style is left to you. Then read each one's description for what it suits, and pick by what the subject is and how it is best told: worked steps and maths suit a board that is written on, a process or a system suits clean shapes or a technical drawing, a story about people, ideas or history suits a page.
 
-Some things are true in every style. A style gives a material world, not a fixed layout skeleton: vary composition with the idea instead of repeating a title-diagram-caption stack. The frame is tall: give a subject its height or let the next stage unfold below. Keep labels beside clear lines, never under thin pale strokes, and rebuild or draw specifics rather than pasting a flat screenshot on a card or holding a generic placeholder box.
+Some things are true in every style: vary composition with the idea rather than repeating a title-diagram-caption stack, use the tall frame cleanly, keep labels beside bold strokes, and rebuild figures instead of pasting flat screenshots on cards.
 
 ## The scene language
 
@@ -69,9 +69,9 @@ When a scene draws a thing as itself (`depict ID "words"`), you are the depicter
 
 ## The shelf of pieces
 
-Besides the kits, the scene language has **pieces**: building blocks that draw themselves in the video's style and follow the voice (`run NAME id key=value w= h=`; lists split by `|`; timing via `when=`). Design from the idea first (`references/design-from-idea.md`), then treat the shelf as parts to inspect, decompose, adapt, or fall back to when designing from scratch finds nothing better — never as finished full-scene templates.
+Besides kits, **pieces** are inspectable building blocks (`run NAME id key=value w= h=`; lists split by `|`; `when=`). Design from the idea first (`references/design-from-idea.md`); adapt, take apart, or fall back to blocks rather than using them as finished templates.
 
-`find_piece` searches by visual structure in plain words ("an amount changing over time", "two sides weighed", "steps in order") and returns matching blocks with settings and pictures; with a name it opens the piece's program to take apart or bend into your own; with neither it lists the shelf and shows one sheet of all pieces. When nothing fits, write a custom program — and if a general building block emerges, `save_piece` keeps it on this person's shelf for future videos.
+`find_piece` searches by visual structure, inspects one piece's code to adapt, or shows the whole sheet; `save_piece` saves new reusable building blocks for future videos.
 
 ## More in this skill
 

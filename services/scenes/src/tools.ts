@@ -32,8 +32,12 @@ import { estimate, voiceDownOf, type Segment, type Voice, type VoiceDown, type V
 import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, type SoundPlan } from "./sound.ts";
 import type { Toolbox as PictureToolbox } from "./toolbox/index.ts";
 import type { Pictures } from "./toolbox/assets.ts";
+import { parseKeywords } from "../engine/language/keywords.ts";
+import type { Handoff } from "../engine/language/continuity.ts";
+import { detectBannedDefaults, formatBannedFindings } from "./banned.ts";
+import { featureEnabled } from "./features.ts";
 import { boxTools, BOX_TOOLS } from "./toolbox/tools.ts";
-import { SHELF_TOOLS, nearestPieceLines, sheetImage, shelfForIdea } from "./shelf-tools.ts";
+import { SHELF_TOOLS, nearestPieceLines, sheetImage, shelfForIdea, shelfToolFraming } from "./shelf-tools.ts";
 import { shelf } from "./shelf.ts";
 import { FACTS_HEAD, emptyMaking, noteCall, piecesIn, reviewSummary, seenByCut, withDefaults, type Making, type MakingLog, type Seen } from "./making.ts";
 import type { ReviewRecord } from "./review.ts";
@@ -50,6 +54,8 @@ export interface SceneDraft {
   looks: number;
   /** What the last build said is worth fixing. */
   open?: string[];
+  /** Element positions and properties carried forward when the next beat starts with `carry`. */
+  handoff?: Handoff;
 }
 
 export interface Draft {
@@ -182,10 +188,13 @@ export function styleOf(ctx: ToolContext): string {
 
 export function sceneContext(ctx: ToolContext, id: string): SceneContext | undefined {
   const script = ctx.draft.script;
-  const scene = script?.scenes.find((s) => s.id === id);
+  const idx = script?.scenes.findIndex((s) => s.id === id) ?? -1;
+  const scene = idx >= 0 ? script!.scenes[idx] : undefined;
   const timed = ctx.draft.timings[id];
   if (!script || !scene || !timed) return undefined;
-  return { title: script.title, idea: script.idea, brief: ctx.request.brief, style: styleOf(ctx), frame: ctx.request.frame, scene, timing: timed.timing, toolbox: (ctx.draft.toolbox ??= emptyToolbox()), assets: assetsOf(ctx) };
+  const prevId = idx > 0 ? script.scenes[idx - 1]!.id : undefined;
+  const previous = prevId && featureEnabled("continuity") ? ctx.draft.scenes[prevId]?.handoff : undefined;
+  return { title: script.title, idea: script.idea, brief: ctx.request.brief, style: styleOf(ctx), frame: ctx.request.frame, scene, timing: timed.timing, toolbox: (ctx.draft.toolbox ??= emptyToolbox()), assets: assetsOf(ctx), ...(previous ? { previous } : {}) };
 }
 
 /** The kept pictures a scene can show, by name, as files in the job's folder. */
@@ -375,8 +384,16 @@ const writeBeat: Tool = {
     }
     // The beat as it will be: what was sent over what it was.
     const fields = ["narration", "cites", "visual", "onScreenText", "emphasis"] as const;
-    const given = Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]]));
+    const given = Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]])) as Partial<Record<typeof fields[number], unknown>>;
     const base = was ? { narration: withPauses(was), cites: was.cites, visual: was.visual, onScreenText: was.onScreenText, emphasis: was.emphasis ?? [] } : {};
+    if (typeof given.narration === "string") {
+      const marked = parseKeywords(given.narration);
+      given.narration = marked.text;
+      if (marked.keywords.length) {
+        const prior = Array.isArray(given.emphasis) ? (given.emphasis as string[]) : (was?.emphasis ?? []);
+        given.emphasis = [...new Set([...prior, ...marked.keywords.map((k) => k.text)])];
+      }
+    }
     if (!was && given.narration === undefined) return fail("A new beat needs its narration (and its cites and visual).");
     const beatId = was?.id ?? `s${Math.max(0, ...script.scenes.map((s) => Number(s.id.slice(1)) || 0)) + 1}`;
     const problems: string[] = [];
@@ -437,6 +454,24 @@ const writeBeat: Tool = {
       d.built = built.ok;
       d.open = built.ok ? built.warnings : [];
       d.serious = built.serious;
+      const prevHandoff = JSON.stringify(d.handoff ?? null);
+      if (built.ok) d.handoff = built.handoff;
+      else delete d.handoff;
+      const handoffNotes: string[] = [];
+      if (featureEnabled("continuity") && JSON.stringify(d.handoff ?? null) !== prevHandoff) {
+        const pos = script.scenes.findIndex((s) => s.id === beatId);
+        if (pos >= 0) {
+          const affected: string[] = [];
+          for (const later of script.scenes.slice(pos + 1)) {
+            const ld = ctx.draft.scenes[later.id];
+            if (ld?.source && /\bcarry\b/i.test(ld.source)) {
+              ld.built = false;
+              affected.push(later.id);
+            }
+          }
+          if (affected.length) handoffNotes.push(`Downstream beat${affected.length === 1 ? "" : "s"} using carry (${affected.join(", ")}) should be rebuilt with write_beat to pick up the updated handoff.`);
+        }
+      }
       ctx.save();
       const took = depicted.taken.length ? `Kept the depictions of ${depicted.taken.join(", ")}.` : "";
       const wrong = depicted.problems.length ? [`These depictions were not kept; fix them and send them again:`, ...depicted.problems.map((p) => `- ${p}`)] : [];
@@ -447,6 +482,7 @@ const writeBeat: Tool = {
       // What it drew, over the whole beat, as the person who draws sees it: frames with the words said over them.
       const strip = built.scene ? await stripOf(sceneContext(ctx, beatId)!, { ...built, scene: built.scene }, 0, built.scene.frames / built.scene.fps, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-strip`)).catch(() => undefined) : undefined;
       const beside = built.warnings.some(onlyPlain) ? await shelfBeside(ctx, beatId, Boolean(strip), beat.visual) : undefined;
+      const bannedHits = detectBannedDefaults([{ id: beatId, source }]);
       if (beside?.image) ctx.save();
       const images = [...(strip ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(strip.file) }] : []), ...(beside?.image ? [beside.image] : [])];
       return {
@@ -461,6 +497,8 @@ const writeBeat: Tool = {
           ...(built.scene ? namedFirst(beatId, built.scene, timed.timing) : []),
           ...(built.warnings.length > built.serious.length ? ["Also measured:", ...built.warnings.filter((w) => !built.serious.includes(w)).map((w) => `- ${w}`)] : []),
           ...built.notes,
+          ...handoffNotes,
+          ...(bannedHits.length ? ["Cheap defaults spotted (to weigh against the idea):", formatBannedFindings(bannedHits)] : []),
           ...(beside ? [beside.text] : []),
           `look shows it as the viewer will. ${videoSoFar(ctx)}`,
         ].filter(Boolean).join("\n"),
@@ -482,7 +520,7 @@ const onlyPlain = (w: string) => /^(Only words and plain shapes|Blocks):/.test(w
 export async function shelfBeside(ctx: ToolContext, beatId: string, afterStrip: boolean, visual = ""): Promise<{ text: string; image?: { mimeType: string; dataBase64: string } } | undefined> {
   const pieces = shelf();
   if (!pieces.length) return undefined;
-  const what = `The shelf has ${pieces.length} pieces that draw themselves in this video's style and follow the voice`;
+  const what = shelfToolFraming(pieces.length);
   const nearest = visual ? nearestPieceLines(visual, 3) : [];
   const nearText = nearest.length ? `\nPieces on the shelf whose names or tags share words with this beat's visual (find_piece with a name gives one's settings and program):\n${nearest.join("\n")}` : "";
   if (ctx.draft.shelfShown) return { text: `${what}; the picture of all of them came with ${ctx.draft.shelfShown}'s answer, and find_piece with no want shows it again.${nearText}` };
@@ -684,20 +722,29 @@ async function cutInspection(ctx: ToolContext, cut: Cut, tag: string) {
     .then((sheets) => sheets.map((f) => ({ mimeType: "image/jpeg", dataBase64: jpegBase64(f) })))
     .catch(() => []);
   const findings = report?.observations ?? [];
+  const craftIssues = report?.craft?.issues ?? [];
   const findingsLines = !report
     ? []
-    : findings.length
-      ? [
-          `A viewer of this render would notice ${findings.length === 1 ? "one thing" : `${findings.length} things`}; the most noticeable:`,
-          ...findings.slice(0, 6).map((o) => `- ${o.text}`),
-          findings.length > 6 ? `…and ${findings.length - 6} more (viewer_report gives all of them).` : "viewer_report gives the numbers and what reads fine.",
-        ]
-      : ["viewer_report finds nothing in this render that a viewer would notice."];
+    : [
+        ...(findings.length
+          ? [
+              `A viewer of this render would notice ${findings.length === 1 ? "one thing" : `${findings.length} things`}; the most noticeable:`,
+              ...findings.slice(0, 6).map((o) => `- ${o.text}`),
+              findings.length > 6 ? `…and ${findings.length - 6} more (viewer_report gives all of them).` : "viewer_report gives the numbers and what reads fine.",
+            ]
+          : ["viewer_report finds nothing in this render that a viewer would notice."]),
+        ...(craftIssues.length
+          ? [
+              ...(report.blocking ? ["Craft measurements flag render-blocking issues:"] : ["Craft measurements:"]),
+              ...craftIssues.slice(0, 6).map((issue) => `- [${issue.severity}] ${clock(issue.at)} (${issue.beat}): ${issue.text}`),
+            ]
+          : []),
+      ];
   return { report, findingsLines, frameLines, images };
 }
 
 /** Viewer-report observations the agent can address by editing scenes (excludes environment facts such as no-voice). */
-const actionableFindings = (r: Report) => r.observations.filter((o) => o.kind !== "no-voice").length;
+const actionableFindings = (r: Report) => r.observations.filter((o) => o.kind !== "no-voice").length + (r.craft?.issues.length ?? 0);
 
 /** The answer once a render ended: the cut, its phone frames and top findings, the beats that broke on the real times, or what failed. */
 async function renderAnswer(ctx: ToolContext, heads = false): Promise<ToolAnswer> {

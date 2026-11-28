@@ -5,6 +5,7 @@
 // against the surface as it is really drawn, texture and light included, so a style that could put unreadable words on
 // screen is refused here, with a message that says exactly what to change.
 import { ROLES, type Role, type RoleLook, type StyleSpec, type Theme } from "../core/types.ts";
+import { pointingMode, type PointingStyle } from "../language/pointing.ts";
 import { blend, contrast } from "./color.ts";
 import { paintSurface } from "./paint.ts";
 
@@ -48,6 +49,7 @@ export type Design = {
    * its reason. Suggestions shown to the agents beside the whole motion vocabulary, never a limit on it.
    */
   moves: { leans: { move: string; why: string }[] };
+  pointing?: PointingStyle;
 };
 
 export const TEXT_ROLES: Role[] = ROLES.filter((r) => r !== "panel" && r !== "pointer");
@@ -167,7 +169,7 @@ function only(where: string, raw: Raw, keys: string[]) {
   for (const k of Object.keys(raw)) if (!keys.includes(k)) throw new Error(`style ${where}.${k}: unknown setting. Known: ${keys.join(", ")}`);
 }
 
-export const DESIGN_KEYS = ["colors", "scale", "roles", "surfaces", "elements", "picture", "moves"];
+export const DESIGN_KEYS = ["colors", "scale", "roles", "surfaces", "elements", "picture", "moves", "pointing"];
 
 // Reads `design` from a style file and refuses it unless every role is complete and every allowed pairing reads.
 export function resolveDesign(file: { palette?: Palette; design?: Raw }, style: StyleSpec): Design {
@@ -304,6 +306,11 @@ export function resolveDesign(file: { palette?: Palette; design?: Raw }, style: 
     return { move: l.move.trim(), why: l.why.trim() };
   });
   const design: Design = { colors: extra, scale, roles, surfaces, elements, picture, moves: { leans } };
+  if (raw.pointing !== undefined) {
+    if (!raw.pointing || typeof raw.pointing !== "object") throw new Error("style design.pointing must be an object with mode");
+    only("design.pointing", raw.pointing, ["mode"]);
+    design.pointing = { mode: pointingMode(raw.pointing.mode) };
+  }
 
   // The table rule and the highlight are marks on the page; a highlight drawn behind words is a surface for them.
   const page = surfaceSamples("paper", style, colors);
