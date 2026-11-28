@@ -18,6 +18,8 @@ Each beat's words are spoken as soon as you send them. With ElevenLabs on this c
 
 Besides drawing, a scene can show pictures. A drawing that moves often explains best; a real picture shows what a thing, place, person, artwork or document really looks like; a made picture sets a scene or shows what can't be photographed. Mix them freely: a photo with drawn marks on it, a cut-out beside a drawn diagram.
 
+When the person's own files are beside your folder (`../sources/`), start there. Their real figures, pages, slides and photos are the best pictures this video can show, and your own reader and shell open them directly: look at a page, crop a figure into your folder, keep it with `save_image from=work/FILE`. The tools below are for what the sources don't have.
+
 The picture tools in your tool list are the ones this computer can run now:
 
 - `find_images` searches open archives (Wikimedia Commons, NASA, The Met, Smithsonian, the Internet Archive, Openverse): real photos, paintings, maps, diagrams and scans that may be shown with a credit.

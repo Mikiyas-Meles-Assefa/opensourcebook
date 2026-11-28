@@ -1057,7 +1057,10 @@ export const TOOLS: Tool[] = [readPassages, readSkillTool, aboutVideo, writeBeat
  * one way in, and it opens far more than text.
  */
 export const listing = (toolbox?: PictureToolbox, folder = false) =>
-  [...TOOLS.filter((t) => !(folder && t.name === "read_passages")), ...boxTools(toolbox)].map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+  [...TOOLS, ...boxTools(toolbox)].filter((t) => !(folder && FOLDER_READS_ITSELF.includes(t.name))).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+
+/** Tools an agent with the job folder open does without: its own reader opens the person's files, PDFs included. */
+export const FOLDER_READS_ITSELF = ["read_passages", "read_pdf"];
 
 export async function callTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolAnswer> {
   const tool = TOOLS.find((t) => t.name === name) ?? boxTools(ctx.toolbox).find((t) => t.name === name) ?? (BOX_TOOLS.some((t) => t.name === name) ? { run: async () => fail(`${name} can't run on this computer now.`) } : undefined);

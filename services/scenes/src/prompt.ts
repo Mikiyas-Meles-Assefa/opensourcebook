@@ -176,6 +176,10 @@ function artOf(style: string): string {
 export function turnPrompt(request: VideoRequest, styles: Style[], revise?: string[], carry?: CarryOn, polish?: string, remake?: RemakeTurn, folder = false): string {
   const lines = [
     `Make the video "${request.title}".`,
+    // Said first, so the person's own files are the agent's first stop, not the web.
+    folder
+      ? "Everything this video stands on is in your job folder: the person's own files in ../sources/, and what was read from them in ../extracted/. Open the files yourself first and use them however the video needs: read them, look at their pages and figures, crop or rebuild what helps. Go to the web only for what they don't have."
+      : "",
     request.brief ? `Brief: ${request.brief}` : "",
     request.assumes.length ? `The viewer already knows: ${request.assumes.join("; ")}.` : "",
     extraSkills(request.skills ?? []).length
