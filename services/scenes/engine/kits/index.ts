@@ -7,9 +7,10 @@ import { sortKit } from "./sort.ts";
 import { traceKit } from "./trace.ts";
 import { dijkstraKit } from "./dijkstra.ts";
 import { figureKit } from "./figure.ts";
+import { infographicKit } from "./infographic.ts";
 import { mathKit } from "./math.ts";
 
-export const KITS: Kit[] = [graphKit, linalgKit, sortKit, traceKit, dijkstraKit, figureKit];
+export const KITS: Kit[] = [graphKit, linalgKit, sortKit, traceKit, dijkstraKit, figureKit, infographicKit];
 
 // Every kit that draws a kind of the scene language, real math typesetting included: what a pinned line of an intent plan
 // may make (engine/design), and what the composer draws it with.
