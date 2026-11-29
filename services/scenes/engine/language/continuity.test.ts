@@ -108,3 +108,112 @@ test("carry rejects incompatible frame sizes and invalid durations", () => {
   assert.throws(() => carry({ ...scene(300), width: 400 }, before, { mode: "carry" }, ctx.features), /same frame size/);
   assert.throws(() => carry(scene(300), before, { mode: "carry", frames: NaN }, ctx.features), /positive finite/);
 });
+
+const world = (nodes: { id: string; kind?: string; parent?: string; props?: Record<string, number | string> }[]): Scene => compile({ steps: [{ at: 0, enter: "none", add: nodes.map((n) => ({ id: n.id, kind: n.kind ?? "path", ...(n.parent ? { parent: n.parent } : {}), props: n.kind === "group" ? { ...n.props } : { points: [0, 0, 20, 20], stroke: "ink", ...n.props } })) }] }, ctx);
+const el = (s: Scene, id: string, frame: number) => handoff(s, frame).elements.find((n) => n.id === id);
+const continuous = (previous: Scene, next: Scene, extra: { direction?: "left" | "right" | "up" | "down"; frames?: number } = {}) => carry(next, handoff(previous), { mode: "continuous", frames: 20, ...extra }, ctx.features);
+
+test("continuous carries matching ids like carry, with the departing and arriving travelling the canvas", () => {
+  const before = world([{ id: "thing", props: { x: 100 } }, { id: "gone", props: { x: 200, y: 50 } }]);
+  const after = continuous(before, world([{ id: "thing", props: { x: 300 } }, { id: "fresh", props: { x: 400 } }]));
+  assert.equal(after.transition?.mode, "continuous");
+  assert.equal(after.transition?.frames, 20);
+  assert.equal(el(after, "thing", 0)!.props.x, 100);
+  assert.equal(el(after, "thing", 20)!.props.x, 300);
+  // The departing thing is a copy under one group that travels a full frame left and fades out.
+  assert.equal(el(after, "__continuous_exit", 0)!.kind, "group");
+  assert.equal(el(after, "__prev.gone", 0)!.matrix[4], 200);
+  assert.equal(el(after, "__prev.gone", 0)!.opacity, 1);
+  assert.equal(el(after, "__prev.gone", 20)!.matrix[4], 200 - 800);
+  assert.equal(el(after, "__prev.gone", 20)!.opacity, 0);
+  assert.equal(el(after, "__prev.gone", 10)!.matrix[4], 200 - 400);
+  assert.equal(el(after, "__prev.gone", 20)!.matrix[5], 50);
+  // The arriving thing slides on from the opposite edge to where the scene put it.
+  assert.equal(el(after, "fresh", 0)!.matrix[4], 400 + 800);
+  assert.equal(el(after, "fresh", 20)!.matrix[4], 400);
+  assert.equal(el(after, "fresh", 89)!.matrix[4], 400);
+  assert.ok(!after.nodes.some((n) => n.id === "__prev.thing"), "a matched id is not also copied out");
+});
+
+test("continuous travels the way it is told", () => {
+  const before = world([{ id: "gone", props: { x: 200, y: 300 } }]);
+  const next = () => world([{ id: "fresh", props: { x: 400, y: 100 } }]);
+  const right = continuous(before, next(), { direction: "right" });
+  assert.equal(el(right, "__prev.gone", 20)!.matrix[4], 200 + 800);
+  assert.equal(el(right, "fresh", 0)!.matrix[4], 400 - 800);
+  const up = continuous(before, next(), { direction: "up" });
+  assert.equal(el(up, "__prev.gone", 20)!.matrix[5], 300 - 800);
+  assert.equal(el(up, "fresh", 0)!.matrix[5], 100 + 800);
+  assert.equal(el(up, "fresh", 0)!.matrix[4], 400);
+  const down = continuous(before, next(), { direction: "down" });
+  assert.equal(el(down, "__prev.gone", 20)!.matrix[5], 300 + 800);
+  assert.equal(el(down, "fresh", 0)!.matrix[5], 100 - 800);
+});
+
+test("continuous copies a departing group whole, with its children under prefixed ids", () => {
+  const before = world([{ id: "crate", kind: "group", props: { x: 150 } }, { id: "crate.lid", parent: "crate", props: { x: 10 } }, { id: "thing", props: { x: 50 } }]);
+  const after = continuous(before, world([{ id: "thing", props: { x: 60 } }]));
+  const lid = after.nodes.find((n) => n.id === "__prev.crate.lid")!;
+  assert.equal(lid.parent, "__prev.crate");
+  assert.equal(after.nodes.find((n) => n.id === "__prev.crate")!.parent, "__continuous_exit");
+  assert.equal(el(after, "__prev.crate.lid", 0)!.matrix[4], 160);
+  assert.equal(el(after, "__prev.crate.lid", 20)!.matrix[4], 160 - 800);
+});
+
+test("continuous leaves alone what is kept, fixed to the screen, faint, or the camera", () => {
+  const before = world([
+    { id: "crate", kind: "group", props: { x: 150 } },
+    { id: "crate.lid", parent: "crate", props: { x: 10 } },
+    { id: "label", props: { x: 20, screen: 1 } },
+    { id: "ghost", props: { x: 30, opacity: 0.01 } },
+    { id: "solo", props: { x: 40 } },
+  ]);
+  // The lid is in the new scene on its own, so its whole old group is not copied out a second time.
+  const after = continuous(before, world([{ id: "crate.lid", props: { x: 5 } }]));
+  const copied = after.nodes.filter((n) => n.id.startsWith("__prev.")).map((n) => n.id);
+  assert.deepEqual(copied, ["__prev.solo"]);
+  assert.equal(after.nodes.filter((n) => n.id === "__continuous_exit").length, 1);
+});
+
+test("continuous without anything departing adds no exit group, and without a previous scene only records the transition", () => {
+  const before = world([{ id: "thing", props: { x: 100 } }]);
+  const same = continuous(before, world([{ id: "thing", props: { x: 300 } }]));
+  assert.ok(!same.nodes.some((n) => n.id === "__continuous_exit"));
+  const first = scene(300);
+  const alone = carry(first, undefined, { mode: "continuous", direction: "up" }, ctx.features);
+  assert.deepEqual(alone.nodes, first.nodes);
+  assert.equal(alone.transition?.mode, "continuous");
+});
+
+test("continuous respects the switch, cuts, and validates like carry", () => {
+  const before = world([{ id: "gone", props: { x: 200 } }]);
+  const next = world([{ id: "fresh", props: { x: 400 } }]);
+  assert.equal(carry(next, handoff(before), { mode: "continuous" }, { continuity: false }), next);
+  assert.equal(carry(next, handoff(before), { mode: "cut" }, ctx.features), next);
+  assert.throws(() => carry({ ...next, width: 400 }, handoff(before), { mode: "continuous" }, ctx.features), /same frame size/);
+  assert.throws(() => carry(next, handoff(before), { mode: "continuous", frames: 0 }, ctx.features), /positive finite/);
+  // The other modes keep their own shape, so carry never grows an exit group.
+  const carried = carry(next, handoff(before), { mode: "carry", frames: 20 }, ctx.features);
+  assert.ok(!carried.nodes.some((n) => n.id.startsWith("__")));
+});
+
+test("opening keeps a joining scene's first state, and still cuts by default", () => {
+  const source = "@0\ntext thing \"Next\"";
+  assert.equal(opening(source, "continuous"), source);
+  assert.equal(opening(source, "carry"), source);
+  assert.match(opening(source, "cut"), /@0 cut/);
+  assert.match(opening(source), /@0 cut/);
+});
+
+test("continuous adds the arrival to the new thing's own motion and keeps what it does later", () => {
+  const before = world([{ id: "gone", props: { x: 200 } }]);
+  const next = world([{ id: "fresh", props: { x: 400 } }]);
+  next.tracks.push({ target: "fresh", prop: "x", keys: [{ at: 0, value: 400 }, { at: 40, value: 400 }, { at: 60, value: 500 }] });
+  const after = continuous(before, next);
+  assert.equal(el(after, "fresh", 0)!.matrix[4], 1200);
+  assert.equal(el(after, "fresh", 20)!.matrix[4], 400);
+  assert.equal(el(after, "fresh", 40)!.matrix[4], 400);
+  assert.equal(el(after, "fresh", 60)!.matrix[4], 500);
+  assert.equal(next.tracks.length, 1, "the scene given is not changed");
+  assert.equal(el(next, "fresh", 0)!.matrix[4], 400);
+});
