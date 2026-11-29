@@ -2,17 +2,17 @@
   "name": "blueprint",
   "label": "Blueprint",
   "offered": true,
-  "description": "An engineer's drawing: fine white drafting lines that run past their corners on a deep blue gridded sheet, parts hatched at an angle, condensed capitals, pale yellow for dimensions and what matters, lines ruled on at an even pace and clean cuts between sheets, with captions in a title block. Suits machines, structures, physics, circuits, computing and how systems fit together.",
+  "description": "A technical drawing in motion: razor-sharp white and cyan linework on a Prussian blue grid, cobalt depth, amber dimensions and enlarged detail views. Parts lift apart on witness lines, seat with quiet clicks, and turn under a measured camera before a final architectural overview. Condensed headings and monospaced labels keep the sheet precise. Suits machines, structures, physics, circuits, computing and how systems fit together.",
   "palette": {
-    "paper": "#103a6c",
-    "ink": "#eaf3ff",
-    "accent": "#ffda70",
-    "highlight": "#b5e3ff"
+    "paper": "#0b2d50",
+    "ink": "#eef8ff",
+    "accent": "#ffc761",
+    "highlight": "#89e4fa"
   },
   "fonts": {
     "caption": "Barlow Condensed",
     "title": "Barlow Condensed",
-    "body": "Barlow Condensed"
+    "body": "PT Mono"
   },
   "art": {
     "scene": "Technical blueprint drawing: precise thin white lines on deep blue paper, measured construction lines, one yellow accent, the subject sharp and instantly recognizable.",
@@ -42,11 +42,15 @@
     },
     "surface": {
       "kind": "blueprint",
-      "light": 0.1
+      "light": 0.08,
+      "grid": 48,
+      "major": 5,
+      "grain": 0,
+      "smudge": 0
     },
     "type": {
       "title": "\"Barlow Condensed\", sans-serif",
-      "body": "\"Barlow Condensed\", sans-serif",
+      "body": "\"PT Mono\", monospace",
       "tracking": 0.04,
       "case": "upper",
       "mono": "\"PT Mono\", monospace",
@@ -59,7 +63,7 @@
       "cut": "cut"
     },
     "read": {
-      "text": 0.032,
+      "text": 0.036,
       "dim": 0.5
     },
     "caption": {
@@ -86,13 +90,13 @@
       ]
     },
     "colors": {
-      "deep": "#0a2b52",
-      "faint": "#adc6e4",
-      "pale": "#dbe8f8",
+      "deep": "#071e38",
+      "faint": "#a4c8e5",
+      "pale": "#d4ecfa",
       "red": "#ffb19f"
     },
     "scale": {
-      "base": 0.046,
+      "base": 0.048,
       "ratio": 1.333
     },
     "roles": {
@@ -180,7 +184,7 @@
         "color": "ink",
         "step": 0,
         "weight": 700,
-        "font": "body",
+        "font": "title",
         "case": "upper",
         "glow": 0,
         "back": "deep"
@@ -308,6 +312,8 @@
       "transforms": [
         "buildUp",
         "takeApart",
+        "explode",
+        "reassemble",
         "unfold",
         "growFrom"
       ],
@@ -317,21 +323,24 @@
         "grow": 1.6
       },
       "camera": {
-        "feel": "step",
+        "feel": "orbit",
         "minZoomGain": 1.35,
-        "holdFrames": 20,
+        "holdFrames": 24,
         "zoomGapFrames": 60,
-        "endPullback": false,
+        "endPullback": true,
         "maxZoom": 2.6,
-        "moveFrames": 14
+        "moveFrames": 24,
+        "pitch": 16,
+        "tilt": 2.5,
+        "orbit": 12
       },
       "pacing": {
-        "holdFrames": 20,
+        "holdFrames": 24,
         "maxConcurrent": 3,
         "cadence": "steady"
       },
       "text": {
-        "maxWordsPerFrame": 14,
+        "maxWordsPerFrame": 12,
         "titleRatio": 2.35,
         "keywords": {
           "show": false,
@@ -345,7 +354,7 @@
         "cues": [
           "number-tick",
           "flip-blip",
-          "whoosh"
+          "pop"
         ],
         "sparse": true
       },
@@ -359,7 +368,7 @@
           "maxItems": 8,
           "minEmptyShare": 0.3
         },
-        "pacingMinHoldFrames": 15,
+        "pacingMinHoldFrames": 20,
         "titleLabelRatio": 3.1,
         "maxAccentShare": 0.15
       }
