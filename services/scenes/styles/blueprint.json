@@ -12,7 +12,7 @@
   "fonts": {
     "caption": "Barlow Condensed",
     "title": "Barlow Condensed",
-    "body": "PT Mono"
+    "body": "Barlow Condensed"
   },
   "art": {
     "scene": "Technical blueprint drawing: precise thin white lines on deep blue paper, measured construction lines, one yellow accent, the subject sharp and instantly recognizable.",
@@ -50,7 +50,7 @@
     },
     "type": {
       "title": "\"Barlow Condensed\", sans-serif",
-      "body": "\"PT Mono\", monospace",
+      "body": "\"Barlow Condensed\", sans-serif",
       "tracking": 0.04,
       "case": "upper",
       "mono": "\"PT Mono\", monospace",
@@ -331,7 +331,7 @@
         "maxZoom": 2.6,
         "moveFrames": 24,
         "pitch": 16,
-        "tilt": 2.5,
+        "tilt": 0,
         "orbit": 12
       },
       "pacing": {
