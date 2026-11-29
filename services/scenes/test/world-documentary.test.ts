@@ -152,10 +152,14 @@ test('the real timeline renders photo holds, drift, dip midpoint, focus and matc
       assert.equal(info.width, W/2); assert.equal(info.height,H/2); images.set(name,data);
       if(name === 'dip-midpoint') {
         const paper = theme.colors.paper!.match(/\w\w/g)!.map(v => parseInt(v,16));
-        // The page carries moving grain, so the dip is read as the mean of a patch at the centre, not one pixel.
-        const mean = [0,0,0]; let n = 0;
-        for (let y = 470; y <= 490; y++) for (let x = 260; x <= 280; x++, n++) for (let c = 0; c < 3; c++) mean[c] += data[(y*info.width+x)*3+c]!;
-        paper.forEach((v,i)=>assert.ok(Math.abs(mean[i]!/n-v)<=4,`dip covers with actual page colour (channel ${i}: ${(mean[i]!/n).toFixed(1)} against ${v})`));
+        // The page is drawn with its surface (grain, a soft central light and a vignette), so the dip is read as a
+        // patch at the centre: close to the page's colour, and even, with nothing of the photo showing through.
+        const mean = [0,0,0], lo = [255,255,255], hi = [0,0,0]; let n = 0;
+        for (let y = 470; y <= 490; y++) for (let x = 260; x <= 280; x++, n++) for (let c = 0; c < 3; c++) {
+          const v = data[(y*info.width+x)*3+c]!; mean[c] += v; lo[c] = Math.min(lo[c]!, v); hi[c] = Math.max(hi[c]!, v);
+        }
+        paper.forEach((v,i)=>assert.ok(Math.abs(mean[i]!/n-v)<=16,`dip covers with the page colour (channel ${i}: ${(mean[i]!/n).toFixed(1)} against ${v})`));
+        hi.forEach((v,i)=>assert.ok(v-lo[i]!<=12,`dip is even, no photo through it (channel ${i} spans ${lo[i]}..${v})`));
       }
     }
     assert.notDeepEqual(images.get('photo-hold'), images.get('photo-drift'), 'rendered drift changes pixels');
