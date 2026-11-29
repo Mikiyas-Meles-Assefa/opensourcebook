@@ -269,6 +269,6 @@ test("the toolkit PATH is stable and runtime reads do not expose service setting
   assert.equal(env.HOME, "/test");
   assert.deepEqual(toolkitEnv(env), env);
   assert.ok(env.PATH?.endsWith("/usr/bin"));
-  assert.ok(toolkitReads.some(p => p.endsWith("src/toolkit")));
+  assert.ok(toolkitReads.some(p => p.endsWith(join("src", "toolkit"))));
   assert.ok(toolkitReads.every(p => !p.endsWith(".env") && !p.endsWith(".data")));
 });
