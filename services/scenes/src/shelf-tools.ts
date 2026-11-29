@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { jpegBase64 } from "./scene.ts";
-import { describe, matchPieces, noteMiss, pieceExample, programIn, savePiece, score, search, shelf, shelfSheet, usage } from "./shelf.ts";
+import { describe, matchPieces, noteMiss, pieceAnatomy, pieceExample, programIn, savePiece, score, search, shelf, shelfSheet, usage } from "./shelf.ts";
 import type { Tool, ToolAnswer } from "./tools.ts";
 import { loadShelf, type LibraryEntry } from "../engine/language/library.ts";
 
@@ -92,6 +92,25 @@ export function nearestPieceLines(query: string, n = 3): string[] {
   return matchPieces(query, shelf(), n).map(({ piece: p }) => `- ${p.name}: ${p.doc} — \`${usage(p)}\``);
 }
 
+/**
+ * The "Building-block anatomy" section of `find_piece` with a name: the parts a scene can address in the piece's
+ * program, the helpers it leans on and the settings that bend it, so a part can be restyled, lifted out, exploded or
+ * stripped without reading every line.
+ */
+export function anatomyText(p: LibraryEntry, max = 24): string {
+  const a = pieceAnatomy(p);
+  const shown = a.parts.slice(0, max);
+  const lines = [
+    "Building-block anatomy (once you define your version, its parts take the ids below, so you can restyle one, lift it out, take the piece apart, or strip what the idea does not need):",
+    `- Addressable parts: ${shown.length ? shown.join(", ") : "none by name; its program draws without ids you can target"}${a.parts.length > shown.length ? `, and ${a.parts.length - shown.length} more` : ""}`,
+    `- Helpers it uses: ${a.helpers.length ? a.helpers.join(", ") : "none"}`,
+    `- Settings that bend it: ${a.params.length ? a.params.map((x) => `${x.name}${x.about ? ` (${x.about})` : ""}`).join("; ") : "none"}`,
+    `- Follows the voice: ${a.timed ? "yes, it places things at the moments the words are said (its when setting overrides)" : "no, it places things by its own timing"}`,
+    `- ${a.composable ? "Draws inside whatever box it is given, so it combines with other blocks and fits a smaller area." : "Fixed to its own layout; copy only the parts you need."}`,
+  ];
+  return lines.join("\n");
+}
+
 export const findPiece: Tool = {
   name: "find_piece",
   get description(): string {
@@ -125,7 +144,8 @@ export const findPiece: Tool = {
       const programLead = blocks
         ? `Its program, as an inspectable building block to decompose, adapt, and bend to your idea (define your own version before the first state, then run it by your name):`
         : `Its program, to adapt as your own (define it before the first state, then run it by your name):`;
-      return { text: `${describe(p)}${example}\n\n${programLead}\nprogram my-${p.name} ${params}\n${p.source.trimEnd().split("\n").map((l) => `  ${l}`).join("\n")}\nend`, images: picture(p.folder) };
+      const anatomy = blocks ? `\n\n${anatomyText(p)}` : "";
+      return { text: `${describe(p)}${example}${anatomy}\n\n${programLead}\nprogram my-${p.name} ${params}\n${p.source.trimEnd().split("\n").map((l) => `  ${l}`).join("\n")}\nend`, images: picture(p.folder) };
     }
     if (!want) {
       const sheet = await sheetImage(pieces, ctx.folder);
