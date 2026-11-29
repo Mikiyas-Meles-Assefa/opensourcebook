@@ -4,7 +4,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-28
 
-- The website now offers desktop downloads for Mac (Apple Silicon), Windows and Linux, with instructions for opening the unsigned apps. Windows and Linux builds are beta and have not been tried on those systems.
+- The website now offers desktop downloads for Mac (Apple Silicon), Windows and Linux, with instructions for opening the unsigned apps. Windows and Linux builds are beta: each release is installed, started and stopped on those systems automatically, but few people have used them yet.
 - Starting a local copy now uses the same database configuration every time, so a separate deploy configuration cannot hide your projects. If just one earlier database has projects, they are recovered into the shared database with the earlier file kept as a backup; if several have projects, Open Sourcebook names them and leaves them untouched.
 - Desktop packages now include Node and ffmpeg for their system, and app updates choose the matching download while keeping your projects and settings.
 - A Copy button now shows it worked: it turns green with a check and says Copied for a moment.
