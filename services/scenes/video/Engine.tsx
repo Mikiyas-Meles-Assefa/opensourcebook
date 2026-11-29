@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AbsoluteFill, cancelRender, continueRender, delayRender, staticFile, useCurrentFrame } from "remotion";
 import { evaluate } from "../engine/core/evaluate.ts";
 import type { Resolved, Scene, Theme, Value } from "../engine/core/types.ts";
-import { withAmbientBackdrop } from "./ShaderLayer.tsx";
 import { SceneView } from "../engine/render/SceneView.tsx";
 import { Surface } from "../engine/style/draw.tsx";
 import type { Clip } from "../schemas/project.ts";
@@ -106,7 +105,7 @@ export const EngineShot: React.FC<{ clip: Clip; sceneFile?: string; imageCredits
   if (!scene) return <AbsoluteFill style={{ backgroundColor: clip.theme!.colors.paper }} />;
   return (
     <AbsoluteFill>
-      <SceneView scene={withAmbientBackdrop(scene, clip.theme!, frame)} theme={clip.theme!} frame={frame} />
+      <SceneView scene={scene} theme={clip.theme!} frame={frame} />
       {imageCredits && Object.keys(imageCredits).length > 0 && <ImageCredit scene={scene} theme={clip.theme!} frame={frame} credits={imageCredits} />}
     </AbsoluteFill>
   );

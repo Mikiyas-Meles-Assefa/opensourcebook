@@ -1,3 +1,4 @@
+import { featureEnabled } from "../core/features.ts";
 import type { Scene, Theme } from "../core/types.ts";
 
 // Shaders for image parts. A shader is a GLSL function of position and of what the scene hands it, with no clock, no
@@ -64,6 +65,14 @@ export const shaderSource = (name: string) => SHADERS[name] ?? name;
 export const AMBIENT_PRESETS = ['geo-drift', 'wave-mesh', 'dot-pulse', 'grid-flow'] as const;
 export type AmbientPreset = typeof AMBIENT_PRESETS[number];
 export type AmbientBackdrop = { preset: AmbientPreset; intensity?: number };
+export function parseBackdrop(raw: unknown): AmbientBackdrop {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("backdrop must be an object");
+  const value = raw as Record<string, unknown>;
+  if (Object.keys(value).some(k => !["preset", "intensity"].includes(k))) throw new Error("Unknown backdrop setting");
+  if (!AMBIENT_PRESETS.includes(value.preset as AmbientPreset)) throw new Error("Unknown ambient preset");
+  if (value.intensity !== undefined && (typeof value.intensity !== "number" || !Number.isFinite(value.intensity) || value.intensity < 0 || value.intensity > 1)) throw new Error("backdrop intensity must be from 0 to 1");
+  return { preset: value.preset as AmbientPreset, ...(value.intensity === undefined ? {} : { intensity: value.intensity as number }) };
+}
 export type AmbientPath = { d: string; fill: string; stroke: string; strokeWidth: number; opacity: number };
 export type AmbientField = { width: number; height: number; opacity: number; paths: AmbientPath[] };
 export type AmbientRequest = AmbientBackdrop & { frame: number; width: number; height: number; palette: readonly string[]; fps?: number };
@@ -123,18 +132,19 @@ export function ambientField({ preset, frame, width: w, height: h, palette, inte
 
 // Scene metadata or a group with backdrop=PRESET overrides world metadata; intensity=0 silences it.
 // This adapter keeps the engine's opaque surface and all foreground objects in their existing order.
-export function withAmbientBackdrop(scene: Scene & { backdrop?: AmbientBackdrop }, theme: Theme, frame: number): Scene {
+export function withAmbientBackdrop(scene: Scene, theme: Theme, frame: number): Scene {
+  if (!featureEnabled("styleWorlds", scene.features)) return scene;
   const declared = scene.nodes.find(n => n.kind === 'group' && typeof n.props.backdrop === 'string')?.props;
   const config = scene.backdrop
     ?? (declared ? { preset: declared.backdrop as AmbientPreset, intensity: declared.intensity === undefined ? 1 : Number(declared.intensity) } : undefined)
-    ?? (theme.design?.world as { backdrop?: AmbientBackdrop } | undefined)?.backdrop;
+    ?? theme.design?.world?.backdrop;
   if (!config || config.intensity === 0) return scene;
   const field = ambientField({ ...config, frame, width: scene.width, height: scene.height, fps: scene.fps, palette: [theme.colors.accent ?? theme.colors.ink ?? '#808080', theme.colors.ink ?? '#808080'] });
   const ids = new Set(scene.nodes.map(n => n.id));
   let id = '_ambient';
   while (ids.has(id) || scene.nodes.some(n => n.id.startsWith(id + '.'))) id += '_';
   return { ...scene, nodes: [
-    { id, kind: 'group', props: { opacity: field.opacity, layer: Math.min(-1, ...scene.nodes.map(n => Number(n.props.layer ?? 0))) - 1 } },
+    { id, kind: 'group', props: { screen: 1, opacity: field.opacity, layer: Math.min(-1, ...scene.nodes.map(n => Number(n.props.layer ?? 0))) - 1 } },
     ...field.paths.map((p, i) => ({ id: `${id}.${i}`, parent: id, kind: 'path' as const, props: { ...p } })),
     ...scene.nodes,
   ] };

@@ -3,6 +3,7 @@
 // writing fits, how it sounds, and the measurable balance that keeps it true to itself.
 //
 // Engine code reads `design.world` generically and never names a style. Each style file declares its own world.
+import { parseBackdrop, type AmbientBackdrop } from "../render/shaders.ts";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "../core/features.ts";
 import type { Theme } from "../core/types.ts";
 import { POINTING_MODES, pointingMode, type PointingMode, type PointingStyle } from "../language/pointing.ts";
@@ -87,6 +88,7 @@ export type WorldRules = {
 };
 
 export type StyleWorld = {
+  backdrop?: AmbientBackdrop;
   space: WorldSpace;
   transition: WorldTransition;
   transforms: string[];
@@ -175,7 +177,7 @@ export function resolveWorld(
   palette?: Record<string, string>,
 ): StyleWorld {
   const raw = record("design.world", rawInput);
-  only("design.world", raw, WORLD_KEYS);
+  only("design.world", raw, [...WORLD_KEYS, "backdrop"]);
   for (const key of WORLD_KEYS) {
     if (raw[key] === undefined) throw new Error(`style design.world.${key} is missing`);
   }
@@ -336,7 +338,7 @@ export function resolveWorld(
     maxAccentShare,
   };
 
-  return { space, transition, transforms, pointing, camera, pacing, text, sound, rules };
+  return { space, transition, transforms, pointing, camera, pacing, text, sound, rules, ...(raw.backdrop === undefined ? {} : { backdrop: parseBackdrop(raw.backdrop) }) };
 }
 
 /**
