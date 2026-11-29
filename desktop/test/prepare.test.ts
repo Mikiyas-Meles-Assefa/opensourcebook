@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { layout, type Carried } from "../src/paths.ts";
+import { tarCommand } from "../scripts/resources.ts";
 import { prepare } from "../src/prepare.ts";
 
 const INSTALLER = join(import.meta.dirname, "..", "..", "install", "package", "lib");
@@ -18,7 +19,7 @@ function archive(dir: string, name: string, marker: string): string {
   mkdirSync(join(top, "cli"));
   writeFileSync(join(top, "cli", "opensourcebook.mjs"), "");
   const file = join(dir, `${name}.tar.gz`);
-  execFileSync("tar", ["-czf", file, "-C", join(dir, `${name}-src`), "opensourcebook"]);
+  execFileSync(tarCommand(), ["-czf", file, "-C", join(dir, `${name}-src`), "opensourcebook"]);
   return file;
 }
 
@@ -27,15 +28,16 @@ function setup() {
   const at = layout(join(dir, "data"));
   const payloadInfo = join(dir, "payload.json");
   writeFileSync(payloadInfo, JSON.stringify({ version: "0.2.0", commit: "aaa" }));
-  const carried: Carried = { node: process.execPath, installer: INSTALLER, payload: archive(dir, "carried", "carried"), payloadInfo };
+  const carried: Carried = { node: process.execPath, ffmpeg: join(dir, "tools"), installer: INSTALLER, payload: archive(dir, "carried", "carried"), payloadInfo };
   // ffmpeg and ffprobe "on the PATH", so nothing is fetched.
   const tools = join(dir, "tools");
   mkdirSync(tools);
   for (const name of ["ffmpeg", "ffprobe"]) {
-    writeFileSync(join(tools, name), "#!/bin/sh\n");
-    chmodSync(join(tools, name), 0o755);
+    writeFileSync(join(tools, name + (process.platform === "win32" ? ".exe" : "")), "#!/bin/sh\n");
+    chmodSync(join(tools, name + (process.platform === "win32" ? ".exe" : "")), 0o755);
   }
-  const env = { ...process.env, PATH: `${tools}:/usr/bin:/bin` };
+  const key = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
+  const env = { ...process.env, [key]: [tools, process.env[key]].join(delimiter) };
   return { dir, at, carried, env };
 }
 
@@ -67,7 +69,7 @@ test("a downloaded update is put in place at the next start, keeping the person'
   await prepare({ at, carried, env, say: () => {}, stopRunning: async () => {} });
   writeFileSync(join(at.app, "my-project.txt"), "mine");
   mkdirSync(at.updates, { recursive: true });
-  execFileSync("cp", [archive(dir, "next", "release"), join(at.updates, "next.tar.gz")]);
+  copyFileSync(archive(dir, "next", "release"), join(at.updates, "next.tar.gz"));
   writeFileSync(join(at.updates, "next.json"), JSON.stringify({ version: "0.2.1", notes: "Faster." }));
   const ready = await prepare({ at, carried, env, say: () => {}, stopRunning: async () => {} });
   assert.equal(readFileSync(join(at.app, "marker.txt"), "utf8"), "release");

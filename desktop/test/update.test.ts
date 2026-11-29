@@ -101,3 +101,36 @@ test("a waiting note without its archive is no update", () => {
   writeFileSync(join(updates, "next.json"), JSON.stringify({ version: "0.2.1" }));
   assert.equal(pendingUpdate(updates), undefined);
 });
+
+test("each system selects its own installer and most specific archive", async () => {
+  const { archiveAssetFor, installerAssetFor } = await import("../src/update.ts");
+  const asset = (name: string) => ({ name, browser_download_url: `https://example.test/${name}` });
+  const assets = [
+    asset("Open-Sourcebook-mac-x64.dmg"), asset("Open-Sourcebook-mac-arm64.dmg"),
+    asset("Open-Sourcebook-win-x64.exe"), asset("Open-Sourcebook-linux-x64.AppImage"),
+    asset("opensourcebook-app.tar.gz"), asset("opensourcebook-app-darwin.tar.gz"),
+    asset("opensourcebook-app-darwin-arm64.tar.gz"),
+  ];
+  for (const [platform, arch, name] of [
+    ["darwin", "arm64", "Open-Sourcebook-mac-arm64.dmg"], ["darwin", "x64", "Open-Sourcebook-mac-x64.dmg"],
+    ["win32", "x64", "Open-Sourcebook-win-x64.exe"], ["linux", "x64", "Open-Sourcebook-linux-x64.AppImage"],
+  ] as const) {
+    assert.equal(installerAssetFor(assets, platform, arch)?.name, name);
+    assert.equal(releaseFrom({ ...release, assets }, platform, arch)?.installer?.name, name);
+  }
+  assert.equal(archiveAssetFor(assets, "darwin", "arm64")?.name, "opensourcebook-app-darwin-arm64.tar.gz");
+  assert.equal(archiveAssetFor(assets, "darwin", "x64")?.name, "opensourcebook-app-darwin.tar.gz");
+  assert.equal(archiveAssetFor(assets, "linux", "x64")?.name, "opensourcebook-app.tar.gz");
+  assert.equal(installerAssetFor(assets, "win32", "arm64"), undefined);
+  assert.equal(installerAssetFor(assets, "linux", "arm64"), undefined);
+  const unsafe = [{ name: "opensourcebook-app.tar.gz", browser_download_url: "http://unsafe" }, { name: "bad.exe", browser_download_url: "http://unsafe" }];
+  assert.equal(archiveAssetFor(unsafe), undefined);
+  assert.equal(installerAssetFor(unsafe, "win32"), undefined);
+  assert.equal(releaseFrom({ ...release, assets: unsafe }, "win32")?.archive, release.tarball_url);
+  assert.equal(releaseFrom({ ...release, assets: [] }, "linux")?.archive, release.tarball_url);
+  const updates = mkdtempSync(join(tmpdir(), "osb-assets-"));
+  const { impl, asked } = fakeFetch({ ...release, assets });
+  const waiting = await checkAndDownload({ repo: "o/r", updates, installed: carried, fetchImpl: impl, platform: "darwin", arch: "arm64" });
+  assert.equal(asked[1], "https://example.test/opensourcebook-app-darwin-arm64.tar.gz");
+  assert.equal((waiting as { installer?: { name: string } })?.installer?.name, "Open-Sourcebook-mac-arm64.dmg");
+});

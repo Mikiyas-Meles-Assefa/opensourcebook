@@ -26,5 +26,6 @@ test("the programs sit in app/ inside the app data folder, the installer's own l
 test("what the app carries is found in its resources", () => {
   assert.equal(carried("/R", "darwin").node, join("/R", "node", "bin", "node"));
   assert.equal(carried("/R", "win32").node, join("/R", "node", "node.exe"));
+  assert.equal(carried("/R").ffmpeg, join("/R", "ffmpeg"));
   assert.equal(carried("/R").payload, join("/R", "payload", "opensourcebook.tar.gz"));
 });

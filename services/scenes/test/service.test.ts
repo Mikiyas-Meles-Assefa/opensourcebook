@@ -31,6 +31,8 @@ import { passages, script, sources } from "./fixtures/scenes.ts";
 useChrome();
 const TOKEN = "scenes-token-0123456789";
 const CONNECTOR_TOKEN = "connector-token-0123456789";
+// Windows runners need more time to start Chrome, copy a draft and render the real frames.
+const RUNNER_TIME = process.platform === "win32" ? 5 : 1;
 const dataDir = mkdtempSync(join(tmpdir(), "opensourcebook-scenes-service-"));
 const servers: Server[] = [];
 after(async () => {
@@ -99,9 +101,9 @@ async function service(play: Play, dir = dataDir, more: Partial<JobsOptions> & {
   base = await listen(createScenesServer({ token: TOKEN, jobs, connector: c, voice, styles: allStyles, dataDir: dir }));
   const api = (path: string, init: RequestInit = {}) => fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json", ...(init.headers ?? {}) } });
   // Up to two minutes: a whole job here is two renders and a revise's two more, and the end card is four seconds of
-  // every one; a two-core runner renders at about half this Mac's pace.
+  // every one; a two-core runner renders at about half this Mac's pace. Windows gets extra headroom.
   const until = async (id: string, states: string[], tries = 1200) => {
-    for (let i = 0; i < tries; i++) {
+    for (let i = 0; i < tries * RUNNER_TIME; i++) {
       // A busy computer can reset a kept-alive connection between two polls; the next poll asks again.
       const job = await api(`/videos/${id}`).then((r) => r.json()).catch(() => undefined);
       if (job && states.includes(job.state)) return job;
@@ -358,7 +360,7 @@ test("one scene of a done video is made again as a new video copied from it, in 
   assert.equal((await remake({ note: "again" })).status, 202);
 
   // While the new one is made, the old one is as it was: done, with its file.
-  for (let i = 0; i < 200 && round < 2; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 200 * RUNNER_TIME && round < 2; i++) await new Promise((r) => setTimeout(r, 50));
   const making = await (await s.api("/videos/v-new")).json();
   assert.equal(making.state, "writing");
   assert.deepEqual(making.remakeOf, { id: "v-old", beat: "s2" });
@@ -396,7 +398,7 @@ test("stopping a video stops the agent's turn", async () => {
     throw new Error("stopped");
   });
   await s.api("/videos", { method: "POST", body: body("v3") });
-  for (let i = 0; i < 100 && !s.connector.starts.length; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 100 * RUNNER_TIME && !s.connector.starts.length; i++) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 300));
   const stopped = await (await s.api("/videos/v3/stop", { method: "POST" })).json();
   assert.equal(stopped.state, "stopped");
@@ -437,7 +439,7 @@ test("an agent that ends without a script fails as refused; an unreachable conne
   const c = new Connector({ url: "http://127.0.0.1:9", token: CONNECTOR_TOKEN });
   const jobs = new Jobs({ dataDir: dir, connector: c, voice: voiceFromEnv({}), styles: listStyles, callbackBase: () => "http://127.0.0.1:1", log: () => undefined });
   jobs.create({ id: "v5", title: "Levers", brief: "", assumes: [], frame: { width: 1080, height: 1920 }, style: "auto", passages, limits: DEFAULT_LIMITS });
-  for (let i = 0; i < 100 && jobs.get("v5")!.state === "writing"; i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 100 * RUNNER_TIME && jobs.get("v5")!.state === "writing"; i++) await new Promise((r) => setTimeout(r, 50));
   assert.equal(jobs.get("v5")!.failure?.code, "agentUnreachable");
   rmSync(dir, { recursive: true, force: true });
 });
@@ -590,7 +592,7 @@ test("an agent that calls none of Open Sourcebook's tools for the idle time is s
       return agent(call);
     },
     dataDir,
-    { ...fast, heartbeat: { everyMs: 20, endedMs: 60_000, silentMs: 60_000, sleptMs: 5_000, idleMs: 400 } },
+    { ...fast, heartbeat: { everyMs: 20, endedMs: 60_000, silentMs: 60_000, sleptMs: 5_000, idleMs: 400 * RUNNER_TIME } },
   );
   await s.api("/videos", { method: "POST", body: body("hung") });
   const failed = await s.until("hung", ["done", "failed"]);
@@ -610,12 +612,12 @@ test("an agent that calls none of Open Sourcebook's tools for the idle time is s
     async (call) => {
       for (let i = 0; i < 4; i++) {
         await call("read_passages", { ids: ["p1"] });
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, 200 * RUNNER_TIME));
       }
       return agent(call);
     },
     dataDir,
-    { ...fast, heartbeat: { everyMs: 20, endedMs: 60_000, silentMs: 60_000, sleptMs: 5_000, idleMs: 400 } },
+    { ...fast, heartbeat: { everyMs: 20, endedMs: 60_000, silentMs: 60_000, sleptMs: 5_000, idleMs: 400 * RUNNER_TIME } },
   );
   await slow.api("/videos", { method: "POST", body: body("slow") });
   const made = await slow.until("slow", ["done", "failed"]);
@@ -717,7 +719,7 @@ test("a start the connector refuses for a usage limit fails with when the agent 
   const dir = mkdtempSync(join(tmpdir(), "opensourcebook-scenes-429-"));
   const jobs = new Jobs({ dataDir: dir, connector: new Connector({ url, token: CONNECTOR_TOKEN }), voice: voiceFromEnv({}), styles: listStyles, callbackBase: () => "http://127.0.0.1:1", log: () => undefined });
   jobs.create(request("l429"));
-  for (let i = 0; i < 100 && jobs.get("l429")!.state === "writing"; i++) await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < 100 * RUNNER_TIME && jobs.get("l429")!.state === "writing"; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(jobs.get("l429")!.failure?.code, "agentLimit");
   assert.deepEqual(jobs.get("l429")!.failure?.limit, limit);
   rmSync(dir, { recursive: true, force: true });
@@ -913,7 +915,7 @@ test("POST /videos validates and forwards agent, model, and effort, recording ef
     const started = await api("/videos", { method: "POST", body: body("v-pick", { agent: "fake", model: "chosen", effort: "high" }) });
     assert.equal(started.status, 202);
     let done: any;
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 1200 * RUNNER_TIME; i++) {
       const job = await (await api("/videos/v-pick")).json();
       if (job.state === "done" || job.state === "failed") {
         done = job;

@@ -228,17 +228,19 @@ export async function closeRenderer() {
 }
 
 // Renders frames of a built scene as small JPEGs and returns their paths.
+// Windows runners and busy computers need more than Remotion's 30-second default for the first still.
+const STILL_TIMEOUT_MS = process.platform === "win32" ? 120_000 : 60_000;
 export async function renderStills(scene: Scene, theme: Theme, frames: number[], folder: string, scale = 0.4): Promise<string[]> {
   const { renderStill, selectComposition } = await import("@remotion/renderer");
   const r = await openRenderer();
   mkdirSync(folder, { recursive: true });
   const inputProps = { scene, theme };
   return slot(async () => {
-    const composition = await selectComposition({ serveUrl: r.serveUrl, id: "Scene", inputProps, puppeteerInstance: r.browser });
+    const composition = await selectComposition({ serveUrl: r.serveUrl, id: "Scene", inputProps, puppeteerInstance: r.browser, timeoutInMilliseconds: STILL_TIMEOUT_MS });
     const out: string[] = [];
     for (const frame of frames) {
       const file = join(folder, `${String(frame).padStart(5, "0")}.jpg`);
-      await renderStill({ serveUrl: r.serveUrl, composition, inputProps, frame, imageFormat: "jpeg", jpegQuality: 80, scale, output: file, puppeteerInstance: r.browser });
+      await renderStill({ serveUrl: r.serveUrl, composition, inputProps, frame, imageFormat: "jpeg", jpegQuality: 80, scale, output: file, puppeteerInstance: r.browser, timeoutInMilliseconds: STILL_TIMEOUT_MS });
       out.push(file);
     }
     return out;

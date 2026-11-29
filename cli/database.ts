@@ -3,14 +3,13 @@
  * the first start and again whenever a migration file appears that the last run did not apply. Never `--remote`.
  *
  * Local D1 keeps each database in a file named after its database id, so the record of what was applied is kept per
- * id: when the id changes (the settings file's placeholder, a `wrangler.local.toml` added or taken away) the
- * migrations run on the database now in use, and a database whose file is not there is never taken as set up. Old
- * database files are never moved or deleted.
+ * id, and a database whose file is not there is never taken as set up. Local runs always use the committed
+ * settings; projects from an earlier database can be copied safely, keeping the earlier file as a `.bak` backup.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
-import { createWriteStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { createWriteStream, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { appDataOf, engineState } from "./app-data.ts";
 
 /** The migration files, in the order wrangler applies them. */
@@ -21,12 +20,18 @@ export function migrationFiles(engineDir: string): string[] {
 }
 
 /**
- * The engine's settings file: `wrangler.local.toml` when there is one (git-ignored, for a person who deploys the
- * engine under their own Cloudflare names and ids), else the committed `wrangler.toml`. The local database is kept by
- * the database id the file names, so a copy that has one keeps using it.
+ * Running on this computer always uses wrangler.toml so the desktop app, one-line install and clones share the
+ * same local D1 database, R2 store and queues. wrangler.local.toml is only for deploying to Cloudflare with
+ * `wrangler deploy --config wrangler.local.toml`.
  */
-export function engineConfig(engineDir: string): string {
-  return existsSync(join(engineDir, "wrangler.local.toml")) ? "wrangler.local.toml" : "wrangler.toml";
+export function engineConfig(_engineDir?: string): string {
+  return "wrangler.toml";
+}
+
+/** An earlier local database may have used the deployer's config before local runs shared one config. */
+export function localOverrideDatabaseId(engineDir: string): string | undefined {
+  const file = join(engineDir, "wrangler.local.toml");
+  return existsSync(file) ? databaseIdIn(readFileSync(file, "utf8")) : undefined;
 }
 
 /** The database name the engine's settings file binds (its `database_name`). */
@@ -77,18 +82,21 @@ export type Applied = Record<string, string[]>;
  */
 export function needsMigrations(engineDir: string, applied: Applied): boolean {
   const id = databaseId(engineDir);
-  if (!existsSync(databaseFile(engineDir, id))) return true;
+  if (!existsSync(databaseFile(engineDir, id)) || existsSync(recoveryMarker(engineDir))) return true;
   return migrationFiles(engineDir).some((f) => !(applied[id] ?? []).includes(f));
 }
 
-/** How many projects each database file holds (0 when it has no projects table), read without changing anything. */
+/** A recovery must finish migrations even if a previous start stopped after installing the snapshot. */
+export const recoveryMarker = (engineDir: string) => `${databaseFile(engineDir, databaseId(engineDir))}.recovered`;
+
+/** How many projects each database holds; unreadable files are omitted, never mistaken for empty databases. */
 export function projectCounts(files: string[]): Record<string, number> {
   if (!files.length) return {};
   // In a child with warnings off: Node's SQLite says it is experimental on stderr, which is not for the person.
   const script = `const { DatabaseSync } = require("node:sqlite"); const out = {};
 for (const f of JSON.parse(process.argv[1])) { try { const d = new DatabaseSync(f, { readOnly: true });
   const has = d.prepare("select 1 from sqlite_master where type = 'table' and name = 'projects'").get();
-  out[f] = has ? Number(d.prepare("select count(*) as n from projects").get().n) : 0; d.close(); } catch { out[f] = 0; } }
+  out[f] = has ? Number(d.prepare("select count(*) as n from projects").get().n) : 0; d.close(); } catch {} }
 process.stdout.write(JSON.stringify(out));`;
   const r = spawnSync(process.execPath, ["--no-warnings", "-e", script, JSON.stringify(files)], { encoding: "utf8", timeout: 20_000, windowsHide: true });
   try {
@@ -102,7 +110,8 @@ process.stdout.write(JSON.stringify(out));`;
 export function pastDatabaseIds(root: string): string[] {
   const r = spawnSync("git", ["-C", root, "log", "--format=", "-p", "--", "engine/wrangler.toml"], { encoding: "utf8", timeout: 10_000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
   const ids = [...(r.stdout ?? "").matchAll(/^[-+]\s*(?:preview_)?database_id\s*=\s*"([^"]+)"/gm)].map((m) => m[1]!);
-  return [...new Set(ids)];
+  const override = localOverrideDatabaseId(join(root, "engine"));
+  return [...new Set([...ids, ...(override ? [override] : [])])];
 }
 
 /** Another local database that holds projects, beside the empty one in use, and its id when it can be told. */
@@ -130,17 +139,89 @@ export function earlierDatabases(engineDir: string, ids: string[], counts: (file
   return others.filter((f) => (n[f] ?? 0) > 0).map((file) => ({ file, projects: n[file]!, ...(byFile.has(file) ? { id: byFile.get(file)! } : {}) }));
 }
 
-/** The one plain line a person gets when Open Sourcebook starts on a new, empty database while their earlier projects are in another. */
+/** Keep paths within the copy short; show app data paths outside it in full. */
+function showPath(root: string, file: string): string {
+  const base = resolve(root);
+  const full = resolve(file);
+  return full === base || full.startsWith(base + sep) ? relative(root, file) : file;
+}
+
+/** Copies a sole earlier database with projects, or explains conflicting databases without changing them. */
+export function reconcileLocalDatabases(engineDir: string, root: string, options: {
+  say: (line: string) => void;
+  ids?: string[];
+  counts?: (files: string[]) => Record<string, number>;
+  now?: () => Date;
+}): { copied: boolean; warning?: string } {
+  const dir = databaseFiles(engineDir);
+  if (!existsSync(dir)) return { copied: false };
+  const current = databaseFile(engineDir, databaseId(engineDir));
+  const used = (f: string) => Math.max(...[f, `${f}-wal`].map((x) => existsSync(x) ? statSync(x).mtimeMs : 0));
+  const others = readdirSync(dir).filter((f) => f.endsWith(".sqlite") && f !== "metadata.sqlite")
+    .map((f) => join(dir, f)).filter((f) => f !== current).sort((a, b) => used(b) - used(a));
+  if (!others.length) return { copied: false };
+  const n = (options.counts ?? projectCounts)([current, ...others]);
+  const unreadable = [current, ...others].filter((file) => existsSync(file) && !Number.isSafeInteger(n[file]));
+  if (unreadable.length) throw new Error(`Could not read local database ${unreadable.map((file) => showPath(root, file)).join("; ")}; no database was replaced.`);
+  const currentCount = n[current] ?? 0;
+  const nonEmptyOthers = others.filter((f) => (n[f] ?? 0) > 0);
+  const byFile = new Map((options.ids ?? []).map((id) => [databaseFile(engineDir, id), id]));
+  const describe = (file: string) => `${showPath(root, file)} (${n[file] ?? 0} project${n[file] === 1 ? "" : "s"}${byFile.has(file) ? `, database id ${byFile.get(file)}` : ""})`;
+  if (currentCount === 0 && nonEmptyOthers.length === 1) {
+    const src = nonEmptyOthers[0]!;
+    const stamp = (options.now ?? (() => new Date()))().toISOString().replace(/[:.]/g, "-");
+    const backupSrc = `${src}.migrated-${stamp}.bak`;
+    const backup = `${current}.empty-${stamp}.bak`;
+    const sourceFiles = [src, `${src}-wal`, `${src}-shm`].filter(existsSync);
+    const currentFiles = [current, `${current}-wal`, `${current}-shm`].filter(existsSync);
+    const emptyBackup = (file: string) => file === current ? backup : `${backup}${file.slice(current.length)}`;
+    for (const target of [...sourceFiles.map((file) => `${file}.migrated-${stamp}.bak`), ...currentFiles.map(emptyBackup)]) {
+      if (existsSync(target)) throw new Error(`The database backup already exists: ${showPath(root, target)}`);
+    }
+    const temp = `${current}.copy-${process.pid}.tmp`;
+    // Read-only VACUUM INTO includes committed WAL pages without checkpointing or writing to the earlier database.
+    const script = `const { DatabaseSync } = require("node:sqlite");
+const db = new DatabaseSync(process.argv[1], { readOnly: true });
+try { db.prepare("VACUUM INTO ?").run(process.argv[2]); } finally { db.close(); }
+const copy = new DatabaseSync(process.argv[2], { readOnly: true });
+try { if (copy.prepare("PRAGMA quick_check").get().quick_check !== "ok") throw new Error("Snapshot integrity check failed"); } finally { copy.close(); }`;
+    const moved: Array<[string, string]> = [];
+    let installed = false;
+    try {
+      const result = spawnSync(process.execPath, ["--no-warnings", "-e", script, src, temp], { encoding: "utf8", timeout: 120_000, windowsHide: true });
+      if (result.error || result.status !== 0) throw new Error(`Could not copy the earlier local database: ${result.error?.message ?? result.stderr}`);
+      const copiedCount = (options.counts ?? projectCounts)([temp])[temp];
+      if (copiedCount !== n[src]) throw new Error(`Could not verify the copied local database ${showPath(root, temp)}: expected ${n[src]} projects, found ${copiedCount ?? "an unknown count"}; the earlier database remains at ${showPath(root, src)}.`);
+      // Written before replacing anything: a crash or failed migration must not trust the empty database's old record.
+      writeFileSync(recoveryMarker(engineDir), "Migrations pending after database recovery.\n", { mode: 0o600 });
+      const move = (from: string, to: string) => { renameSync(from, to); moved.push([from, to]); };
+      for (const file of currentFiles) move(file, emptyBackup(file));
+      renameSync(temp, current);
+      installed = true;
+      for (const file of sourceFiles) move(file, `${file}.migrated-${stamp}.bak`);
+    } catch (error) {
+      // Roll back failed renames too, preserving the original database together with all of its sidecars.
+      if (installed) rmSync(current, { force: true });
+      for (const [from, to] of moved.reverse()) renameSync(to, from);
+      throw error;
+    } finally {
+      rmSync(temp, { force: true });
+    }
+    options.say(`  Copied ${n[src]} project${n[src] === 1 ? "" : "s"} from the earlier local database ${describe(src)} into the shared local database ${showPath(root, current)}; the earlier file is kept beside it as a .bak backup at ${showPath(root, backupSrc)}.`);
+    return { copied: true };
+  }
+  if (nonEmptyOthers.length) {
+    const warning = `  More than one local database holds projects in ${showPath(root, dir)}: the shared local database is ${describe(current)}; earlier databases are ${nonEmptyOthers.map(describe).join("; ")}; nothing was merged or deleted, so nothing was lost.`;
+    options.say(warning);
+    return { copied: false, warning };
+  }
+  return { copied: false };
+}
+
+/** A fallback description of earlier projects, without suggesting that a deploy config changes local storage. */
 export function earlierLine(engineDir: string, root: string, earlier: Earlier[]): string | undefined {
-  const first = earlier[0];
-  if (!first) return undefined;
-  const config = engineConfig(engineDir);
-  const one = first.projects === 1;
-  const where = first.id ? `the database with id ${first.id}` : `another database file (${relative(root, first.file)})`;
-  const back = first.id
-    ? `to go back to ${one ? "it" : "them"}, put database_id = "${first.id}" in engine/wrangler.local.toml (a copy of engine/wrangler.toml) and start Open Sourcebook again`
-    : `to go back to ${one ? "it" : "them"}, put the database_id you used before in engine/wrangler.local.toml (a copy of engine/wrangler.toml) and start Open Sourcebook again`;
-  return `  Open Sourcebook is using a new, empty database (the database_id in engine/${config}). Your earlier ${one ? "project is" : "projects are"} kept as ${one ? "it was" : "they were"} in ${where}; ${back}.`;
+  if (!earlier.length) return undefined;
+  return `  Open Sourcebook uses engine/${engineConfig(engineDir)} for the shared local database; earlier projects remain in ${earlier.map((e) => `${showPath(root, e.file)} (${e.projects} project${e.projects === 1 ? "" : "s"}${e.id ? `, database id ${e.id}` : ""})`).join("; ")}; nothing was merged or deleted.`;
 }
 
 /** The arguments for wrangler: apply every migration to the local database. Never remote. */

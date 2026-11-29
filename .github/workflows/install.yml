@@ -11,10 +11,12 @@ on:
   push:
     paths:
       - "install/**"
+      - "desktop/scripts/package.ts"
       - ".github/workflows/install.yml"
   pull_request:
     paths:
       - "install/**"
+      - "desktop/scripts/package.ts"
       - "cli/**"
       - "package.json"
       - ".github/workflows/install.yml"
@@ -35,6 +37,8 @@ jobs:
       - name: The package's own tests
         working-directory: install/package
         run: npm test
+      - name: The website downloads and install instructions
+        run: node --test install/test/site.test.mjs
       - name: The Mac and Linux script is plain sh
         run: |
           sh -n install/site/install

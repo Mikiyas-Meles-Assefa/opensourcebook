@@ -14,7 +14,7 @@ import { writePrivate } from "./secrets.ts";
 import type { Program, Wiring } from "./programs.ts";
 
 /** Folders and files no build reads: installed packages, outputs, local state and the person's own settings. */
-const SKIP = new Set(["node_modules", ".wrangler", "dist", ".git", ".DS_Store", ".dev.vars", ".env", STATE_DIR, OLD_STATE_DIR, "coverage"]);
+const SKIP = new Set(["node_modules", ".wrangler", "dist", ".git", ".DS_Store", ".dev.vars", ".env", STATE_DIR, OLD_STATE_DIR, "coverage", "wrangler.local.toml"]);
 const skipped = (name: string) => SKIP.has(name) || name.startsWith(".env.") || name.startsWith(".dev.vars.");
 
 /** Every file under the inputs (paths from the repo root), sorted, skipping what no build reads. */
@@ -71,7 +71,7 @@ export interface Plan {
 }
 
 /** The launcher's own files that shape every build and how it runs, so a launcher update builds again. */
-const BUILDER_FILES = ["cli/serve-worker.ts", "cli/build.ts"];
+const BUILDER_FILES = ["cli/serve-worker.ts", "cli/build.ts", "cli/database.ts"];
 
 export function planBuild(w: Wiring, program: Program): Plan | undefined {
   if (!program.built) return undefined;

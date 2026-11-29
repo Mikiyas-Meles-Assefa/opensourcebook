@@ -83,6 +83,7 @@ export function dropPending(updates: string): void {
 export interface Release extends Version {
   /** The archive of the programs: the release's own `opensourcebook-app.tar.gz`, else the source archive of its tag. */
   archive: string;
+  installer?: { name: string; url: string };
 }
 
 /** The first line of a release's notes that says something, without Markdown's marks. */
@@ -96,29 +97,50 @@ export function firstLine(body: string | undefined): string | undefined {
 
 export const ASSET_NAME = "opensourcebook-app.tar.gz";
 
+type Asset = { name?: unknown; browser_download_url?: unknown };
+function validAssets(assets: Asset[] | undefined): Array<{ name: string; url: string }> {
+  return (assets ?? []).flatMap((a) => typeof a?.name === "string" && typeof a.browser_download_url === "string" && /^https:\/\//.test(a.browser_download_url) ? [{ name: a.name, url: a.browser_download_url }] : []);
+}
+
+export function archiveAssetFor(assets: Asset[] | undefined, platform = process.platform, arch: string = process.arch): { name: string; url: string } | undefined {
+  const valid = validAssets(assets);
+  for (const name of [`opensourcebook-app-${platform}-${arch}.tar.gz`, `opensourcebook-app-${platform}.tar.gz`, ASSET_NAME]) {
+    const asset = valid.find((a) => a.name === name);
+    if (asset) return asset;
+  }
+  return undefined;
+}
+
+export function installerAssetFor(assets: Asset[] | undefined, platform = process.platform, arch: string = process.arch): { name: string; url: string } | undefined {
+  const extension = platform === "darwin" ? ".dmg" : platform === "win32" ? ".exe" : platform === "linux" ? ".AppImage" : undefined;
+  if (!extension) return undefined;
+  const matches = validAssets(assets).filter((a) => a.name.toLowerCase().endsWith(extension.toLowerCase()));
+  return matches.find((a) => a.name.split(/[-_.]/).includes(arch));
+}
+
 /** A release from GitHub's answer for the latest one, or undefined when it is not a usable one. */
-export function releaseFrom(answer: unknown): Release | undefined {
+export function releaseFrom(answer: unknown, platform = process.platform, arch: string = process.arch): Release | undefined {
   if (!answer || typeof answer !== "object") return undefined;
   const a = answer as { tag_name?: unknown; body?: unknown; tarball_url?: unknown; draft?: unknown; prerelease?: unknown; assets?: Array<{ name?: unknown; browser_download_url?: unknown }> };
   if (a.draft || a.prerelease || typeof a.tag_name !== "string" || !parseVersion(a.tag_name)) return undefined;
-  const asset = (a.assets ?? []).find((x) => x.name === ASSET_NAME && typeof x.browser_download_url === "string");
-  const archive = (asset?.browser_download_url ?? a.tarball_url) as string | undefined;
+  const archive = archiveAssetFor(a.assets, platform, arch)?.url ?? a.tarball_url;
+  const installer = installerAssetFor(a.assets, platform, arch);
   if (typeof archive !== "string" || !/^https:\/\//.test(archive)) return undefined;
   const notes = firstLine(typeof a.body === "string" ? a.body : undefined);
-  return { version: a.tag_name.replace(/^v/, ""), archive, ...(notes ? { notes } : {}) };
+  return { version: a.tag_name.replace(/^v/, ""), archive, ...(installer ? { installer } : {}), ...(notes ? { notes } : {}) };
 }
 
 type Fetch = typeof fetch;
 
 /** The newest release of a GitHub repository ("owner/name"), or undefined when offline, slow or there is none. */
-export async function latestRelease(repo: string, fetchImpl: Fetch = fetch, timeoutMs = 15_000): Promise<Release | undefined> {
+export async function latestRelease(repo: string, fetchImpl: Fetch = fetch, timeoutMs = 15_000, platform = process.platform, arch: string = process.arch): Promise<Release | undefined> {
   try {
     const answer = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers: { accept: "application/vnd.github+json", "user-agent": "opensourcebook-desktop" },
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!answer.ok) return undefined;
-    return releaseFrom(await answer.json());
+    return releaseFrom(await answer.json(), platform, arch);
   } catch {
     return undefined;
   }
@@ -128,9 +150,9 @@ export async function latestRelease(repo: string, fetchImpl: Fetch = fetch, time
  * Asks for the newest release and downloads it into `updates/` when it is newer than both what is in place and what
  * already waits. Resolves with the version now waiting, or undefined when there is nothing new.
  */
-export async function checkAndDownload(options: { repo: string; updates: string; installed: Version | undefined; fetchImpl?: Fetch }): Promise<Version | undefined> {
+export async function checkAndDownload(options: { repo: string; updates: string; installed: Version | undefined; fetchImpl?: Fetch; platform?: NodeJS.Platform; arch?: string }): Promise<Version | undefined> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const release = await latestRelease(options.repo, fetchImpl);
+  const release = await latestRelease(options.repo, fetchImpl, 15_000, options.platform, options.arch);
   if (!release) return undefined;
   if (options.installed && compareVersions(release.version, options.installed.version) <= 0) return undefined;
   const waiting = pendingUpdate(options.updates);

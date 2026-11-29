@@ -51,7 +51,7 @@ const alive = (pid: number) => {
     return false;
   }
 };
-async function until(what: string, test: () => boolean, ms = 15_000): Promise<void> {
+async function until(what: string, test: () => boolean, ms = process.platform === "win32" ? 60_000 : 15_000): Promise<void> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (test()) return;
@@ -60,7 +60,7 @@ async function until(what: string, test: () => boolean, ms = 15_000): Promise<vo
   assert.fail(`timed out waiting for ${what}`);
 }
 /** Asks a program until it answers, as the launcher does before it calls a program up; the answer's status. */
-async function answers(url: string, ms = 15_000): Promise<number> {
+async function answers(url: string, ms = process.platform === "win32" ? 60_000 : 15_000): Promise<number> {
   const end = Date.now() + ms;
   let last = "";
   while (Date.now() < end) {
@@ -120,8 +120,8 @@ async function launch(name: string, env: Record<string, string> = {}): Promise<L
   const home = join(root, ".opensourcebook");
   const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
   try {
-    // A minute, not fifteen seconds: on a busy Windows computer the first PowerShell asked for a start time can take most of that.
-    await until(`${name} to be ready`, () => readRunning(home)?.ready === true, 60_000);
+    // PowerShell can take most of a minute to report a start time on busy Windows CI; leave room for the rest of startup too.
+    await until(`${name} to be ready`, () => readRunning(home)?.ready === true, process.platform === "win32" ? 120_000 : 60_000);
   } catch (e) {
     // What the launcher and its program wrote says why, where the bare timeout would not.
     const logs = [join(home, "logs", "stops.log"), join(home, "logs", "stub.log"), said].map((f) => `--- ${f}\n${read(f)}`).join("\n");

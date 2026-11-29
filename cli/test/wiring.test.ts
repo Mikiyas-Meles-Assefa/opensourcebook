@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { cachedChrome, findChrome, percentIn } from "../chrome.ts";
-import { databaseFile, databaseFiles, databaseName, engineConfig, migrateArgs, migrationFiles, needsMigrations } from "../database.ts";
+import { databaseFile, databaseFiles, databaseId, databaseName, engineConfig, migrateArgs, migrationFiles, needsMigrations } from "../database.ts";
+import { planBuild } from "../build.ts";
 import { formatEnv, namesIn, parseEnv } from "../envfile.ts";
 import { parseArgs } from "../main.ts";
 import { engineSettings, PROGRAMS, startOrder, type Wiring } from "../programs.ts";
@@ -110,10 +111,10 @@ test("database: migrations apply locally on first start and when a new file appe
   const args = migrateArgs(engine);
   assert.deepEqual(args.slice(1), ["d1", "migrations", "apply", "my-db", "--local", "--config", "wrangler.toml"]);
   assert.ok(!args.includes("--remote"));
-  // A git-ignored wrangler.local.toml (a person's own Cloudflare names and ids) is used when it is there.
+  // A deploy config has no effect on local migrations.
   writeFileSync(join(engine, "wrangler.local.toml"), 'name = "mine"\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "my-own-db"\n');
-  assert.equal(engineConfig(engine), "wrangler.local.toml");
-  assert.deepEqual(migrateArgs(engine).slice(1), ["d1", "migrations", "apply", "my-own-db", "--local", "--config", "wrangler.local.toml"]);
+  assert.equal(engineConfig(engine), "wrangler.toml");
+  assert.deepEqual(migrateArgs(engine).slice(1), ["d1", "migrations", "apply", "my-db", "--local", "--config", "wrangler.toml"]);
 });
 
 test("Chrome: found where the scenes service looks, and the download's progress is read", () => {
@@ -150,4 +151,31 @@ test("arguments: start by default, check and status, plain errors", () => {
   assert.equal(parseArgs(["--no-open", "--ports-from", "9100"], {}).portsFrom, 9100);
   assert.throws(() => parseArgs(["--ports-from", "80"], {}), /between 1024 and 65000/);
   assert.throws(() => parseArgs(["--what"], {}), /is not something opensourcebook knows/);
+});
+
+test("a clone's deploy config changes neither local storage nor the shared engine build", () => {
+  const root = join(dir, "same-engine-build");
+  const e = join(root, "engine");
+  mkdirSync(e, { recursive: true });
+  mkdirSync(join(root, "cli"), { recursive: true });
+  writeFileSync(join(e, "wrangler.toml"), '[[d1_databases]]\ndatabase_name = "shared-db"\ndatabase_id = "00000000-0000-0000-0000-000000000000"\n');
+  writeFileSync(join(root, "cli", "database.ts"), "initial database config");
+  const program = PROGRAMS.find((p) => p.id === "engine")!;
+  const w: Wiring = { root, home: join(root, "state"), ports, secrets, env: {} };
+  const without = planBuild(w, program)!;
+  const checkConfig = () => {
+    assert.equal(engineConfig(e), "wrangler.toml");
+    assert.equal(engineConfig(), "wrangler.toml");
+    assert.equal(databaseId(e), "00000000-0000-0000-0000-000000000000");
+    assert.equal(basename(databaseFile(e, databaseId(e))), "9ba2b04bf514d9facfd57ed57d849e77241a7adc99d1c1545d06688b43d84248.sqlite");
+    const args = migrateArgs(e);
+    assert.equal(args[args.indexOf("--config") + 1], "wrangler.toml");
+    for (const step of planBuild(w, program)!.steps) assert.equal(step[step.indexOf("--config") + 1], "wrangler.toml");
+  };
+  checkConfig();
+  writeFileSync(join(e, "wrangler.local.toml"), '[[d1_databases]]\ndatabase_name = "deployed-db"\ndatabase_id = "558fbbc1-8e4e-4574-a73c-436ae1d3b975"\n');
+  checkConfig();
+  assert.equal(planBuild(w, program)!.key, without.key);
+  writeFileSync(join(root, "cli", "database.ts"), "shared database config");
+  assert.notEqual(planBuild(w, program)!.key, without.key, "a prepared runtime rebuilds when database config selection changes");
 });
