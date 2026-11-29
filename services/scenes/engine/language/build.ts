@@ -1,4 +1,5 @@
-import { carry, handoff, type Handoff, type Transition } from "./continuity.ts";
+import { carry, handoff, worldJoin, type ContinuousScene, type Handoff, type Transition } from "./continuity.ts";
+import type { ClipTransition } from "../motion/transitions.ts";
 // Turns scene language into a scene document, then a scene. Each state is laid out in full, and the difference from the
 // state before becomes the steps: new things enter, things with a known id travel, things no longer listed leave.
 import { BEHAVIORS } from "../core/behaviors.ts";
@@ -18,6 +19,8 @@ import { contrast } from "../style/color.ts";
 import { dimColor } from "../style/design.ts";
 import { cameraStyleOf, pointingOf, worldOf } from "../style/world.ts";
 import { planAutoCamera } from "../motion/auto-camera.ts";
+import { cameraLens } from "../motion/camera.ts";
+import { apply, IDENTITY, invert, local, mul, type Mat } from "../motion/matrix.ts";
 import { expandHolds, holdMoments, type HoldTime } from "./holds.ts";
 import { keywordSteps, type Keyword, type Lettering } from "./keywords.ts";
 import type { LibraryEntry } from "./library.ts";
@@ -26,6 +29,9 @@ import { runProgram, type RunResult } from "./sandbox.ts";
 import { charWidths, keyOf } from "./measure.ts";
 import { READ_DEFAULT } from "../style/format.ts";
 import { ENTERS, parse, parseTime, suggest, type Attrs, type Command, type Document as Doc, type Item, type Problem, type State, type Time } from "./syntax.ts";
+
+// How far a camera line may turn the board about the screen's vertical, in degrees, before it reads as edge-on.
+const CAMERA_YAW = 60;
 
 export type BuildOptions = {
   ctx: CompileContext;
@@ -72,7 +78,7 @@ export function measureLines(result: Pick<BuildResult, "measures">, fps: number)
 
 // What a program measured while it ran: the numbers it chose to show that its rules did what it claims (`proves`).
 export type ProgramMeasures = { program: string; id: string; proves?: string; series: { name: string; at: number; value: number }[] };
-export type BuildResult = { handoff?: Handoff; transition?: Transition; problems: Problem[]; doc?: SceneDoc; scene?: Scene; truth?: { id: string; kind: string; steps: string[]; drawn?: string }[]; measures?: ProgramMeasures[]; notes?: string[]; stats: { states: number; parts: number; programs: number; programMs: number } };
+export type BuildResult = { handoff?: Handoff; transition?: ClipTransition; problems: Problem[]; doc?: SceneDoc; scene?: Scene; truth?: { id: string; kind: string; steps: string[]; drawn?: string }[]; measures?: ProgramMeasures[]; notes?: string[]; stats: { states: number; parts: number; programs: number; programMs: number } };
 type Live = { kind: string; parent?: string; props: Props; alive: boolean; line: number };
 
 const STATE_ENTERS = ["fade", "draw", "pop", "none"];
@@ -396,7 +402,9 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   type View = { panX: number; panY: number; zoom: number };
   const REST: View = { panX: ctx.width / 2, panY: ctx.height / 2, zoom: 1 };
   let view: View = REST;
-  const shots: { at: number; frames: number; ease: Ease; view: View; drift: number; line: number; zoomBy: number }[] = [];
+  // `angles`: the 2.5D turn a camera line asks for (yaw, orbit; engine/motion/camera.ts). A shot without it keeps the
+  // turn in force; a camera line without one, or the return to rest, sets the board flat again.
+  const shots: { at: number; frames: number; ease: Ease; view: View; drift: number; line: number; zoomBy: number; angles?: { yaw: number; orbit: number } }[] = [];
   let framed: Box | undefined; // what the camera last framed, for following it in later states
   // A board being written: what was on it the state before, for the camera that follows the writing, and whether the
   // camera in force shows the whole board (an overview, whose small words are a note rather than a problem).
@@ -848,6 +856,10 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       if (cam.attrs.ease && !(cam.attrs.ease in EASES)) report(cam.line, `ease must be one of ${Object.keys(EASES).join(", ")}.`);
       if (cam.attrs.frames !== undefined && !(Number(cam.attrs.frames) > 0)) report(cam.line, `camera frames is how many frames the move takes.`);
       if (cam.attrs.drift !== undefined && number(cam.attrs.drift) === null) report(cam.line, `camera drift is how much closer it keeps pushing each second after it lands, such as 0.02.`);
+      const yaw = cam.attrs.yaw === undefined ? 0 : number(cam.attrs.yaw);
+      if (yaw === null || Math.abs(yaw) > CAMERA_YAW) report(cam.line, `camera yaw is how many degrees the board turns about the screen's vertical, from -${CAMERA_YAW} to ${CAMERA_YAW} (positive sends its right side back), not ${cam.attrs.yaw}.`);
+      const orbit = cam.attrs.orbit === undefined ? 0 : number(cam.attrs.orbit);
+      if (orbit === null || Math.abs(orbit) > 180) report(cam.line, `camera orbit is how many degrees the camera circles the board, from -180 to 180, not ${cam.attrs.orbit}.`);
       if (!cam.target) next = clampView({ ...REST, zoom: zoomBy ?? 1 });
       else {
         const b = needBox(cam.target, cam.line);
@@ -856,8 +868,14 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
           const r = corners ? spanOf(pointsIn(b, corners)) : b;
           region = r;
           const fit = Math.min(safe.w / Math.max(1, r.w), safe.h / Math.max(1, r.h));
-          const z = Math.max(fit, ...fillers.slice(-1).map((f) => Math.max(ctx.width / f.w, ctx.height / f.h))) * (zoomBy ?? 1);
-          next = clampView({ panX: r.x, panY: r.y - (safe.y - ctx.height / 2) / z, zoom: z });
+          // A turned board shows the region turned too: closer only as far as the turned region still fits, and
+          // aimed so its middle lands in the middle of the clear part of the frame.
+          const lens = cameraLens({ yaw: yaw ?? 0, orbit: orbit ?? 0 });
+          const seen = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([sx, sy]) => apply(lens, [(sx * r.w) / 2, (sy * r.h) / 2]));
+          const turn = Math.min(1, r.w / 2 / Math.max(1e-6, ...seen.map((q) => Math.abs(q[0]))), r.h / 2 / Math.max(1e-6, ...seen.map((q) => Math.abs(q[1]))));
+          const z = Math.max(fit, ...fillers.slice(-1).map((f) => Math.max(ctx.width / f.w, ctx.height / f.h))) * (zoomBy ?? 1) * turn;
+          const [ox, oy] = apply(invert(lens), [0, safe.y - ctx.height / 2]);
+          next = clampView({ panX: r.x - ox / z, panY: r.y - oy / z, zoom: z });
         }
       }
     } else if (following) {
@@ -868,7 +886,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     else if (!sheet) overview = false;
     if (next) {
       const frames = s.cut ? 1 : number(cam?.attrs.frames ?? "") ?? number(s.attrs.move ?? "") ?? Math.max(ctx.theme.moveFrames, Math.round(ctx.fps * 0.8));
-      shots.push({ at: cameraAt, frames, ease: (cam?.attrs.ease as Ease) ?? "smooth", view: next, drift: number(cam?.attrs.drift ?? "") ?? 0, line: cam?.line ?? s.line, zoomBy: number(cam?.attrs.zoom ?? "") ?? 1 });
+      const angles = cam ? { yaw: number(cam.attrs.yaw ?? "0") ?? 0, orbit: number(cam.attrs.orbit ?? "0") ?? 0 } : next === REST ? { yaw: 0, orbit: 0 } : undefined;
+      shots.push({ at: cameraAt, frames, ease: (cam?.attrs.ease as Ease) ?? "smooth", view: next, drift: number(cam?.attrs.drift ?? "") ?? 0, line: cam?.line ?? s.line, zoomBy: number(cam?.attrs.zoom ?? "") ?? 1, ...(angles ? { angles } : {}) });
       view = next;
       framed = region;
     }
@@ -2099,9 +2118,11 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   shots.push(...autoShots);
   shots.sort((a, b) => a.at - b.at);
 
-  // The camera's moves. After it lands it may keep drifting closer until its next move, as a slow push-in.
+  // The camera's moves. After it lands it may keep drifting closer until its next move, as a slow push-in. A scene
+  // that never turns the camera writes no angles, so it stays the flat camera it always was.
+  const turns = shots.some((c) => c.angles && (c.angles.yaw || c.angles.orbit));
   shots.forEach((c, i) => {
-    steps.push({ at: c.at, move: { frames: c.frames, ease: c.ease }, set: { camera: { ...c.view } } });
+    steps.push({ at: c.at, move: { frames: c.frames, ease: c.ease }, set: { camera: { ...c.view, ...(turns && c.angles ? c.angles : {}) } } });
     const land = c.at + c.frames;
     const end = shots[i + 1]?.at ?? ctx.frames - 1;
     if (!c.drift || end <= land + 1) return;
@@ -2146,20 +2167,20 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     sceneDoc.steps.push(...keywordSteps(chosen, kitCtx, lettering, box));
   }
   try {
-    const worldTransition =
-      featureEnabled("continuity", featureFlags) &&
-      opts.previous &&
-      !doc.states[0]?.cut &&
-      !doc.states[0]?.carry &&
-      world?.transition &&
-      (world.transition.mode === "continuous" || world.transition.mode === "carry" || world.transition.neverCut)
-        ? { mode: "carry" as const, frames: world.transition.frames ?? ctx.theme.moveFrames * 2 }
-        : undefined;
-    const transition = featureEnabled("continuity", featureFlags)
-      ? opts.transition ?? (doc.states[0]?.carry ? { mode: "carry" as const, frames: Number(doc.states[0].attrs.move ?? ctx.theme.moveFrames * 2) } : worldTransition)
-      : undefined;
+    // How the scene comes in: its own carry (or the one it was asked for), else its style world's way between beats.
+    // A carry or a continuous canvas is made here; a dip, wipe, whip-pan, iris, match-cut or morph is drawn by the video
+    // across the cut, so it comes back on the scene and the result as itself. A first state marked `cut` opts out of
+    // a carried join; a drawn one lies across the cut anyway, like the style's own cut.
+    const continuity = featureEnabled("continuity", featureFlags);
+    const first = doc.states[0];
+    const own: Transition | undefined = continuity ? opts.transition ?? (first?.carry ? { mode: "carry", frames: Number(first.attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
     const compiledDoc = featureEnabled("autoCamera", featureFlags) ? planAutoCamera(sceneDoc, kitCtx, cameraStyleOf(world)) : sceneDoc;
-    const scene = carry(pin(settle(compile(compiledDoc, kitCtx)), pins, ctx), opts.previous, transition ?? { mode: "cut" }, featureFlags);
+    const settled = pin(settle(compile(compiledDoc, kitCtx)), pins, ctx);
+    const joined = !own && opts.previous && world?.transition && !first?.carry ? worldJoin(world.transition, { previous: opts.previous, scene: settled, carryFrames: ctx.theme.moveFrames * 2 }) : undefined;
+    const seamless = own ?? (joined?.seamless && continuity && !first?.cut ? joined.seamless : undefined);
+    const carried = carry(settled, opts.previous, seamless ?? { mode: "cut" }, featureFlags);
+    const scene: ContinuousScene = !seamless && joined?.drawn ? { ...carried, transition: joined.drawn } : carried;
+    const transition: ClipTransition | undefined = seamless ? scene.transition ?? seamless : joined?.drawn;
     if (heldAt.length) scene.held = heldAt;
     const fonts = keyOf(opts.measure);
     if (fonts) scene.measure = fonts;
@@ -2238,28 +2259,31 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
 // Whether a thing and everything visible in it sits whole on screen at a frame; when it does not, which edge it crosses.
 function subjectOff(scene: Scene, frame: number, target: string, ctx: CompileContext): string | undefined {
   let [l, r, t, d] = [Infinity, -Infinity, Infinity, -Infinity];
-  const walk = (list: Resolved[], x: number, y: number, k: number, o: number, inside: boolean) => {
+  // Full transforms, so a camera that turns or leans the board (rotate, skew, uneven scale) is read as it draws.
+  const add = (m: Mat, px: number, py: number) => {
+    const [sx, sy] = apply(m, [px, py]);
+    [l, r, t, d] = [Math.min(l, sx), Math.max(r, sx), Math.min(t, sy), Math.max(d, sy)];
+  };
+  const walk = (list: Resolved[], parent: Mat, o: number, inside: boolean) => {
     for (const n of list) {
       const op = o * Number(n.props.opacity ?? 1);
       if (op <= 0.05) continue;
-      const [nx, ny, nk] = [x + Number(n.props.x ?? 0) * k, y + Number(n.props.y ?? 0) * k, k * Number(n.props.scaleX ?? 1)];
+      const v = (key: string, fallback: number) => (typeof n.props[key] === "number" ? (n.props[key] as number) : fallback);
+      const m = mul(parent, local({ x: v("x", 0), y: v("y", 0), rotate: v("rotate", 0), skew: v("skew", 0), scaleX: v("scaleX", 1), scaleY: v("scaleY", 1) }));
       const mine = inside || n.id === target;
       if (mine && n.kind === "text" && String(n.props.text ?? "").trim()) {
-        const w = estimate(String(n.props.text), Number(n.props.size ?? 40)) * nk;
-        const h = Number(n.props.size ?? 40) * nk;
-        [l, r, t, d] = [Math.min(l, nx - w / 2), Math.max(r, nx + w / 2), Math.min(t, ny - h / 2), Math.max(d, ny + h / 2)];
+        const w = estimate(String(n.props.text), Number(n.props.size ?? 40));
+        const h = Number(n.props.size ?? 40);
+        for (const [cx, cy] of [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] as const) add(m, cx, cy);
       }
       const pts = n.props.points;
       if (mine && n.kind === "path" && Array.isArray(pts) && (n.props.fill ?? "none") !== "none") {
-        for (let i = 0; i + 1 < pts.length; i += 2) {
-          const [px, py] = [nx + Number(pts[i]) * nk, ny + Number(pts[i + 1]) * nk];
-          [l, r, t, d] = [Math.min(l, px), Math.max(r, px), Math.min(t, py), Math.max(d, py)];
-        }
+        for (let i = 0; i + 1 < pts.length; i += 2) add(m, Number(pts[i]), Number(pts[i + 1]));
       }
-      walk(n.children, nx, ny, nk, op, mine);
+      walk(n.children, m, op, mine);
     }
   };
-  walk(evaluate(scene, frame), 0, 0, 1, 1, false);
+  walk(evaluate(scene, frame), IDENTITY, 1, false);
   if (!Number.isFinite(l)) return undefined;
   const edges = [l < -2 ? "left" : "", r > ctx.width + 2 ? "right" : "", t < -2 ? "top" : "", d > ctx.height + 2 ? "bottom" : ""].filter(Boolean);
   return edges.length ? `past the ${edges.join(" and ")} edge` : undefined;

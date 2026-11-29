@@ -452,3 +452,26 @@ test("every feel keeps every settled frame composed and never repeats a view", (
     }
   }
 });
+
+test("writing on screen stays wholly inside the frame at every frame, so a push-in never leaves a title behind", () => {
+  const ctx = context();
+  const title: NodeSpec = { id: "title", kind: "text", props: { x: 500, y: 60, text: "A long title across the top", size: 40, tw: 620 } };
+  const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [title, image("left", 200, 300, 160, 90)] }, { at: 120, enter: "none", add: [image("corner", 880, 520, 120, 70)] }] };
+  const planned = planAutoCamera(doc, ctx, { feel: "glide", minZoomGain: 1.1 });
+  const scene = compile(planned, ctx);
+  for (let frame = 0; frame < ctx.frames; frame++) {
+    const visit = (r: Resolved, parent: Mat) => {
+      const p = r.props;
+      const get = (key: string, fallback: number) => typeof p[key] === "number" ? p[key] as number : fallback;
+      const matrix = mul(parent, local({ x: get("x", 0), y: get("y", 0), rotate: get("rotate", 0), skew: get("skew", 0), scaleX: get("scaleX", 1), scaleY: get("scaleY", 1) }));
+      if (r.id === "title") {
+        for (const q of [[-310, -26], [310, 26]] as [number, number][]) {
+          const [x, y] = apply(matrix, q);
+          assert.ok(x >= -1 && x <= ctx.width + 1 && y >= -1 && y <= ctx.height + 1, `frame ${frame}: the title runs out of the frame at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+        }
+      }
+      r.children.forEach((child) => visit(child, matrix));
+    };
+    evaluate(scene, frame).forEach((r) => visit(r, IDENTITY));
+  }
+});

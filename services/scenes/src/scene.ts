@@ -1,4 +1,5 @@
 import { handoff, type Handoff, type Transition } from "../engine/language/continuity.ts";
+import type { ClipTransition } from "../engine/motion/transitions.ts";
 /**
  * One scene of an Open Sourcebook video, built and read the way the scene stage builds and reads a section: each scene of
  * the script is its own part, with its own words numbered from 0, its own length from the voice, and the video's
@@ -92,7 +93,8 @@ export function sceneJob(c: SceneContext, folder: string): Job {
 
 export interface Built {
   handoff?: Handoff;
-  transition?: Transition;
+  /** How the scene comes in after the one before: carried, one canvas, or a change drawn across the cut. */
+  transition?: ClipTransition;
   ok: boolean;
   scene?: Scene;
   theme: Theme;

@@ -50,7 +50,7 @@ export type MorphOutline = { points: number[]; closed?: boolean; stroke?: string
  * How a clip comes in after the clip before it. `{ mode: "cut" | "carry"; frames?: number }`, which the scene
  * language writes, is one of these.
  * - `frames`: how long the change takes, both sides of the cut together (for `carry`, how long the blend runs).
- * - `direction`: which way a wipe or a whip-pan travels.
+ * - `direction`: which way a wipe or a whip-pan travels, or a continuous canvas moves (engine/language/continuity.ts).
  * - `focus`: where an iris closes and opens, in frame pixels.
  * - `color`: what a dip, a wipe, an iris or a morph passes through: a theme color name or a CSS color. The page by default.
  * - `feather`: how soft a wipe's or an iris's edge is, in pixels.
@@ -74,7 +74,7 @@ export type ClipTransition = {
 export const TRANSITION_FIELDS: Record<TransitionMode, readonly (keyof ClipTransition)[]> = {
   cut: ["frames"],
   carry: ["frames"],
-  continuous: ["frames"],
+  continuous: ["frames", "direction"],
   dip: ["frames", "color"],
   wipe: ["frames", "direction", "color", "feather"],
   "whip-pan": ["frames", "direction"],

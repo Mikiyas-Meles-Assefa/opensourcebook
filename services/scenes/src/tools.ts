@@ -23,13 +23,14 @@ import { readFileSync } from "node:fs";
 import { spokenAs, speakBeats, type Timed } from "./beats.ts";
 export { segmentsOf } from "./beats.ts";
 import { renderStills } from "../pipeline/stages/scene.ts";
-import type { Scene } from "../engine/core/types.ts";
+import type { Scene, Theme } from "../engine/core/types.ts";
 import { checkScene, FIXED, withPauses, type Script } from "./script.ts";
 import { buildScene, forStills, jpegBase64, lookAt, stillsFolder, stripOf, type SceneContext, type SceneTiming } from "./scene.ts";
 import type { VideoRequest } from "./request.ts";
 import type { Style } from "./styles.ts";
 import { estimate, voiceDownOf, type Segment, type Voice, type VoiceDown, type VoiceTrouble } from "./voice.ts";
-import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, type SoundPlan } from "./sound.ts";
+import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, worldSoundNote, type SoundPlan } from "./sound.ts";
+import { worldOf } from "../engine/style/world.ts";
 import type { Toolbox as PictureToolbox } from "./toolbox/index.ts";
 import type { Pictures } from "./toolbox/assets.ts";
 import { parseKeywords } from "../engine/language/keywords.ts";
@@ -494,7 +495,7 @@ const writeBeat: Tool = {
           `Its picture builds: ${built.seconds.toFixed(1)} s.`,
           ...(built.serious.length ? ["Measured, and a viewer would notice:", ...built.serious.map((w) => `- ${w}`)] : []),
           ...(strip ? [`What it draws over its ${built.seconds.toFixed(1)} s is in the ${strip.lines.length} small frames below, left to right and down; look with from and to gives each frame's words.`, ...(strip.still.length ? ["Where the picture stands still:", ...strip.still.map((x) => `- ${x}`)] : [])] : []),
-          ...(built.scene ? namedFirst(beatId, built.scene, timed.timing) : []),
+          ...(built.scene ? namedFirst(beatId, built.scene, timed.timing, built.theme) : []),
           ...(built.warnings.length > built.serious.length ? ["Also measured:", ...built.warnings.filter((w) => !built.serious.includes(w)).map((w) => `- ${w}`)] : []),
           ...built.notes,
           ...handoffNotes,
@@ -534,8 +535,8 @@ export async function shelfBeside(ctx: ToolContext, beatId: string, afterStrip: 
  * The things a built beat draws well after its voice names them, read as the viewer report reads a render, so a beat is
  * seen this way before any render. Empty when every thing named is there by its word.
  */
-function namedFirst(id: string, scene: Scene, timing: SceneTiming): string[] {
-  const facts = sampleScenes([{ id, scene, offset: 0 }]);
+function namedFirst(id: string, scene: Scene, timing: SceneTiming, theme?: Theme): string[] {
+  const facts = sampleScenes([{ id, scene, offset: 0 }], undefined, theme);
   const heard = { durationMs: (scene.frames / scene.fps) * 1000, spans: [{ id, startMs: 0, endMs: (scene.frames / scene.fps) * 1000 }], words: timing.words.map((w) => ({ ...w, beat: id })), holds: [], voice: { real: true } };
   return observe(facts, heard).observations.filter((o) => o.kind === "named-first").map((o) => o.text);
 }
@@ -928,10 +929,14 @@ const sound: Tool = {
     ctx.draft.sound = plan;
     ctx.save();
     const said = (c: SoundPlan["music"][number]) => `${c.name} at ${c.scene} @${c.at}, ${c.level} dB`;
+    // The style's own world says what suits it, and a spare world keeps its effects twice as far apart when mixed.
+    const world = worldOf(themeFrom(styleOf(ctx)));
+    const note = worldSoundNote(world);
     return {
       text: [
         `Sound taken: ${plan.music.length ? `music ${plan.music.map(said).join("; ")}` : "no music"}; ${plan.effects.length ? `effects ${plan.effects.map(said).join("; ")}` : "no effects"}.`,
-        "Levels are kept in range, and an effect closer than " + EFFECT_GAP + " s to the one before is left out. It is mixed under the voice when the video renders.",
+        "Levels are kept in range, and an effect closer than " + (world?.sound.sparse ? EFFECT_GAP * 2 : EFFECT_GAP) + " s to the one before is left out. It is mixed under the voice when the video renders.",
+        ...(note ? [note] : []),
       ].join("\n"),
     };
   },

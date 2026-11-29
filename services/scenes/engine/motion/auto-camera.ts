@@ -7,8 +7,8 @@ import { compile, when } from "../core/compile.ts";
 import { evaluate } from "../core/evaluate.ts";
 import { featureEnabled } from "../core/features.ts";
 import type { CompileContext, Ease, NodeSpec, Props, Resolved, SceneDoc, Step } from "../core/types.ts";
-import { cameraProps, frameCameraBounds, usesCamera, type CameraBounds, type CameraView } from "./camera.ts";
-import { polyline, type Pt } from "./geometry.ts";
+import { CAMERA, cameraProps, frameCameraBounds, usesCamera, type CameraBounds, type CameraView } from "./camera.ts";
+import { parseSvgPath, polyline, svgPathBounds as pathBounds, type Pt } from "./geometry.ts";
 import { apply, IDENTITY, invert, local, mul, type Mat } from "./matrix.ts";
 
 export type AutoCameraStyle = {
@@ -83,148 +83,26 @@ const corners = (b: CameraBounds): Pt[] => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b
 
 // --- SVG path bounds -------------------------------------------------------------------------------------------------
 
-const PATH_NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
-const PATH_ARGS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
-
-// Parameters in (0, 1) where a*t^2 + b*t + c is zero.
-function roots(a: number, b: number, c: number): number[] {
-  const inside = (t: number) => t > 0 && t < 1;
-  if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? [] : [-c / b].filter(inside);
-  const disc = b * b - 4 * a * c;
-  if (disc < 0) return [];
-  const s = Math.sqrt(disc);
-  return [(-b + s) / (2 * a), (-b - s) / (2 * a)].filter(inside);
-}
-const turn = (ux: number, uy: number, vx: number, vy: number) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-
 /**
  * The exact bounds of what an SVG path draws (M, L, H, V, C, S, Q, T, A, Z, absolute and relative), curve extremes
- * and arc extremes included. `null` when it is well formed but draws nothing; `undefined` when it is empty or cannot
- * be read, so nobody frames around a guess.
+ * and arc extremes included, read by geometry.ts. `null` when it is well formed but draws nothing; `undefined` when it
+ * is empty or cannot be read, so nobody frames around a guess.
  */
 export function svgPathBounds(d: unknown): CameraBounds | null | undefined {
   if (typeof d !== "string" || !d.trim()) return undefined;
-  let i = 0;
-  const gap = () => { while (i < d.length && (d[i] === "," || /\s/.test(d[i]!))) i++; };
-  const more = () => { gap(); return i < d.length && /[+\-.\d]/.test(d[i]!); };
-  const num = () => {
-    gap();
-    PATH_NUMBER.lastIndex = i;
-    const m = PATH_NUMBER.exec(d);
-    if (!m) return NaN;
-    i = PATH_NUMBER.lastIndex;
-    return Number(m[0]);
-  };
-  // Arc flags are single digits and may run together with what follows ("a1 1 0 011 1").
-  const flag = () => {
-    gap();
-    const c = d[i];
-    if (c !== "0" && c !== "1") return NaN;
-    i++;
-    return c === "1" ? 1 : 0;
-  };
-  let box: CameraBounds | null = null;
-  const add = (x: number, y: number) => {
-    box = box ? { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) } : { x0: x, y0: y, x1: x, y1: y };
-  };
-  let [cx, cy, sx, sy] = [0, 0, 0, 0];
-  let [kx, ky] = [0, 0]; // the last cubic's second control, or the last quadratic's control
-  let prev = "";
-  let cmd = "";
-  gap();
-  if (d[i] !== "M" && d[i] !== "m") return undefined;
-  while (true) {
-    gap();
-    if (i >= d.length) break;
-    const c = d[i]!;
-    if (/[A-Za-z]/.test(c)) {
-      if (!Object.hasOwn(PATH_ARGS, c.toLowerCase())) return undefined;
-      cmd = c;
-      i++;
-      if (c === "z" || c === "Z") {
-        [cx, cy] = [sx, sy];
-        prev = "z";
-        continue;
-      }
-      if (!more()) return undefined;
-    } else if (!cmd || cmd === "z" || cmd === "Z") return undefined;
-    const k = cmd.toLowerCase();
-    const rel = cmd !== cmd.toUpperCase();
-    const a: number[] = [];
-    for (let n = 0; n < PATH_ARGS[k]!; n++) a.push(k === "a" && (n === 3 || n === 4) ? flag() : num());
-    if (a.some((v) => !Number.isFinite(v))) return undefined;
-    const ox = rel ? cx : 0, oy = rel ? cy : 0;
-    const start: Pt = [cx, cy];
-    if (k === "m") {
-      [cx, cy] = [ox + a[0]!, oy + a[1]!];
-      [sx, sy] = [cx, cy];
-      cmd = rel ? "l" : "L"; // further pairs after a moveto are lines
-    } else if (k === "l" || k === "h" || k === "v") {
-      const x = k === "v" ? cx : ox + a[0]!;
-      const y = k === "h" ? cy : k === "v" ? oy + a[0]! : oy + a[1]!;
-      add(...start);
-      add(x, y);
-      [cx, cy] = [x, y];
-    } else if (k === "c" || k === "s") {
-      const [c1x, c1y] = k === "c" ? [ox + a[0]!, oy + a[1]!] : prev === "c" || prev === "s" ? [2 * cx - kx, 2 * cy - ky] : [cx, cy];
-      const o = k === "c" ? 2 : 0;
-      const [c2x, c2y, x, y] = [ox + a[o]!, oy + a[o + 1]!, ox + a[o + 2]!, oy + a[o + 3]!];
-      add(...start);
-      add(x, y);
-      const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3;
-      const ts = [...roots(-cx + 3 * c1x - 3 * c2x + x, 2 * (cx - 2 * c1x + c2x), c1x - cx), ...roots(-cy + 3 * c1y - 3 * c2y + y, 2 * (cy - 2 * c1y + c2y), c1y - cy)];
-      for (const t of ts) add(at(t, cx, c1x, c2x, x), at(t, cy, c1y, c2y, y));
-      [kx, ky, cx, cy] = [c2x, c2y, x, y];
-    } else if (k === "q" || k === "t") {
-      const [qx, qy] = k === "q" ? [ox + a[0]!, oy + a[1]!] : prev === "q" || prev === "t" ? [2 * cx - kx, 2 * cy - ky] : [cx, cy];
-      const o = k === "q" ? 2 : 0;
-      const [x, y] = [ox + a[o]!, oy + a[o + 1]!];
-      add(...start);
-      add(x, y);
-      const at = (t: number, p0: number, p1: number, p2: number) => (1 - t) ** 2 * p0 + 2 * (1 - t) * t * p1 + t * t * p2;
-      const ts = [...roots(0, 2 * (cx - 2 * qx + x), 2 * (qx - cx)), ...roots(0, 2 * (cy - 2 * qy + y), 2 * (qy - cy))];
-      for (const t of ts) add(at(t, cx, qx, x), at(t, cy, qy, y));
-      [kx, ky, cx, cy] = [qx, qy, x, y];
-    } else {
-      const [x, y] = [ox + a[5]!, oy + a[6]!];
-      if (x !== cx || y !== cy) {
-        add(...start);
-        add(x, y);
-        let [rx, ry] = [Math.abs(a[0]!), Math.abs(a[1]!)];
-        if (rx > 0 && ry > 0) {
-          const phi = (a[2]! * Math.PI) / 180;
-          const [cos, sin] = [Math.cos(phi), Math.sin(phi)];
-          const [dx, dy] = [(cx - x) / 2, (cy - y) / 2];
-          const [px, py] = [cos * dx + sin * dy, -sin * dx + cos * dy];
-          const lambda = (px * px) / (rx * rx) + (py * py) / (ry * ry);
-          if (lambda > 1) [rx, ry] = [rx * Math.sqrt(lambda), ry * Math.sqrt(lambda)];
-          const den = rx * rx * py * py + ry * ry * px * px;
-          const coef = (a[3] !== a[4] ? 1 : -1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / den));
-          const [qx, qy] = [(coef * rx * py) / ry, (-coef * ry * px) / rx];
-          const [ex, ey] = [cos * qx - sin * qy + (cx + x) / 2, sin * qx + cos * qy + (cy + y) / 2];
-          const from = turn(1, 0, (px - qx) / rx, (py - qy) / ry);
-          let sweep = turn((px - qx) / rx, (py - qy) / ry, (-px - qx) / rx, (-py - qy) / ry);
-          if (!a[4] && sweep > 0) sweep -= 2 * Math.PI;
-          if (a[4] && sweep < 0) sweep += 2 * Math.PI;
-          const tau = 2 * Math.PI;
-          const within = (theta: number) => sweep >= 0 ? (((theta - from) % tau) + tau) % tau <= sweep : (((from - theta) % tau) + tau) % tau <= -sweep;
-          const xa = Math.atan2(-ry * sin, rx * cos), ya = Math.atan2(ry * cos, rx * sin);
-          for (const theta of [xa, xa + Math.PI, ya, ya + Math.PI]) {
-            if (within(theta)) add(ex + rx * cos * Math.cos(theta) - ry * sin * Math.sin(theta), ey + rx * sin * Math.cos(theta) + ry * cos * Math.sin(theta));
-          }
-        }
-      }
-      [cx, cy] = [x, y];
-    }
-    prev = k;
-  }
-  return box;
+  const segs = parseSvgPath(d);
+  if (!segs?.length) return undefined;
+  // An arc that ends where it starts draws nothing, as the SVG rules say.
+  if (!segs.some((s) => s.kind !== "move" && !(s.kind === "arc" && s.from[0] === s.to[0] && s.from[1] === s.to[1]))) return null;
+  const b = pathBounds(d);
+  return b ? { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 } : undefined;
 }
 
 // --- subjects --------------------------------------------------------------------------------------------------------
 
-// Full subject bounds, including the part still being drawn, with opacity inherited down the tree.
-function subjects(roots: Resolved[], ctx: CompileContext, births: Map<string, number>, frame: number): Map<string, CameraBounds> | undefined {
+// Full subject bounds, including the part still being drawn, with opacity inherited down the tree. `words` collects
+// the ids that are writing, which a paused frame must show whole and never leave out of the frame.
+function subjects(roots: Resolved[], ctx: CompileContext, births: Map<string, number>, frame: number, words?: Set<string>): Map<string, CameraBounds> | undefined {
   const found = new Map<string, CameraBounds>();
   let unknown = false;
   const visit = (r: Resolved, parent: Mat, opacity: number) => {
@@ -245,6 +123,7 @@ function subjects(roots: Resolved[], ctx: CompileContext, births: Map<string, nu
         points = polyline(p.points, false);
       } else unknown = true;
     } else if (r.kind === "text" && number(p.drawn, 1) > 0) {
+      words?.add(r.id);
       const size = number(p.size, 60);
       const text = String(p.text ?? "");
       const measured = p.tw === undefined ? ctx.measure?.({ clusters: [text], font: String(p.font ?? ctx.theme.fonts.body), weight: number(p.weight, 400) }) : undefined;
@@ -312,9 +191,10 @@ export function planAutoCamera(doc: SceneDoc, ctx: CompileContext, style: AutoCa
   const scene = compile(expanded, ctx);
   const samples: Map<string, CameraBounds>[] = [];
   const arrivals: { at: number; id: string }[] = [];
+  const words = new Set<string>();
   let previous = new Set<string>();
   for (let f = 0; f <= last; f++) {
-    const sample = subjects(evaluate(scene, f), ctx, births, f);
+    const sample = subjects(evaluate(scene, f), ctx, births, f, words);
     if (!sample) return doc;
     for (const id of sample.keys()) if (!previous.has(id)) arrivals.push({ at: f, id });
     previous = new Set(sample.keys());
@@ -416,18 +296,25 @@ export function planAutoCamera(doc: SceneDoc, ctx: CompileContext, style: AutoCa
     return present.some((b) => cut(b, nudged)) || !within(focus, nudged, MARGIN) ? undefined : nudged;
   };
 
-  // The paused-frame rule: every subject showing while the view holds is whole. A sliver is nudged out or in; failing
-  // that, what is sliced joins the framing, until nothing is.
+  // Writing on screen is read whole: it stays wholly inside the frame, never sliced by an edge nor left beyond one,
+  // and a line of it grown wider than the frame is cut too, never a surface behind the subjects.
+  const unread = (lettered: CameraBounds[], v: View) => lettered.filter((b) => !within(b, v, EDGE));
+
+  // The paused-frame rule: every subject showing while the view holds is whole, and all the writing showing is in the
+  // frame. A sliver is nudged out or in; failing that, what is sliced or left out joins the framing, until nothing is.
   const compose = (v: View, focus: CameraBounds, from: number, to: number): View => {
-    const present = [...each(from, to).values()];
+    const held = [...each(from, to)];
+    const present = held.map(([, b]) => b);
+    const lettered = held.filter(([id]) => words.has(id)).map(([, b]) => b);
     let box = focus;
     let view = v;
     for (let round = 0; round <= present.length; round++) {
       const cuts = present.filter((b) => cut(b, view));
-      if (!cuts.length) return view;
-      const nudged = round === 0 ? nudge(view, focus, cuts, present) : undefined;
-      if (nudged) return nudged;
-      box = union([box, ...cuts])!;
+      const out = unread(lettered, view);
+      if (!cuts.length && !out.length) return view;
+      const nudged = round === 0 && !out.length ? nudge(view, focus, cuts, present) : undefined;
+      if (nudged && !unread(lettered, nudged).length) return nudged;
+      box = union([box, ...cuts, ...out])!;
       view = fit(box, view.zoom, { pitch: view.pitch, tilt: view.tilt });
     }
     return fit(union(present) ?? focus, 1);
@@ -488,6 +375,7 @@ export function planAutoCamera(doc: SceneDoc, ctx: CompileContext, style: AutoCa
     }
   }
 
+  const stepsOf = (shots: Shot[]): Step[] => {
   const changes: Step[] = [];
   shots.forEach((shot, k) => {
     const { pitch: p, tilt: t, ...rest } = shot.view;
@@ -508,5 +396,40 @@ export function planAutoCamera(doc: SceneDoc, ctx: CompileContext, style: AutoCa
     if (grow - 1 < 0.004) return;
     changes.push({ at: land, move: { frames: length, ease: "linear" }, set: { camera: { zoom: Math.round(shot.view.zoom * grow * 1e6) / 1e6 } } });
   });
+  return changes;
+  };
+
+  // A paused frame anywhere, during a move or a slow push as much as at rest, shows every word on screen whole. The
+  // plan is played through once to see; a shot that would leave writing outside the frame at any frame is dropped,
+  // first to last, so what is kept is the plan with every word in view.
+  const viewAt = (steps: Step[]) => {
+    const played = compile({ ...expanded, steps: [...expanded.steps, ...steps] }, ctx);
+    return (f: number): View => {
+      const find = (list: Resolved[]): Resolved | undefined => {
+        for (const r of list) {
+          const hit = r.id === CAMERA ? r : find(r.children);
+          if (hit) return hit;
+        }
+        return undefined;
+      };
+      const cam = find(evaluate(played, f))?.props ?? {};
+      return { panX: number(cam.panX, W / 2), panY: number(cam.panY, H / 2), zoom: number(cam.zoom, 1), pitch: number(cam.pitch, 0), tilt: number(cam.tilt, 0) };
+    };
+  };
+  const reads = (steps: Step[]) => {
+    if (!words.size || !steps.length) return true;
+    const at = viewAt(steps);
+    for (let f = 0; f <= last; f++) {
+      const lettered = [...samples[f]!].filter(([id]) => words.has(id)).map(([, b]) => b);
+      if (lettered.length && unread(lettered, at(f)).length) return false;
+    }
+    return true;
+  };
+  let kept = shots;
+  if (!reads(stepsOf(kept))) {
+    kept = [];
+    for (const shot of shots) if (reads(stepsOf([...kept, shot]))) kept = [...kept, shot];
+  }
+  const changes = stepsOf(kept);
   return changes.length ? { ...doc, steps: [...doc.steps, ...changes] } : doc;
 }

@@ -76,7 +76,7 @@ const ATTRS: Record<string, string[]> = {
   arrow: ["id", "bend", "color", "strokeWidth", "both", "role"],
   mark: ["id", "color", "strokeWidth", "side", "at", "role"],
   tag: ["id", "side", "color", "size", "at", "back", "role"],
-  camera: ["at", "zoom", "frames", "ease", "drift"],
+  camera: ["at", "zoom", "frames", "ease", "drift", "yaw", "orbit"],
   light: ["color"],
   dim: ["amount"],
   focus: ["color", "amount"],

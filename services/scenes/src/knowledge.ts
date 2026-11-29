@@ -131,6 +131,13 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
   const [language] = OPENED.reference;
   const guide = page(language, video);
   const parts = partsOf(guide);
+  // Words of the language that are easy to miss in a long guide, each only while its feature is on.
+  const on = (name: Parameters<typeof featureEnabled>[0]) => featureEnabled(name, k.features, k.env);
+  const cues = [
+    ...(on("continuity") ? ["`@0 carry` takes the parts a scene shares with the one before from where they stood"] : []),
+    ...(on("pointing") ? ["`do point id` directs the eye"] : []),
+    ...(on("transforms") ? ["`do explode id`, `do dimension id`, `do morph a to=b` take a thing apart, measure it, turn it into another"] : []),
+  ];
   const written = k.open ? `the style ${k.style}, the first one, as none is picked yet; once you pick another, read_skill (make-a-video, references/scene-language.md) gives it for yours, though most of it is the same in every style` : `this video's style, ${k.style}`;
   const out = [
     "# The pages given whole",
@@ -169,6 +176,7 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     "",
     `The scene language is a file to open and not given here (${opening(language)}): the whole guide, written for ${written}, and this frame. Open it before writing a scene, and come back to it while writing. Its parts, in order: ${parts.join("; ")}.`,
     "",
+    ...(cues.length ? [`A few of its words, to look up there: ${cues.join("; ")}.`, ""] : []),
     `Its first part, whole, as the ground the rest stands on:`,
     "",
     firstPartOf(guide),

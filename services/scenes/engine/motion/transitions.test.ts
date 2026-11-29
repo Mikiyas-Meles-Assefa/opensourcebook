@@ -78,7 +78,7 @@ test("every mode reads, and the legacy { mode, frames } shape stays exactly as i
 });
 
 test("a transition with a field its mode does not read, or a bad value, is refused with what is wrong", () => {
-  assert.throws(() => normalizeTransition({ mode: "dip", direction: "left" }), /dip takes no direction \(direction is for wipe, whip-pan\)/);
+  assert.throws(() => normalizeTransition({ mode: "dip", direction: "left" }), /dip takes no direction \(direction is for continuous, wipe, whip-pan\)/);
   assert.throws(() => normalizeTransition({ mode: "spin" }), /mode must be one of/);
   assert.throws(() => normalizeTransition({ mode: "wipe", direction: "sideways" }), /direction must be one of/);
   assert.throws(() => normalizeTransition({ mode: "dip", frames: 0 }), /frames must be a number above 0/);

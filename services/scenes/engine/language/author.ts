@@ -26,7 +26,7 @@ let motionCache: Record<string, string> | undefined;
 export function motionDocs(): Record<string, string> {
   if (motionCache) return motionCache;
   const out: Record<string, string> = {};
-  for (const file of ["moves.ts", "parts.ts", "effects.ts", "transforms.ts", "typography.ts"]) {
+  for (const file of ["moves.ts", "parts.ts", "effects.ts", "transforms.ts", "typography.ts", "camera.ts"]) {
     let src = "";
     try {
       src = readFileSync(join(PROMPTS, "..", "engine", "motion", file), "utf8");

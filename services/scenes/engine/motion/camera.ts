@@ -6,7 +6,7 @@
 // a ground plan). Yaw and pitch together lean verticals, the shear a real turned plane shows. All of it is an exact
 // orthographic projection of the board turned in space, so it stays one flat transform; things meant to sit in front
 // of or behind the board get their depth from parallaxLayer. A scene that never mentions the camera does not have one.
-import type { CompileContext, Constraint, Props, Reader, SceneDoc } from "../core/types.ts";
+import type { Behavior, CompileContext, Constraint, Props, Reader, SceneDoc } from "../core/types.ts";
 import type { Pt } from "./geometry.ts";
 import { apply, decompose, local, mul, type Mat } from "./matrix.ts";
 
@@ -109,6 +109,22 @@ export function parallaxConstraint(target: string, depth: number, ctx: CompileCo
     },
   };
 }
+
+export const CAMERA_BEHAVIORS: Record<string, Behavior> = {
+  // Holds a part at a depth behind the board, so it slides against the board as the camera turns and grows more slowly
+  // on a push: a backdrop that feels far away, or (negative) a near layer that feels close. From when it starts on.
+  // args: depth (a share of the frame's longer side, -0.9 to 3; 0.4 is a backdrop, -0.2 a near layer), distance (how
+  // far away the camera stands, in the same shares, 3 by default)
+  parallax: ({ target, start, args, ctx, tools }) => {
+    const depth = typeof args.depth === "number" ? args.depth : 0.4;
+    const far = typeof args.distance === "number" ? args.distance : 3;
+    if (!(depth >= -0.9 && depth <= 3)) throw new Error(`parallax depth is a share of the frame's longer side, from -0.9 to 3, not ${args.depth}`);
+    if (!(far > 0) || depth <= -far) throw new Error(`parallax distance is how far away the camera stands, more than the depth in front of the board, not ${args.distance}`);
+    const side = Math.max(ctx.width, ctx.height);
+    tools.constrain({ ...parallaxConstraint(target, depth * side, ctx, far * side), start });
+    return [];
+  },
+};
 
 export function frameCameraBounds(box: CameraBounds, ctx: Pick<CompileContext, "width" | "height">, maxZoom = 3, margin = 0.08): CameraView {
   return {

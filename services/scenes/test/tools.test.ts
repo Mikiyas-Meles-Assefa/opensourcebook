@@ -20,6 +20,8 @@ import { silentVoice } from "../src/voice.ts";
 import { elevenVoice } from "../src/eleven.ts";
 import { fakeTts } from "./fixtures/voice.ts";
 import { passages, script, sources } from "./fixtures/scenes.ts";
+import { shelf as shelfPieces } from "../src/shelf.ts";
+import { shelfToolFraming } from "../src/shelf-tools.ts";
 
 useChrome();
 const folder = mkdtempSync(join(tmpdir(), "opensourcebook-scenes-tools-"));
@@ -133,13 +135,15 @@ test("write_beat answers a picture that does not build with its lines, and one t
 test("a beat whose picture is only words and plain shapes is answered with the shelf as a picture once, then a line", async () => {
   const fresh = { ...ctx, draft: emptyDraft() };
   const drawn = await callTool("write_beat", { ...beat(0), source: sources.s1 }, fresh);
-  assert.doesNotMatch(drawn.text, /The shelf has/, "a beat that draws says nothing of the shelf");
+  // The shelf is framed the way its feature switches say (shelfToolFraming), as building blocks by default.
+  const framing = shelfToolFraming(shelfPieces().length);
+  assert.ok(!drawn.text.includes(framing), "a beat that draws says nothing of the shelf");
   const first = await callTool("write_beat", { ...beat(1), source: sources.s2 }, fresh);
   assert.match(first.text, /Only words and plain shapes/);
-  assert.match(first.text, /The shelf has \d+ pieces that draw themselves in this video's style and follow the voice: the second picture below shows each/);
+  assert.ok(first.text.includes(`${framing}: the second picture below shows each`), first.text);
   assert.equal(first.images?.length, 2, "the strip, then the shelf");
   assert.equal(fresh.draft.shelfShown, "s2");
-  const shelf = first.text.slice(first.text.indexOf("The shelf has")).split("\n")[0]!;
+  const shelf = first.text.slice(first.text.indexOf(framing)).split("\n")[0]!;
   assert.doesNotMatch(shelf, /\b(must|should|always|try)\b/i, "what is there, never which to use");
   const again = await callTool("write_beat", { beat: "s2", source: `${sources.s2}\n` }, fresh);
   assert.match(again.text, /the picture of all of them came with s2's answer, and find_piece with no want shows it again/);
@@ -152,7 +156,7 @@ test("a beat whose picture is only words and plain shapes is answered with the s
   assert.equal(preBeat.draft.shelfShown, undefined);
   const withIdea = await callTool("about_video", { title: "How a bill becomes law", idea: "How a bill moves through committee, both chambers, and the president's desk to become law.", style: "flat" }, preBeat);
   assert.equal(withIdea.isError, undefined, withIdea.text);
-  assert.match(withIdea.text, /The shelf has \d+ pieces/);
+  assert.ok(withIdea.text.includes(framing), withIdea.text);
   assert.doesNotMatch(withIdea.text, /Pieces on the shelf whose words meet this idea/);
   assert.equal(withIdea.images?.length, 1, "whole-shelf contact sheet only");
   assert.equal(preBeat.draft.shelfShown, "about_video");
