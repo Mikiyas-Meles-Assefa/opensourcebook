@@ -11,11 +11,23 @@ import type { Design } from "./design.ts";
 export const WORLD_SPACES = ["canvas", "drafting", "stage", "vector", "editorial", "slate", "panel", "sheet"] as const;
 export type WorldSpace = (typeof WORLD_SPACES)[number];
 
-export const WORLD_TRANSITION_MODES = ["continuous", "carry", "cut"] as const;
+// How one beat gives way to the next: one unbroken canvas, a shared subject carried across, a hard cut, a dip through
+// the page color, a wipe, a cut matched on shape or position, a fast pan with motion blur, a closing and opening
+// circle, or one shape becoming the next.
+export const WORLD_TRANSITION_MODES = ["continuous", "carry", "cut", "dip", "wipe", "match-cut", "whip-pan", "iris", "morph"] as const;
 export type WorldTransitionMode = (typeof WORLD_TRANSITION_MODES)[number];
+
+// Which way a transition travels, for the modes that travel across the frame.
+export const WORLD_TRANSITION_DIRECTIONS = ["left", "right", "up", "down", "diag"] as const;
+export type WorldTransitionDirection = (typeof WORLD_TRANSITION_DIRECTIONS)[number];
+export const WORLD_DIRECTED_TRANSITIONS: readonly WorldTransitionMode[] = ["continuous", "carry", "wipe", "whip-pan"];
+// Modes that break the picture, which a world that never cuts cannot use.
+export const WORLD_BREAKING_TRANSITIONS: readonly WorldTransitionMode[] = ["cut", "dip"];
 
 export const WORLD_CAMERA_FEELS = ["travel", "orbit", "step", "glide", "snappy", "panel"] as const;
 export type WorldCameraFeel = (typeof WORLD_CAMERA_FEELS)[number];
+// Only a projected feel tips, leans and swings the camera.
+export const WORLD_PROJECTED_FEELS: readonly WorldCameraFeel[] = ["orbit"];
 
 export const WORLD_CADENCES = ["steady", "deliberate", "snappy"] as const;
 export type WorldCadence = (typeof WORLD_CADENCES)[number];
@@ -24,6 +36,7 @@ export type WorldTransition = {
   mode: WorldTransitionMode;
   frames?: number;
   neverCut?: boolean;
+  direction?: WorldTransitionDirection;
 };
 
 export type WorldPointing = PointingStyle & { mode: PointingMode };
@@ -36,6 +49,10 @@ export type WorldCamera = {
   endPullback?: boolean;
   maxZoom?: number;
   moveFrames?: number;
+  pitch?: number; // degrees the board tips back, 0 to 40 (projected feels)
+  tilt?: number; // degrees the camera leans, alternating side to side across beats, -15 to 15 (projected feels)
+  orbit?: number; // degrees the camera swings around the board between beats, 0 to 35 (projected feels)
+  drift?: number; // a slow push during long settled holds, as a share of zoom per second, 0 to 0.15
 };
 
 export type WorldPacing = {
@@ -167,15 +184,21 @@ export function resolveWorld(
 
   // transition
   const trRaw = record("design.world.transition", raw.transition);
-  only("design.world.transition", trRaw, ["mode", "frames", "neverCut"]);
+  only("design.world.transition", trRaw, ["mode", "frames", "neverCut", "direction"]);
   if (trRaw.mode === undefined) throw new Error("style design.world.transition.mode is missing");
   const transition: WorldTransition = {
     mode: pick("design.world.transition.mode", trRaw.mode, WORLD_TRANSITION_MODES),
   };
   if (trRaw.frames !== undefined) transition.frames = range("design.world.transition.frames", trRaw.frames, 1, 90);
   if (trRaw.neverCut !== undefined) transition.neverCut = bool("design.world.transition.neverCut", trRaw.neverCut);
-  if (transition.neverCut && transition.mode === "cut") {
-    throw new Error('style design.world.transition: neverCut cannot be true when mode is "cut"');
+  if (transition.neverCut && WORLD_BREAKING_TRANSITIONS.includes(transition.mode)) {
+    throw new Error(`style design.world.transition: neverCut cannot be true when mode is "${transition.mode}"`);
+  }
+  if (trRaw.direction !== undefined) {
+    if (!WORLD_DIRECTED_TRANSITIONS.includes(transition.mode)) {
+      throw new Error(`style design.world.transition.direction: a "${transition.mode}" transition has no direction. Only ${WORLD_DIRECTED_TRANSITIONS.join(", ")} travel one way`);
+    }
+    transition.direction = pick("design.world.transition.direction", trRaw.direction, WORLD_TRANSITION_DIRECTIONS);
   }
 
   // transforms
@@ -208,7 +231,7 @@ export function resolveWorld(
 
   // camera
   const camRaw = record("design.world.camera", raw.camera);
-  only("design.world.camera", camRaw, ["feel", "minZoomGain", "holdFrames", "zoomGapFrames", "endPullback", "maxZoom", "moveFrames"]);
+  only("design.world.camera", camRaw, ["feel", "minZoomGain", "holdFrames", "zoomGapFrames", "endPullback", "maxZoom", "moveFrames", "pitch", "tilt", "orbit", "drift"]);
   if (camRaw.feel === undefined) throw new Error("style design.world.camera.feel is missing");
   const camera: WorldCamera = {
     feel: pick("design.world.camera.feel", camRaw.feel, WORLD_CAMERA_FEELS),
@@ -219,6 +242,15 @@ export function resolveWorld(
   if (camRaw.endPullback !== undefined) camera.endPullback = bool("design.world.camera.endPullback", camRaw.endPullback);
   if (camRaw.maxZoom !== undefined) camera.maxZoom = range("design.world.camera.maxZoom", camRaw.maxZoom, 1, 6);
   if (camRaw.moveFrames !== undefined) camera.moveFrames = range("design.world.camera.moveFrames", camRaw.moveFrames, 1, 120);
+  for (const key of ["pitch", "tilt", "orbit"] as const) {
+    if (camRaw[key] !== undefined && !WORLD_PROJECTED_FEELS.includes(camera.feel)) {
+      throw new Error(`style design.world.camera.${key}: the "${camera.feel}" feel keeps the board flat. Only ${WORLD_PROJECTED_FEELS.join(", ")} tips, leans and swings the camera`);
+    }
+  }
+  if (camRaw.pitch !== undefined) camera.pitch = range("design.world.camera.pitch", camRaw.pitch, 0, 40);
+  if (camRaw.tilt !== undefined) camera.tilt = range("design.world.camera.tilt", camRaw.tilt, -15, 15);
+  if (camRaw.orbit !== undefined) camera.orbit = range("design.world.camera.orbit", camRaw.orbit, 0, 35);
+  if (camRaw.drift !== undefined) camera.drift = range("design.world.camera.drift", camRaw.drift, 0, 0.15);
   if (camera.minZoomGain !== undefined && camera.maxZoom !== undefined && camera.maxZoom < camera.minZoomGain) {
     throw new Error(`style design.world.camera.maxZoom: ${camera.maxZoom} must be at least minZoomGain (${camera.minZoomGain})`);
   }
@@ -322,11 +354,12 @@ export function worldOf(
 
 /**
  * The style's default way of pointing. A world fills `design.pointing` when the style is read, so with worlds
- * switched off a style with a world points the plain way rather than its world's.
+ * switched off a style with a world points the way its own `design.pointing` says, or the plain way when it says
+ * nothing: what only the world brought is dropped.
  */
 export function pointingOf(theme: Pick<Theme, "design"> | undefined, features?: Partial<FeatureFlags>, env?: FeatureEnv): PointingStyle | undefined {
   const design = theme?.design;
-  if (design?.world && !worldOf(theme, features, env)) return undefined;
+  if (design?.world && !worldOf(theme, features, env)) return design.authoredPointing ? { ...design.authoredPointing } : undefined;
   return design?.pointing;
 }
 
@@ -351,8 +384,8 @@ export function worldText(
 ): string {
   const w = worldOf(theme, features, env);
   if (!w) return "";
-  const flow = w.transition.neverCut ? `${w.transition.mode}/no-cut` : w.transition.mode;
-  const cam = `${w.camera.feel}${w.camera.endPullback ? "+pullback" : ""}`;
+  const flow = `${w.transition.mode}${w.transition.direction ? `>${w.transition.direction}` : ""}${w.transition.neverCut ? "/no-cut" : ""}`;
+  const cam = `${w.camera.feel}${w.camera.pitch ? `@${w.camera.pitch}deg` : ""}${w.camera.drift ? "+drift" : ""}${w.camera.endPullback ? "+pullback" : ""}`;
   const moves = w.transforms.slice(0, 4).join("/");
   const line = `World: ${w.space} space; flow ${flow}; cam ${cam}; point ${w.pointing.mode}; moves ${moves}; hold>=${w.rules.pacingMinHoldFrames}f; <=${w.text.maxWordsPerFrame}w.`;
   return Buffer.byteLength(line) <= 250 ? line : `${line.slice(0, 247)}...`;

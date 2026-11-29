@@ -50,7 +50,12 @@ export type Design = {
    * its reason. Suggestions shown to the agents beside the whole motion vocabulary, never a limit on it.
    */
   moves: { leans: { move: string; why: string }[] };
+  // The way this style points: what its file says under `design.pointing`, filled in by its world's pointing.
   pointing?: PointingStyle;
+  // Exactly what the file says under `design.pointing`, kept apart from what its world fills in, so switching worlds
+  // off keeps the style's own choice and drops only what the world brought. A plain field, so it survives the theme
+  // being copied or sent as JSON.
+  authoredPointing?: PointingStyle;
   world?: StyleWorld;
 };
 
@@ -312,6 +317,7 @@ export function resolveDesign(file: { palette?: Palette; design?: Raw }, style: 
     if (!raw.pointing || typeof raw.pointing !== "object") throw new Error("style design.pointing must be an object with mode");
     only("design.pointing", raw.pointing, ["mode"]);
     design.pointing = { mode: pointingMode(raw.pointing.mode) };
+    design.authoredPointing = { ...design.pointing };
   }
   if (raw.world !== undefined) {
     design.world = resolveWorld(raw.world, design, colors);

@@ -3,7 +3,18 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { featureEnabled } from "../core/features.ts";
 import { styleNames, themeFrom, themeOf } from "../render/theme.ts";
-import { cameraStyleOf, pointingOf, resolveWorld, worldOf, worldText, type StyleWorld } from "./world.ts";
+import {
+  cameraStyleOf,
+  pointingOf,
+  resolveWorld,
+  WORLD_BREAKING_TRANSITIONS,
+  WORLD_DIRECTED_TRANSITIONS,
+  WORLD_TRANSITION_DIRECTIONS,
+  WORLD_TRANSITION_MODES,
+  worldOf,
+  worldText,
+  type StyleWorld,
+} from "./world.ts";
 
 const FLAGSHIP = ["whiteboard", "blueprint", "flat", "documentary"] as const;
 const fileOf = (name: string) => JSON.parse(readFileSync(new URL(`../../styles/${name}.json`, import.meta.url), "utf8"));
@@ -123,7 +134,7 @@ test("resolveWorld rejects malformed worlds loudly with actionable errors", () =
   bad((w) => { w.extra = 1; }, /design\.world\.extra: unknown setting/);
   bad((w) => { delete w.camera; }, /design\.world\.camera is missing/);
   bad((w) => { w.space = "void"; }, /design\.world\.space: "void" is not one of/);
-  bad((w) => { w.transition.mode = "wipe"; }, /design\.world\.transition\.mode/);
+  bad((w) => { w.transition.mode = "dissolve"; }, /design\.world\.transition\.mode: "dissolve" is not one of/);
   bad((w) => { w.transition = { mode: "cut", neverCut: true }; }, /neverCut cannot be true when mode is "cut"/);
   bad((w) => { w.transition.frames = 0; }, /design\.world\.transition\.frames/);
   bad((w) => { w.transforms = []; }, /design\.world\.transforms must list at least one entry/);
@@ -181,4 +192,110 @@ test("cameraStyleOf turns the world's zoom ratio into the planner's fractional g
   const world = sampleWorld();
   delete world.camera.minZoomGain;
   assert.equal("minZoomGain" in cameraStyleOf(world)!, false);
+});
+
+test("every transition mode resolves, a world that never cuts refuses the breaking ones, and directions belong to moves that travel", () => {
+  const design = themeFrom("whiteboard").design;
+  const withTransition = (transition: unknown) => {
+    const w = sampleWorld() as Record<string, any>;
+    w.transition = transition;
+    return () => resolveWorld(w, design);
+  };
+  assert.deepEqual([...WORLD_TRANSITION_MODES], ["continuous", "carry", "cut", "dip", "wipe", "match-cut", "whip-pan", "iris", "morph"]);
+  for (const mode of WORLD_TRANSITION_MODES) {
+    assert.deepEqual(withTransition({ mode, frames: 18 })().transition, { mode, frames: 18 }, mode);
+    assert.equal(withTransition({ mode, neverCut: false })().transition.neverCut, false, mode);
+    if (WORLD_BREAKING_TRANSITIONS.includes(mode)) assert.throws(withTransition({ mode, neverCut: true }), new RegExp(`neverCut cannot be true when mode is "${mode}"`));
+    else assert.equal(withTransition({ mode, neverCut: true })().transition.neverCut, true, mode);
+  }
+  assert.deepEqual([...WORLD_BREAKING_TRANSITIONS], ["cut", "dip"]);
+  for (const mode of WORLD_DIRECTED_TRANSITIONS) {
+    for (const direction of WORLD_TRANSITION_DIRECTIONS) assert.equal(withTransition({ mode, direction })().transition.direction, direction, `${mode} ${direction}`);
+    assert.throws(withTransition({ mode, direction: "sideways" }), /design\.world\.transition\.direction: "sideways" is not one of left, right, up, down, diag/);
+    assert.equal("direction" in withTransition({ mode })().transition, false);
+  }
+  for (const mode of WORLD_TRANSITION_MODES.filter((m) => !WORLD_DIRECTED_TRANSITIONS.includes(m))) {
+    assert.throws(withTransition({ mode, direction: "left" }), new RegExp(`a "${mode}" transition has no direction`));
+  }
+  assert.throws(withTransition({ mode: "wipe", angle: 45 }), /design\.world\.transition\.angle: unknown setting/);
+});
+
+test("the camera's projection and drift resolve within their ranges, and only a projected feel tips the board", () => {
+  const design = themeFrom("whiteboard").design;
+  const withCamera = (camera: Record<string, unknown>) => {
+    const w = sampleWorld() as Record<string, any>;
+    w.camera = camera;
+    return () => resolveWorld(w, design);
+  };
+  const orbit = withCamera({ feel: "orbit", pitch: 16, tilt: -2.5, orbit: 12, drift: 0.03 })().camera;
+  assert.deepEqual(orbit, { feel: "orbit", pitch: 16, tilt: -2.5, orbit: 12, drift: 0.03 });
+  for (const [key, lo, hi] of [["pitch", 0, 40], ["tilt", -15, 15], ["orbit", 0, 35]] as const) {
+    assert.equal(withCamera({ feel: "orbit", [key]: lo })().camera[key], lo);
+    assert.equal(withCamera({ feel: "orbit", [key]: hi })().camera[key], hi);
+    assert.throws(withCamera({ feel: "orbit", [key]: hi + 1 }), new RegExp(`design\\.world\\.camera\\.${key}: ${hi + 1} must be a number from ${lo} to ${hi}`));
+    assert.throws(withCamera({ feel: "orbit", [key]: lo - 1 }), new RegExp(`design\\.world\\.camera\\.${key}`));
+    assert.throws(withCamera({ feel: "orbit", [key]: "steep" }), new RegExp(`design\\.world\\.camera\\.${key}`));
+    assert.throws(withCamera({ feel: "travel", [key]: lo }), new RegExp(`design\\.world\\.camera\\.${key}: the "travel" feel keeps the board flat`));
+  }
+  for (const feel of ["travel", "orbit", "glide", "snappy", "step", "panel"]) {
+    assert.equal(withCamera({ feel, drift: 0.15 })().camera.drift, 0.15, feel);
+    assert.equal(withCamera({ feel, drift: 0 })().camera.drift, 0, feel);
+  }
+  assert.throws(withCamera({ feel: "glide", drift: 0.2 }), /design\.world\.camera\.drift: 0\.2 must be a number from 0 to 0\.15/);
+  assert.throws(withCamera({ feel: "glide", drift: -0.01 }), /design\.world\.camera\.drift/);
+  const flat = withCamera({ feel: "glide" })().camera;
+  for (const key of ["pitch", "tilt", "orbit", "drift"]) assert.equal(key in flat, false, key);
+  // cameraStyleOf hands the projection and drift to the planner untouched.
+  const world = sampleWorld();
+  world.camera = { ...orbit, minZoomGain: 1.3 };
+  assert.deepEqual(cameraStyleOf(world), { feel: "orbit", pitch: 16, tilt: -2.5, orbit: 12, drift: 0.03, minZoomGain: 1.3 - 1 });
+});
+
+test("worldText names a transition's direction and the camera's projection and drift within its byte budget", () => {
+  const theme = structuredClone(themeFrom("whiteboard"));
+  theme.design.world!.transition = { mode: "whip-pan", direction: "left", frames: 10, neverCut: true };
+  theme.design.world!.camera = { ...theme.design.world!.camera, feel: "orbit", pitch: 16, drift: 0.04 };
+  const line = worldText(theme, { styleWorlds: true });
+  assert.match(line, /flow whip-pan>left\/no-cut;/);
+  assert.match(line, /cam orbit@16deg\+drift\+pullback;/);
+  assert.ok(Buffer.byteLength(line) <= 250);
+});
+
+test("switching worlds off keeps a style's own pointing and drops only what its world brought", () => {
+  const withWorld = (pointing?: Record<string, unknown>) => {
+    const file = structuredClone(fileOf("whiteboard"));
+    if (pointing) file.design.pointing = pointing;
+    else delete file.design.pointing;
+    return themeOf(file);
+  };
+  const explicit = withWorld({ mode: "redraw" });
+  const worldPointing = explicit.design.world!.pointing;
+  assert.deepEqual(explicit.design.authoredPointing, { mode: "redraw" });
+  assert.deepEqual(pointingOf(explicit, { styleWorlds: true }), { ...worldPointing, mode: "redraw" });
+  assert.deepEqual(pointingOf(explicit, { styleWorlds: false }), { mode: "redraw" });
+  assert.deepEqual(pointingOf(explicit, undefined, { SCENES_DISABLE: "styleWorlds" }), { mode: "redraw" });
+  // The answer is a copy, so a caller changing it cannot rewrite the style.
+  pointingOf(explicit, { styleWorlds: false })!.mode = "dim";
+  assert.deepEqual(explicit.design.authoredPointing, { mode: "redraw" });
+
+  const inherited = withWorld();
+  assert.equal(inherited.design.authoredPointing, undefined);
+  assert.deepEqual(pointingOf(inherited, { styleWorlds: true }), worldPointing);
+  assert.equal(pointingOf(inherited, { styleWorlds: false }), undefined);
+
+  // The difference survives the theme being sent as JSON, as it is to the renderer.
+  for (const theme of [explicit, inherited]) {
+    const sent = JSON.parse(JSON.stringify(theme)) as typeof theme;
+    for (const styleWorlds of [true, false]) assert.deepEqual(pointingOf(sent, { styleWorlds }), pointingOf(theme, { styleWorlds }), String(styleWorlds));
+  }
+
+  // A style without a world points its own way whatever the switch says.
+  const plainFile = structuredClone(fileOf("whiteboard"));
+  delete plainFile.design.world;
+  plainFile.design.pointing = { mode: "dim" };
+  const plain = themeOf(plainFile);
+  assert.equal(plain.design.world, undefined);
+  for (const styleWorlds of [true, false]) assert.deepEqual(pointingOf(plain, { styleWorlds }), { mode: "dim" });
+  delete plainFile.design.pointing;
+  for (const styleWorlds of [true, false]) assert.equal(pointingOf(themeOf(plainFile), { styleWorlds }), undefined);
 });
