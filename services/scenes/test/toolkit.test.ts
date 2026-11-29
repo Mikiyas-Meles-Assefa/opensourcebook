@@ -49,7 +49,8 @@ test('images prepare, describe, trace and report dominant colors', async () => {
     assert.match(await readFile(svg,'utf8'),/<svg/);
     const traced = JSON.parse(await readFile(svg+'.json','utf8'));
     assert.ok(traced.paths.length); assert.ok(traced.paths[0].points.length>=4);
-    const {stdout} = await exec(resolve('bin/osb'),['img','info',file]);
+    // Windows runs the toolkit through its .cmd launcher, which only cmd.exe can start.
+    const {stdout} = process.platform === 'win32' ? await exec('cmd.exe',['/d','/s','/c',resolve('bin/osb.cmd'),'img','info',file]) : await exec(resolve('bin/osb'),['img','info',file]);
     assert.equal(JSON.parse(stdout).height,60);
   } finally { await rm(dir,{recursive:true,force:true}); }
 });
