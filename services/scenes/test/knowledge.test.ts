@@ -1,5 +1,6 @@
 /** The skills' pages given whole to the video agent at the start of a turn, in its system prompt. */
 import assert from "node:assert/strict";
+import { codexArgs } from "../../agent-connector/src/agents/codex.ts";
 import { test } from "node:test";
 import { useChrome } from "../src/chrome.ts";
 import { featureEnabled } from "../src/features.ts";
@@ -136,21 +137,29 @@ test("the setting turns the pages off, back to the index alone; on by default", 
   assert.match(index, /in skills\/ in your folder, as files/);
 });
 
-test("the system prompt fits Codex's command line on Windows, the shortest limit the agents meet", () => {
+test("the base system prompt fits Codex's command line on Windows, the shortest limit the agents meet", () => {
   // Codex takes the prompt as one `-c developer_instructions=...` argument (it has no file for its developer
   // instructions; `model_instructions_file` would replace Codex's own base instructions). A Windows command line
   // (`CreateProcess`) holds 32,767 characters in all, so the prompt is kept to PROMPT_BYTES and, written as a
   // setting (a newline is two characters, a quote two), to what leaves the rest of the line (under 2,000 characters in
   // ../../agent-connector/test/codex.test.ts) room. Linux's 131,072 bytes per argument is then far off.
+  // This fixture has no project skills or review advice; it does not bound a fully assembled dynamic turn.
   assert.equal(PROMPT_BYTES, 28_000);
-  for (const [style, workspace] of [["auto", undefined], ["auto", "files"], ["ink", "full"]] as const) {
+  for (const [style, workspace] of ["auto", ...listStyles().map(s => s.id)].flatMap(style => ([undefined, "files", "full"] as const).map(workspace => [style, workspace] as const))) {
     const { prompt } = built(style, workspace);
     const bytes = Buffer.byteLength(prompt);
-    assert.ok(bytes <= PROMPT_BYTES, `the system prompt is ${bytes} bytes, over the ${PROMPT_BYTES} that keep Codex's command line under Windows's 32,767; open more of it with read_skill instead`);
+    assert.ok(bytes < PROMPT_BYTES, `the system prompt is ${bytes} bytes, over the ${PROMPT_BYTES} that keep Codex's command line under Windows's 32,767; open more of it with read_skill instead`);
     // As Codex gets it: a setting's own text (JSON's escapes are TOML's), quoted as one argument of a Windows command line.
     const setting = `developer_instructions=${JSON.stringify(prompt)}`;
     const quoted = `"${setting.replace(/(\\*)"/g, '$1$1\\"')}"`.length;
     assert.ok(quoted + 2_000 <= 32_767, `the system prompt is ${quoted} characters on a Windows command line, too near its 32,767 for the whole line (the rest of Codex's takes under 2,000)`);
+    // Measure the actual adapter with its dynamic MCP endpoint, auth header, workspace, model and effort.
+    // Tool schemas are served over MCP and the variable request/passages use stdin; neither consumes argv.
+    const args = codexArgs({ turnId: "budget", systemPrompt: prompt, prompt: turnPrompt(request(style), listStyles()), cwd: "C:\\Users\\annabelle\\AppData\\Local\\Temp\\opensourcebook\\jobs\\stage3\\work", mcp: { name: "opensourcebook", url: "http://127.0.0.1:8650/mcp/stage3-budget-check", headers: { Authorization: `Bearer ${"a".repeat(64)}` } }, model: "gpt-6.1-terra", effort: "xhigh", ...(workspace === "full" ? { workspace: { access: "full" as const, own: true, connectorPort: 8650 } } : {}) });
+    const line = ["codex", ...args].map(a => /[\s"]/.test(a) || !a ? `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"` : a).join(" ");
+    assert.ok(line.length < 32_767, `${style}/${workspace}: ${line.length} Windows command characters including adapter overhead`);
+    assert.ok(args.every(a => Buffer.byteLength(a) < 131_072));
+    assert.equal(args.at(-1), "-", "variable request travels on stdin");
     assert.ok(prompt.includes("<page file=\"skills/make-a-video/SKILL.md\">"), "the page every video needs stays whole");
   }
 });
