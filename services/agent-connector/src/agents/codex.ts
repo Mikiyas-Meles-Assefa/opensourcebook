@@ -177,7 +177,10 @@ export function codexArgs(spec: TurnSpec): string[] {
     // Open Sourcebook's tools run without asking: nobody is there to approve them.
     "-c",
     `mcp_servers.${spec.mcp.name}.default_tools_approval_mode="approve"`,
-    // Open Sourcebook's instructions. Codex's own base instructions stay; there is no flag that replaces them.
+    // Open Sourcebook's instructions, added to Codex's own base instructions. They travel as this argument's own text:
+    // Codex has no file for developer instructions (`model_instructions_file` replaces its base instructions instead,
+    // and is not used). So the whole line is bound by Windows's 32,767 characters, and the prompt is kept to fit
+    // (PROMPT_BYTES in the scenes service's knowledge.ts; the Codex test measures what the rest of the line takes).
     "-c",
     `developer_instructions=${toml(`${spec.systemPrompt}\n\n${PRODUCT}'s tools are the ${spec.mcp.name} tools (mcp__${spec.mcp.name}).`)}`,
     // In the box its model calls go to this connector, which adds the key; Codex itself holds only the turn's secret.

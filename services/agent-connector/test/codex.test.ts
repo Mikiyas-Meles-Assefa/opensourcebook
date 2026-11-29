@@ -213,6 +213,28 @@ test("its JSON events: the last message, token counts, a failed turn; its warnin
   assert.ok(OWN_TOOL_FEATURES.includes("shell_tool"));
 });
 
+/** A command line as Windows holds it: each argument quoted as `CreateProcess` programs read them back, joined by spaces. */
+const windowsLine = (args: string[]) => args.map((a) => (/[\s"]/.test(a) || a === "" ? `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"` : a)).join(" ");
+
+test("the instructions are one argument of its command line, so the system prompt's size is bound by Windows's 32,767 characters for the whole line", () => {
+  // Codex 0.172 has no file for developer instructions: `developer_instructions` is a setting's own text, and
+  // `model_instructions_file` would replace Codex's own base instructions instead of adding to them. So the prompt
+  // goes on the command line, and the shortest limit on that is Windows's: 32,767 characters for the whole line
+  // (Linux holds 131,072 bytes in one argument, macOS 1 MiB in all). The scenes service keeps its system prompt to
+  // 28,000 bytes (services/scenes/test/knowledge.test.ts); the rest of the line is held to what is left below.
+  const prompt = 'Say "hi" in `code`, then stop.\n'.repeat(900);
+  const args = codexArgs({ ...base, systemPrompt: prompt });
+  const setting = args.find((a) => a.startsWith("developer_instructions="))!;
+  assert.ok(setting.length > prompt.length, "the whole prompt is in the one argument");
+  // The line without the prompt, on a long Windows folder, a model and an effort, with its own tools in the folder.
+  const spec = { ...base, systemPrompt: "", cwd: "C:\\Users\\annabelle\\AppData\\Local\\Temp\\opensourcebook\\jobs\\j1\\work", mcp: { ...base.mcp, headers: { Authorization: `Bearer ${"0123456789abcdef".repeat(4)}` } }, model: "gpt-6.1-terra", effort: "xhigh" };
+  for (const workspace of [undefined, { access: "full" as const, own: true, connectorPort: 1 }]) {
+    const rest = windowsLine(["codex", ...codexArgs({ ...spec, ...(workspace ? { workspace } : {}) })]).length;
+    assert.ok(rest < 2_000, `the line besides the prompt is ${rest} characters`);
+    assert.ok(rest + 29_500 < 32_767, "the prompt as the scenes service keeps it, written as a setting, leaves the line under Windows's limit");
+  }
+});
+
 test("a folder held by its own lock: its own tools on, its sandbox writing only in the folder, the network on, its own login", () => {
   const args = codexArgs({ turnId: "t1", systemPrompt: "s", prompt: "p", cwd: "/jobs/j1/work", mcp: { name: "opensourcebook", url: "http://127.0.0.1:1/mcp/t1", headers: {} }, workspace: { access: "full", own: true, connectorPort: 1 } });
   assert.equal(args[args.indexOf("-s") + 1], "workspace-write");
