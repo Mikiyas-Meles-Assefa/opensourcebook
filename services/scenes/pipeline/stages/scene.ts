@@ -11,6 +11,7 @@ import { bundled } from "../../engine/render/bundle.ts";
 import { evaluate } from "../../engine/core/evaluate.ts";
 import type { CompileContext, Kit, Resolved, Scene, Theme } from "../../engine/core/types.ts";
 import { KITS } from "../../engine/kits/index.ts";
+import { measure as measureText } from "../../engine/kits/text-browser.ts";
 import { figureKitWithAssets } from "../../engine/kits/figure.ts";
 import { mathKit } from "../../engine/kits/math.ts";
 import { stepLines } from "../../engine/kits/steps.ts";
@@ -162,7 +163,7 @@ export function sceneContext(p: Project, theme: Theme = themeFrom(p.input.style)
   const words = p.narration!.words.map((w) => ({ text: w.text, start: w.start }));
   const [width, height] = p.input.frame ?? [WIDTH, HEIGHT];
   const resolvedFeatures: FeatureFlags = { ...featuresFromEnv(), ...features };
-  return { fps: FPS, width, height, frames: Math.ceil((p.narration!.seconds + 0.5) * FPS), theme, words, kits: toolbox ? [...SCENE_KITS, toolboxKit(toolbox)] : SCENE_KITS, features: resolvedFeatures };
+  return { fps: FPS, width, height, frames: Math.ceil((p.narration!.seconds + 0.5) * FPS), theme, words, measure: measureText, kits: toolbox ? [...SCENE_KITS, toolboxKit(toolbox)] : SCENE_KITS, features: resolvedFeatures };
 }
 
 // Build options for this project's scene. `assets` maps asset names to an image source the renderer can load.
