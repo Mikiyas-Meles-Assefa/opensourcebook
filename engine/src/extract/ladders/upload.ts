@@ -1,3 +1,4 @@
+import { readSourceFile, sourceFileFormat } from "../../sources/formats";
 import type { AssetStore } from "../../assets";
 import { MAX_UPLOAD_BYTES } from "../../uploads";
 import type { SourceEnvelope, SourceKind, StructuredProvider } from "../../types";
@@ -39,7 +40,10 @@ export async function extractUpload(
     maxTextChars: ctx.options.maxTextChars,
   };
   let result: ModuleExtraction | undefined;
-  if (contentType === "application/pdf") {
+  if (sourceFileFormat(upload)) {
+    result = await readSourceFile(upload);
+    if (result) return mergeModuleResult(ctx, { result, kind, sourceText, textIncludesSource: false, minAccessLevel: suppliedText ? "partial" : "none", minDepthCap: suppliedText ? "light" : "saveOnly", now });
+  } else if (contentType === "application/pdf") {
     result = await extractPdfModule({ ...moduleInput, pdfBytes: upload.bytes, maxBytes: ctx.options.pdfMaxBytes });
     if (result) {
       return mergeModuleResult(ctx, {

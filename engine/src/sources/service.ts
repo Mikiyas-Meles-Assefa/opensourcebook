@@ -1,3 +1,5 @@
+import { expandSourceFile, emailAttachments, sourceFileFormat, type SourceFile } from "./formats";
+import { contentTypeForName, normalizeUploadContentType } from "../uploads";
 /**
  * Adding a source and extracting it: "one source, extracted once, cached by
  * hash" (engine/README.md).
@@ -132,6 +134,38 @@ export class SourceService {
    * returns the existing item.
    */
   async add(input: AddSourceInput): Promise<AddedSource> {
+    if (input.kind !== undefined && !isSourceKind(input.kind)) {
+      throw new SourceInputError("invalid_source_kind", `sourceKind must be one of ${SOURCE_KINDS.join(", ")}`);
+    }
+    return this.addFileSource({ ...input, uploadId: input.uploadId?.trim() }, { remaining: 512, bytes: 64 * 1024 * 1024 }, 0);
+  }
+
+  private async addFileSource(input: AddSourceInput, budget: { remaining: number; bytes: number }, depth: number): Promise<AddedSource> {
+    if (depth > 8) throw new SourceInputError("archive_limit", "This source has too many nested attachments.");
+    if (input.uploadId) {
+      const upload = await this.options.uploads.getUpload(input.uploadId);
+      if (upload) {
+        let expanded;
+        try { expanded = await expandSourceFile(upload); }
+        catch (error) { throw new SourceInputError("invalid_archive", error instanceof Error ? error.message : "This archive could not be read."); }
+        if (expanded) {
+          const files = expanded.flatMap((file) => {
+            const contentType = contentTypeForName(file.name);
+            if (!contentType || !normalizeUploadContentType(contentType)) return [];
+            const candidate = { bytes: file.bytes, contentType, filename: file.name };
+            // Nested containers are left alone; this keeps every expansion bounded.
+            return sourceFileFormat(candidate)?.expand ? [] : [candidate];
+          });
+          if (!files.length) throw new SourceInputError("empty_archive", "This archive has no supported source files.");
+          let first: AddedSource | undefined;
+          for (const file of files) {
+            const added = await this.addExpandedFile(input, file, budget, depth + 1);
+            first ??= added;
+          }
+          return first!;
+        }
+      }
+    }
     const resolved = await this.resolve(input);
     const { extraction, created } = await this.repos.sources.ensureExtraction(resolved.contentHash, resolved.kind);
 
@@ -162,7 +196,35 @@ export class SourceService {
         existing: false,
       };
     }
+    if (input.uploadId) {
+      const upload = await this.options.uploads.getUpload(input.uploadId);
+      if (upload) {
+        let attachments: ReturnType<typeof emailAttachments> = [];
+        try { attachments = emailAttachments(upload); } catch { /* The reader reports malformed email at extraction. */ }
+        for (const attachment of attachments) {
+          const contentType = contentTypeForName(attachment.name);
+          if (contentType && normalizeUploadContentType(contentType) && !sourceFileFormat({ contentType, filename: attachment.name })?.expand) {
+            await this.addExpandedFile(input, { bytes: attachment.bytes, contentType, filename: attachment.name }, budget, depth + 1);
+          }
+        }
+      }
+    }
     return { source, extraction, existing: false };
+  }
+
+  private async addExpandedFile(input: AddSourceInput, file: SourceFile, budget: { remaining: number; bytes: number }, depth: number): Promise<AddedSource> {
+    if (--budget.remaining < 0 || (budget.bytes -= file.bytes.byteLength) < 0) {
+      throw new SourceInputError("archive_limit", "This source contains too many files or too much unpacked content.");
+    }
+    const stored = await this.options.uploads.putUpload(file.bytes, file.contentType, file.filename);
+    if (!stored) throw new SourceInputError("uploads_disabled", "File storage is unavailable.", 503);
+    const added = await this.addFileSource({ ownerId: input.ownerId, projectId: input.projectId, uploadId: stored.id, origin: input.origin }, budget, depth);
+    if (added.source.uploadId !== stored.id) await this.options.uploads.deleteUpload(stored.id);
+    // One unreadable member must not prevent the remaining files from being added.
+    try { await this.ensureExtracted(added.source); } catch (error) {
+      if (error instanceof SourceInputError) throw error;
+    }
+    return added;
   }
 
   /**
@@ -292,7 +354,9 @@ export interface ExtractOptions {
 /** The kind of source a file is, from its type and name, unless one was asked for. */
 export function fileKind(contentType: string, filename: string | undefined, asked?: SourceKind): SourceKind {
   if (contentType === "application/pdf") return "pdf";
-  return asked ?? readerFileKind(contentType, filename) ?? (isTextFile(contentType, filename) ? "text" : "unknown");
+  if (asked) return asked;
+  const format = sourceFileFormat({ contentType, filename });
+  return readerFileKind(contentType, filename) ?? (format?.read || isTextFile(contentType, filename) ? "text" : "unknown");
 }
 
 /** The type a linked folder's file is read as, by its name (the same list uploads are checked against). */
