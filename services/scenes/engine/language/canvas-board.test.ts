@@ -193,7 +193,7 @@ test("4-scene continuous canvas board accumulates all regions, travels seamlessl
     assert.ok(Number(r.props.opacity) >= 0.88, `region ${idx} crisp on overview (opacity=${r.props.opacity})`);
   }
   for (const link of [1, 2, 3]) {
-    assert.ok(s4.nodes.some((n) => n.id === `${BOARD_CONNECTOR_PREFIX}${link}`), `gutter connector ${link} present`);
+    assert.ok(s4.nodes.some((n) => n.id === `${BOARD_CONNECTOR_PREFIX}.${link}`), `gutter connector ${link} present`);
   }
 
   // Every single scene's text is visible AND wholly inside the 1280x720 frame with zero overlaps!

@@ -26,7 +26,15 @@ import {
 } from "../engine/kits/board.ts";
 import { KITS } from "../engine/kits/index.ts";
 import { build } from "../engine/language/build.ts";
-import { CONTINUOUS_EXIT, carry, handoff } from "../engine/language/continuity.ts";
+import {
+  BOARD_CONNECTOR_PREFIX,
+  BOARD_REGION_PREFIX,
+  CONTINUOUS_EXIT,
+  carry,
+  handoff,
+} from "../engine/language/continuity.ts";
+import { inventory } from "../pipeline/lib/look.ts";
+import { measureCraftFrame } from "../src/craft-rules.ts";
 import { planAutoCamera } from "../engine/motion/auto-camera.ts";
 import { bundled } from "../engine/render/bundle.ts";
 import { themeFrom } from "../engine/render/theme.ts";
@@ -340,43 +348,44 @@ test("eraser directions advance along their own axis under a transformed parent"
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// 3. Multi-scene (3 scenes) whiteboard compilation + real Remotion still renders
+// 3. Multi-scene (4 scenes) whole-video whiteboard compilation + real Remotion still renders
 
-function buildThreeSceneWhiteboard() {
+function buildFourSceneWhiteboard() {
   const theme = themeFrom("whiteboard");
   const world = worldOf(theme, FEATURES)!;
+  const connectorColor = theme.colors.pencil ?? theme.colors.ink;
   const ctx = wbContext({ width: 1280, height: 720, fps: 30, frames: 150, theme });
 
-  // Scene 1: Hand-drawn sketch with inkDraw entrance + red-marker label pointing.
+  // Scene 1 (Region 0, top-left): Hand-drawn sketch with inkDraw entrance + red-marker label pointing.
   const doc1: SceneDoc = {
     steps: [
       {
         at: 0,
         enter: "none",
         add: [
-          { id: "s1.heading", kind: "text", props: { x: 640, y: 105, text: "1. Heat Moves", size: 74, font: "title", color: "ink", tw: 520 } },
-          { id: "s1.vessel", kind: "group", props: { x: 430, y: 405 } },
+          { id: "s1.heading", kind: "text", props: { x: 640, y: 105, text: "1. Heat Moves", size: 76, font: "title", color: "ink", tw: 480 } },
+          { id: "s1.vessel", kind: "group", props: { x: 420, y: 410 } },
           {
             id: "s1.vessel.box",
             kind: "path",
             parent: "s1.vessel",
-            props: { points: [-170, -105, 170, -105, 170, 105, -170, 105, -170, -105], closed: 1, stroke: "ink", fill: "pane", strokeWidth: 6 },
+            props: { points: [-175, -108, 175, -108, 175, 108, -175, 108, -175, -108], closed: 1, stroke: "ink", fill: "pane", strokeWidth: 7 },
           },
           {
             id: "s1.vessel.wave",
             kind: "path",
             parent: "s1.vessel",
-            props: { points: [-110, 28, -50, -28, 10, 28, 70, -28, 120, 12], smooth: 1, stroke: "accent", strokeWidth: 7, fill: "none" },
+            props: { points: [-115, 28, -55, -28, 10, 28, 70, -28, 125, 14], smooth: 1, stroke: "accent", strokeWidth: 8, fill: "none" },
           },
-          { id: "s1.vessel.cap", kind: "text", parent: "s1.vessel", props: { x: 0, y: 145, text: "Warm", size: 44, font: "body", color: "ink", tw: 195 } },
-          { id: "s1.coil", kind: "group", props: { x: 870, y: 405 } },
+          { id: "s1.vessel.cap", kind: "text", parent: "s1.vessel", props: { x: 0, y: 152, text: "Warm Mug", size: 48, font: "body", color: "ink", tw: 210 } },
+          { id: "s1.coil", kind: "group", props: { x: 880, y: 410 } },
           {
             id: "s1.coil.ring",
             kind: "path",
             parent: "s1.coil",
-            props: { points: [-130, -88, 130, -88, 130, 88, -130, 88, -130, -88], closed: 1, stroke: "ink", fill: "paper", strokeWidth: 6 },
+            props: { points: [-135, -90, 135, -90, 135, 90, -135, 90, -135, -90], closed: 1, stroke: "ink", fill: "paper", strokeWidth: 7 },
           },
-          { id: "s1.coil.cap", kind: "text", parent: "s1.coil", props: { x: 0, y: 0, text: "Cool Air", size: 46, font: "body", color: "accent", tw: 160 } },
+          { id: "s1.coil.cap", kind: "text", parent: "s1.coil", props: { x: 0, y: 0, text: "Cool Air", size: 48, font: "body", color: "accent", tw: 170 } },
         ],
       },
       { at: 4, play: [{ behavior: "inkDraw", target: "s1.vessel", args: { frames: 42, gap: 4 } }] },
@@ -386,92 +395,159 @@ function buildThreeSceneWhiteboard() {
   };
   const scene1 = compile(doc1, ctx);
 
-  // Scene 2: Continuous scene travel from Scene 1 + chisel highlighter sweep + organic connector + eraser smear.
+  // Scene 2 (Region 1, top-right): Continuous board travel right + chisel highlighter sweep + organic connector + eraser smear.
   const doc2: SceneDoc = {
     steps: [
       {
         at: 0,
         enter: "none",
         add: [
-          { id: "s2.title", kind: "text", props: { x: 640, y: 105, text: "2. Balance", size: 74, font: "title", color: "ink", tw: 590 } },
-          { id: "s2.key", kind: "text", props: { x: 640, y: 200, text: "Equal Flow", size: 54, font: "body", color: "ink", weight: 700, tw: 390 } },
-          { id: "s2.left", kind: "group", props: { x: 290, y: 440 } },
+          { id: "s2.title", kind: "text", props: { x: 640, y: 105, text: "2. Equal Flow", size: 76, font: "title", color: "ink", tw: 460 } },
+          { id: "s2.key", kind: "text", props: { x: 640, y: 205, text: "Energy Out Only", size: 54, font: "body", color: "ink", weight: 700, tw: 380 } },
+          { id: "s2.left", kind: "group", props: { x: 295, y: 445 } },
           {
             id: "s2.left.card",
             kind: "path",
             parent: "s2.left",
-            props: { points: [-135, -78, 135, -78, 135, 78, -135, 78, -135, -78], closed: 1, stroke: "ink", fill: "pane", strokeWidth: 6 },
+            props: { points: [-140, -82, 140, -82, 140, 82, -140, 82, -140, -82], closed: 1, stroke: "ink", fill: "pane", strokeWidth: 7 },
           },
-          { id: "s2.left.txt", kind: "text", parent: "s2.left", props: { x: 0, y: 0, text: "Heat In", size: 48, font: "body", color: "ink", tw: 145 } },
-          { id: "s2.right", kind: "group", props: { x: 960, y: 440 } },
+          { id: "s2.left.txt", kind: "text", parent: "s2.left", props: { x: 0, y: 0, text: "Hot Source", size: 48, font: "body", color: "ink", tw: 215 } },
+          { id: "s2.right", kind: "group", props: { x: 965, y: 445 } },
           {
             id: "s2.right.card",
             kind: "path",
             parent: "s2.right",
-            props: { points: [-135, -78, 135, -78, 135, 78, -135, 78, -135, -78], closed: 1, stroke: "accent", fill: "pane", strokeWidth: 6 },
+            props: { points: [-140, -82, 140, -82, 140, 82, -140, 82, -140, -82], closed: 1, stroke: "accent", fill: "pane", strokeWidth: 7 },
           },
-          { id: "s2.right.txt", kind: "text", parent: "s2.right", props: { x: 0, y: 0, text: "Heat Out", size: 48, font: "body", color: "accent", tw: 165 } },
-          { id: "s2.myth", kind: "text", props: { x: 640, y: 615, text: "Cold flows in", size: 50, font: "body", color: "red", tw: 270 } },
+          { id: "s2.right.txt", kind: "text", parent: "s2.right", props: { x: 0, y: 0, text: "Room Air", size: 48, font: "body", color: "accent", tw: 185 } },
+          { id: "s2.myth", kind: "text", props: { x: 640, y: 618, text: "Cold flows in", size: 50, font: "body", color: "red", tw: 270 } },
         ],
       },
       { at: 26, play: [{ behavior: "highlightSweep", target: "s2.key", args: { color: "highlight", frames: 26, blend: "multiply" } }] },
-      { at: 30, play: [{ behavior: "drawConnector", target: "s2.left", args: { to: "s2.right", bend: -0.14, color: "accent", width: 6, frames: 28 } }] },
+      { at: 30, play: [{ behavior: "drawConnector", target: "s2.left", args: { to: "s2.right", bend: -0.14, color: "accent", width: 7, frames: 28 } }] },
       { at: 72, play: [{ behavior: "eraseSmear", target: "s2.myth", args: { frames: 28, angle: 0, ghost: 0.16, linger: 0.65 } }] },
     ],
   };
   const rawScene2 = compile(doc2, ctx);
-  const scene2 = carry(rawScene2, handoff(scene1), { mode: "continuous", frames: world.transition.frames, direction: world.transition.direction }, FEATURES);
+  const scene2 = carry(
+    rawScene2,
+    handoff(scene1),
+    { mode: "continuous", frames: world.transition.frames, direction: world.transition.direction, board: { connectorColor } },
+    FEATURES,
+  );
 
-  // Scene 3: Multi-region growing board with auto-camera travel & final overview endPullback.
-  const ctx3 = wbContext({ width: 1280, height: 720, fps: 30, frames: 300, theme });
-  const doc3Raw: SceneDoc = {
+  // Scene 3 (Region 2, bottom-right): Continuous travel down + sketched exponential cooling curve.
+  const doc3: SceneDoc = {
     steps: [
       {
         at: 0,
         enter: "none",
         add: [
-          { id: "s3.a", kind: "group", props: { x: 255, y: 245 } },
-          { id: "s3.a.box", kind: "path", parent: "s3.a", props: { points: [-155, -80, 155, -80, 155, 80, -155, 80, -155, -80], closed: 1, stroke: "ink", fill: "pane", strokeWidth: 6 } },
-          { id: "s3.a.lbl", kind: "text", parent: "s3.a", props: { x: 0, y: 0, text: "1. Source", size: 46, font: "title", color: "ink", tw: 180 } },
+          { id: "s3.title", kind: "text", props: { x: 640, y: 105, text: "3. Cooling Curve", size: 76, font: "title", color: "ink", tw: 520 } },
+          { id: "s3.axes", kind: "group", props: { x: 0, y: 0 } },
+          { id: "s3.axis.y", kind: "path", parent: "s3.axes", props: { points: [230, 560, 230, 225], stroke: "ink", strokeWidth: 7, fill: "none" } },
+          { id: "s3.axis.x", kind: "path", parent: "s3.axes", props: { points: [230, 560, 1050, 560], stroke: "ink", strokeWidth: 7, fill: "none" } },
+          { id: "s3.lbl.y", kind: "text", parent: "s3.axes", props: { x: 145, y: 275, text: "Temp", size: 46, font: "body", color: "ink", tw: 110 } },
+          { id: "s3.lbl.x", kind: "text", parent: "s3.axes", props: { x: 1010, y: 615, text: "Time", size: 46, font: "body", color: "ink", tw: 105 } },
+          {
+            id: "s3.asymptote",
+            kind: "path",
+            props: { points: [245, 505, 1035, 505], stroke: "green", strokeWidth: 7, fill: "none", dash: [18, 12] },
+          },
+          { id: "s3.room", kind: "text", props: { x: 890, y: 425, text: "Room Temp", size: 46, font: "body", color: "green", tw: 215 } },
+          {
+            id: "s3.curve",
+            kind: "path",
+            props: { points: [245, 250, 385, 360, 565, 442, 780, 480, 1020, 496], smooth: 1, stroke: "accent", strokeWidth: 9, fill: "none" },
+          },
+          { id: "s3.note", kind: "text", props: { x: 695, y: 270, text: "Drops fast, then slows", size: 48, font: "body", color: "red", tw: 430 } },
+        ],
+      },
+      { at: 26, play: [{ behavior: "inkDraw", target: "s3.curve", args: { frames: 42 } }] },
+    ],
+  };
+  const rawScene3 = compile(doc3, ctx);
+  const scene3 = carry(
+    rawScene3,
+    handoff(scene2),
+    { mode: "continuous", frames: world.transition.frames, direction: world.transition.direction, board: { connectorColor } },
+    FEATURES,
+  );
+
+  // Scene 4 (Region 3, bottom-left): Continuous travel left + equilibrium synthesis (twin circular gauges + balance bridge) with auto-camera + WHOLE-BOARD endPullback!
+  const circlePts = (r: number) =>
+    Array.from({ length: 25 }, (_, i) => [
+      Math.round(Math.cos((i / 24) * Math.PI * 2) * r * 10) / 10,
+      Math.round(Math.sin((i / 24) * Math.PI * 2) * r * 10) / 10,
+    ]).flat();
+  const ctx4 = wbContext({ width: 1280, height: 720, fps: 30, frames: 300, theme });
+  const doc4Raw: SceneDoc = {
+    steps: [
+      {
+        at: 0,
+        enter: "none",
+        add: [
+          { id: "s4.title", kind: "text", props: { x: 640, y: 105, text: "4. Equilibrium", size: 76, font: "title", color: "ink", tw: 460 } },
+          { id: "s4.mug", kind: "group", props: { x: 350, y: 385 } },
+          { id: "s4.mug.ring", kind: "path", parent: "s4.mug", props: { points: circlePts(124), closed: 1, stroke: "green", fill: "pane", strokeWidth: 8 } },
+          { id: "s4.mug.lbl", kind: "text", parent: "s4.mug", props: { x: 0, y: -18, text: "Mug", size: 46, font: "body", color: "ink", tw: 100 } },
+          { id: "s4.mug.val", kind: "text", parent: "s4.mug", props: { x: 0, y: 34, text: "22°C", size: 54, font: "title", color: "green", tw: 130 } },
         ],
       },
       {
-        at: 90,
+        at: 78,
         enter: "draw",
         add: [
-          { id: "s3.b", kind: "group", props: { x: 640, y: 365 } },
-          { id: "s3.b.box", kind: "path", parent: "s3.b", props: { points: [-155, -80, 155, -80, 155, 80, -155, 80, -155, -80], closed: 1, stroke: "accent", fill: "pane", strokeWidth: 6 } },
-          { id: "s3.b.lbl", kind: "text", parent: "s3.b", props: { x: 0, y: 0, text: "2. Transfer", size: 46, font: "title", color: "accent", tw: 210 } },
+          { id: "s4.air", kind: "group", props: { x: 930, y: 385 } },
+          { id: "s4.air.ring", kind: "path", parent: "s4.air", props: { points: circlePts(124), closed: 1, stroke: "green", fill: "pane", strokeWidth: 8 } },
+          { id: "s4.air.lbl", kind: "text", parent: "s4.air", props: { x: 0, y: -18, text: "Air", size: 46, font: "body", color: "ink", tw: 85 } },
+          { id: "s4.air.val", kind: "text", parent: "s4.air", props: { x: 0, y: 34, text: "22°C", size: 54, font: "title", color: "green", tw: 130 } },
         ],
       },
       {
-        at: 112,
-        play: [{ behavior: "drawConnector", target: "s3.a", args: { to: "s3.b", bend: 0.14, color: "ink", width: 5, frames: 22 } }],
-      },
-      {
-        at: 180,
+        at: 102,
         enter: "draw",
         add: [
-          { id: "s3.c", kind: "group", props: { x: 1025, y: 485 } },
-          { id: "s3.c.box", kind: "path", parent: "s3.c", props: { points: [-155, -80, 155, -80, 155, 80, -155, 80, -155, -80], closed: 1, stroke: "green", fill: "pane", strokeWidth: 6 } },
-          { id: "s3.c.lbl", kind: "text", parent: "s3.c", props: { x: 0, y: 0, text: "3. Balance", size: 46, font: "title", color: "green", tw: 205 } },
+          { id: "s4.eq", kind: "text", props: { x: 640, y: 385, text: "=", size: 96, font: "title", color: "green", tw: 70 } },
         ],
       },
       {
-        at: 202,
-        play: [{ behavior: "drawConnector", target: "s3.b", args: { to: "s3.c", bend: -0.14, color: "green", width: 5, frames: 22 } }],
+        at: 132,
+        enter: "draw",
+        add: [
+          { id: "s4.summary", kind: "text", props: { x: 640, y: 595, text: "Zero Net Flow", size: 56, font: "title", color: "ink", tw: 340 } },
+        ],
+      },
+      {
+        at: 146,
+        play: [{ behavior: "highlightSweep", target: "s4.summary", args: { color: "highlight", frames: 24, blend: "multiply" } }],
       },
     ],
   };
-  const doc3Planned = planAutoCamera(doc3Raw, ctx3, cameraStyleOf(world));
-  const rawScene3 = compile(doc3Planned, ctx3);
-  const scene3 = carry(rawScene3, handoff(scene2), { mode: "continuous", frames: world.transition.frames, direction: world.transition.direction }, FEATURES);
+  const doc4Planned = planAutoCamera(doc4Raw, ctx4, cameraStyleOf(world));
+  const rawScene4 = compile(doc4Planned, ctx4);
+  const scene4 = carry(
+    rawScene4,
+    handoff(scene3),
+    {
+      mode: "continuous",
+      frames: world.transition.frames,
+      direction: world.transition.direction,
+      board: {
+        endPullback: world.camera.endPullback,
+        pullbackMoveFrames: 34,
+        pullbackHoldFrames: 42,
+        connectorColor,
+      },
+    },
+    FEATURES,
+  );
 
-  return { theme, world, scene1, scene2, scene3, doc3Planned };
+  return { theme, world, scene1, scene2, scene3, scene4, doc4Planned };
 }
 
-test("3-scene whiteboard compiles scene travel, inkDraw, red labels, and scene-local endPullback", () => {
-  const { scene1, scene2, scene3, doc3Planned } = buildThreeSceneWhiteboard();
+test("4-scene whole-video whiteboard accumulates all regions, travels seamlessly, and shows every scene inside the final pullback frame", () => {
+  const { theme, scene1, scene2, scene3, scene4 } = buildFourSceneWhiteboard();
 
   // Scene 1: inkDraw draws mid-stroke and label pointing spawns text + leader.
   const midVessel = findNode(evaluate(scene1, 18), "s1.vessel.box")!;
@@ -480,30 +556,49 @@ test("3-scene whiteboard compiles scene travel, inkDraw, red labels, and scene-l
   assert.equal(endVessel.props.drawn, 1);
   const labelNode = findNode(evaluate(scene1, 80), "s1.coil.point");
   assert.ok(labelNode && labelNode.props.text === "Heat leaves here", "pointing label spawned");
-  assert.equal(labelNode.props.color, themeFrom("whiteboard").colors.red, "pointing label uses red marker");
+  assert.equal(labelNode.props.color, theme.colors.red, "pointing label uses red marker");
   assert.ok(scene1.nodes.some((n) => n.id.startsWith("s1.coil.leader")), "pointing leader stem spawned");
 
-  // Scene 2: continuous scene travel carries departing scene1 off right edge while scene2 arrives from left.
+  // Scene 2: continuous camera travel pans right from Region 0 to Region 1 while Region 0 softly dims.
   assert.equal(scene2.transition?.mode, "continuous");
   assert.equal(scene2.transition?.direction, "right");
-  assert.ok(scene2.nodes.some((n) => n.id === CONTINUOUS_EXIT), "departing board travels off-canvas");
-  const exitMid = findNode(evaluate(scene2, 12), CONTINUOUS_EXIT)!;
-  assert.ok(Number(exitMid.props.x) > 100 && Number(exitMid.props.opacity) > 0.1 && Number(exitMid.props.opacity) < 0.95);
-  const s2TitleMid = findNode(evaluate(scene2, 12), "s2.title")!;
-  assert.ok(Number(s2TitleMid.props.x) < 640, "arriving board slides in from opposite edge");
-  const s2TitleSettled = findNode(evaluate(scene2, 30), "s2.title")!;
-  assert.equal(Math.round(Number(s2TitleSettled.props.x)), 640);
+  assert.ok(scene2.nodes.some((n) => n.id === CONTINUOUS_EXIT), "carried board history sits under camera");
+  const cam2Start = findNode(evaluate(scene2, 0), "camera")!;
+  const cam2Mid = findNode(evaluate(scene2, 12), "camera")!;
+  const cam2Settled = findNode(evaluate(scene2, 30), "camera")!;
+  assert.ok(Number(cam2Start.props.panX) < 0 && Number(cam2Mid.props.panX) > Number(cam2Start.props.panX) && Number(cam2Mid.props.panX) < 640);
+  assert.equal(Math.round(Number(cam2Settled.props.panX)), 640);
+  const r0Mid = findNode(evaluate(scene2, 12), `${BOARD_REGION_PREFIX}0`)!;
+  assert.ok(Number(r0Mid.props.opacity) > 0.6 && Number(r0Mid.props.opacity) < 0.99, `Region 0 gently dimmed mid-travel (${r0Mid.props.opacity})`);
 
-  // The shared handoff currently discards departed regions; this is a scene-local overview.
-  // Scene 3: continuous travel + auto-camera zooms into early region then pulls back to overview at the end.
-  assert.equal(scene3.transition?.mode, "continuous");
-  const camSteps = doc3Planned.steps.filter((s) => s.set?.camera);
-  assert.ok(camSteps.length >= 2, `expected travel + endPullback camera moves, got ${camSteps.length}`);
-  const camEarly = findNode(evaluate(scene3, 50), "camera")!;
-  const camFinal = findNode(evaluate(scene3, 299), "camera")!;
-  assert.ok(Number(camEarly.props.zoom) > 1.2, `expected zoom-in on first area, got ${camEarly.props.zoom}`);
-  assert.ok(Number(camFinal.props.zoom) < Number(camEarly.props.zoom), "endPullback widens back out for final board overview");
-  assert.ok(Math.abs(Number(camFinal.props.zoom) - 1) < 0.05, `final overview zoom=${camFinal.props.zoom}`);
+  // Scene 3: camera travels down from Region 1 to Region 2, keeping both Region 0 and Region 1 on the board.
+  const cam3Start = findNode(evaluate(scene3, 0), "camera")!;
+  const cam3Mid = findNode(evaluate(scene3, 12), "camera")!;
+  assert.ok(Number(cam3Start.props.panY) < 0 && Number(cam3Mid.props.panY) > Number(cam3Start.props.panY) && Number(cam3Mid.props.panY) < 360);
+  assert.ok(scene3.nodes.some((n) => n.id === `${BOARD_REGION_PREFIX}0`) && scene3.nodes.some((n) => n.id === `${BOARD_REGION_PREFIX}1`));
+
+  // Scene 4: final pullback zooms out over ALL 4 regions so every scene's content sits cleanly inside [0..1280, 0..720].
+  assert.equal(scene4.transition?.mode, "continuous");
+  for (const idx of [0, 1, 2]) assert.ok(scene4.nodes.some((n) => n.id === `${BOARD_REGION_PREFIX}${idx}`), `region ${idx} kept`);
+  for (const link of [1, 2, 3]) assert.ok(scene4.nodes.some((n) => n.id === `${BOARD_CONNECTOR_PREFIX}.${link}`), `journey connector ${link} kept`);
+  const camEarly = findNode(evaluate(scene4, 50), "camera")!;
+  const camFinal = findNode(evaluate(scene4, 295), "camera")!;
+  assert.ok(Number(camEarly.props.zoom) >= 1, `scene 4 plays at full/zoomed detail first (${camEarly.props.zoom})`);
+  assert.ok(Number(camFinal.props.zoom) < 0.6 && Number(camFinal.props.zoom) > 0.3, `whole-board pullback zoom=${camFinal.props.zoom}`);
+
+  // Every single one of the 4 scenes' titles and key content is visible and wholly inside the final overview frame.
+  const finalThings = inventory(scene4, 295);
+  const visibleTexts = finalThings.filter((t) => t.kind === "text" && t.opacity >= 0.8);
+  for (const title of ["1. Heat Moves", "2. Equal Flow", "3. Cooling Curve", "4. Equilibrium"]) {
+    const hit = visibleTexts.find((t) => t.text === title);
+    assert.ok(hit, `final overview includes "${title}"`);
+    assert.ok(hit.box.x0 >= 15 && hit.box.x1 <= 1265, `"${title}" horizontally inside frame: [${hit.box.x0}, ${hit.box.x1}]`);
+    assert.ok(hit.box.y0 >= 15 && hit.box.y1 <= 705, `"${title}" vertically inside frame: [${hit.box.y0}, ${hit.box.y1}]`);
+  }
+  // Zero overlapping text boxes and zero label crossings on the final overview.
+  const craftEnd = measureCraftFrame(scene4, 295, "scene4", 295 / 30, theme, FEATURES);
+  assert.equal(craftEnd.metrics.labelCrossings, 0, `no label crossings on final overview: ${craftEnd.issues.map((i) => i.text).join("; ")}`);
+  assert.equal(craftEnd.issues.filter((i) => i.blocking).length, 0, `no blocking craft errors on final overview: ${craftEnd.issues.filter((i) => i.blocking).map((i) => i.text).join("; ")}`);
 });
 
 const keepDir = process.env.KEEP_WHITEBOARD_STILLS;
@@ -515,8 +610,8 @@ after(async () => {
   if (!keepDir) rmSync(stillDir, { recursive: true, force: true });
 });
 
-test("renders paused studio whiteboard PNG stills across draw, highlight, erase smear, travel, and pullback", async () => {
-  const { theme, scene1, scene2, scene3 } = buildThreeSceneWhiteboard();
+test("renders paused studio whiteboard PNG stills across draw, highlight, erase smear, travel, and whole-board pullback", async () => {
+  const { theme, scene1, scene2, scene3, scene4 } = buildFourSceneWhiteboard();
   const { openBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
   const serveUrl = await bundled(join(import.meta.dirname, "../engine/render/preview.tsx"));
   browser = await openBrowser("chrome", {
@@ -529,8 +624,9 @@ test("renders paused studio whiteboard PNG stills across draw, highlight, erase 
     { name: "01b-label-pointing.png", scene: scene1, frame: 84 },
     { name: "02-mid-highlighter.png", scene: scene2, frame: 41 },
     { name: "03-mid-eraser-smudge.png", scene: scene2, frame: 86 },
-    { name: "04-continuous-travel.png", scene: scene2, frame: 10 },
-    { name: "05-end-pullback.png", scene: scene3, frame: 295 },
+    { name: "04-mid-travel-horizontal.png", scene: scene2, frame: 12 },
+    { name: "04b-mid-travel-vertical.png", scene: scene3, frame: 12 },
+    { name: "05-end-pullback.png", scene: scene4, frame: 295 },
   ];
 
   const buffers: Buffer[] = [];

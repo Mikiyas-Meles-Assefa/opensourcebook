@@ -19,8 +19,8 @@ import type { Handoff, HandoffElement } from "./continuity.ts";
 export const BOARD_HISTORY = "__continuous_exit";
 /** Prefix for each carried region's group and descendants (`__board_r0`, `__board_r0.<id>`). */
 export const BOARD_REGION_PREFIX = "__board_r";
-/** Prefix for subtle hand-drawn connectors placed strictly inside the gutter between consecutive regions. */
-export const BOARD_CONNECTOR_PREFIX = "__board_link_";
+/** Prefix for subtle hand-drawn connectors placed strictly inside the gutter between consecutive regions (`__board_links.<n>`). */
+export const BOARD_CONNECTOR_PREFIX = "__board_links";
 
 /** Open board gutter between adjacent scene regions, as shares of the frame width and height. */
 export const BOARD_GAP_X = 0.14;
@@ -452,8 +452,8 @@ function gutterConnector(
   }
 
   const shortSide = Math.min(width, height);
-  const strokeWidth = Math.max(6, Math.round(shortSide * 0.009));
-  const headSize = Math.max(18, Math.round(shortSide * 0.032));
+  const strokeWidth = Math.max(8, Math.round(shortSide * 0.011));
+  const headSize = Math.max(20, Math.round(shortSide * 0.034));
   const geom = connectorGeometry(from, to, {
     bend: seed % 2 === 0 ? -0.1 : 0.1,
     wobble: 1.8,
@@ -481,8 +481,8 @@ function gutterConnector(
   const nodes: SceneNode[] = [
     { id, kind: "group", parent: BOARD_HISTORY, props: { x: 0, y: 0, opacity: 0 } },
     { id: `${id}.trail`, kind: "path", parent: id, props: { ...strokeProps, points: flat(geom.trail) } },
-    { id: `${id}.head.a`, kind: "path", parent: id, props: { ...strokeProps, strokeWidth: round1(strokeWidth * 0.92), points: flat(geom.headA) } },
-    { id: `${id}.head.b`, kind: "path", parent: id, props: { ...strokeProps, strokeWidth: round1(strokeWidth * 0.92), points: flat(geom.headB) } },
+    { id: `${id}.head.a`, kind: "path", parent: id, props: { ...strokeProps, strokeWidth: round1(strokeWidth * 0.95), points: flat(geom.headA) } },
+    { id: `${id}.head.b`, kind: "path", parent: id, props: { ...strokeProps, strokeWidth: round1(strokeWidth * 0.95), points: flat(geom.headB) } },
   ];
   return { nodes, box };
 }
@@ -729,7 +729,7 @@ export function composeCanvasBoard(
   for (let j = 1; j < allRegionsForLinks.length; j++) {
     const a = allRegionsForLinks[j - 1]!;
     const b = allRegionsForLinks[j]!;
-    const linkId = `${BOARD_CONNECTOR_PREFIX}${j}`;
+    const linkId = `${BOARD_CONNECTOR_PREFIX}.${j}`;
     const link = gutterConnector(linkId, a.box, a.origin, b.box, b.origin, W, H, connectorColor, j);
     if (!link) continue;
 
