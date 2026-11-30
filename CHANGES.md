@@ -5,7 +5,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 ## 2026-11-30
 
 - Scenes now cut into each other the way the explanation moves: a subject that continues carries over, a shape that becomes another morphs, a visual rhyme matches, a jump of time dips, and a list advance wipes, with the same choice used less often in a row.
-- Whiteboard videos keep everything on one growing board: each scene joins the same surface with a drawn connector, and the last shot pulls back to show the whole board.
+- Whiteboard videos are one board: nothing is wiped between scenes, each scene draws where it chooses and can go back to, morph, grow from or erase anything drawn earlier, and the last shot pulls back to show the whole board.
 - Videos now design their own pictures from the idea, with a page the agent opens while planning on drawing mechanisms whose parts move and on rebuilding the tables, graphs and equations a source cites as they are said.
 - A program-drawn mechanism can now be animated as one body, with named actions you can trigger again and again and a pose that continues from one beat to the next.
 - Blueprint drawings now default to shaded parts, hidden edges, mounting details and monospaced callouts, with hatched section views that can be pulled out and enlarged.
