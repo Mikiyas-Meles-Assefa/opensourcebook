@@ -2227,3 +2227,13 @@ interface VoiceOption { id: string; label: string; description?: string; languag
   already being voiced keeps the voice it started with.
 - `FormatDescriptor.voiced: true` marks the shapes the voice speaks (video,
   audio), so a client shows the voice beside them without naming them.
+
+
+### A plan's video style
+
+`PATCH /v1/plans/:id` takes `videoStyle`, an offered style id (including
+`auto`). Before Start only, this persists the choice on the plan and copies
+it to every video item's settings in one transaction. Other settings and
+other shapes stay as they were. An individual item's style can then be
+changed; videos added later inherit the plan's choice unless they name one.
+An unknown style is `400 invalid_settings`; after Start it is `409 plan_locked`.

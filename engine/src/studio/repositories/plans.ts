@@ -76,6 +76,7 @@ export interface Plan {
   kickedOffAt?: string;
   /** Spending cap for the whole plan in USD; absent means none. */
   budgetUsd?: number;
+  videoStyle?: string;
   /** Made for one thing asked for on its own: one item, started at once, shown as that thing (0016). */
   direct?: boolean;
 }
@@ -173,6 +174,7 @@ interface PlanRow {
   updated_at: string;
   kicked_off_at: string | null;
   budget_usd: number | null;
+  video_style: string | null;
   direct?: number | null;
 }
 
@@ -235,6 +237,17 @@ export class PlanRepository {
   /** The plans a chat made, newest first. */
   async listBySession(sessionId: string): Promise<Plan[]> {
     return (await all<PlanRow>(this.ctx.db, "SELECT * FROM plans WHERE session_id = ? ORDER BY created_at DESC, version DESC, id", sessionId)).map(planFromRow);
+  }
+
+  /** One transaction keeps the plan's choice and every video's settings together. */
+  async setVideoStyle(id: string, style: string, nodes: PlanNode[]): Promise<void> {
+    await this.assertEditable(id);
+    const now = this.ctx.now();
+    await runAll(this.ctx.db, [
+      this.ctx.db.prepare("UPDATE plans SET video_style = ?, status = 'draft', updated_at = ? WHERE id = ? AND kicked_off_at IS NULL AND status != 'discarded'").bind(style, now, id),
+      ...nodes.map((node) => this.ctx.db.prepare("UPDATE plan_nodes SET settings_json = ?, updated_at = ? WHERE id = ? AND (SELECT kicked_off_at FROM plans WHERE id = ?) IS NULL").bind(toJson({ ...node.settings, style }), now, node.id, id)),
+    ]);
+    await this.assertEditable(id);
   }
 
   /** Sets or clears (undefined) the plan's spending cap. */
@@ -629,6 +642,7 @@ function planFromRow(row: PlanRow): Plan {
     updatedAt: row.updated_at,
     kickedOffAt: opt(row.kicked_off_at),
     budgetUsd: opt(row.budget_usd),
+    videoStyle: opt(row.video_style),
     direct: row.direct ? true : undefined,
   });
 }

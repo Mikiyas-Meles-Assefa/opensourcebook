@@ -119,11 +119,24 @@ export async function updatePlan(request: Request, planId: string, deps: EngineD
   const fields = readFields(() => {
     const title = "title" in target.body ? clearableText(target.body, "title", MAX_TITLE) : undefined;
     const budgetUsd = clearableNumber(target.body, "budgetUsd", 0);
-    if (title === undefined && budgetUsd === undefined) throw new FieldError("Send title or budgetUsd; null clears either");
-    return { title, budgetUsd };
+    const videoStyle = text(target.body, "videoStyle", 64);
+    if (title === undefined && budgetUsd === undefined && videoStyle === undefined) throw new FieldError("Send title, budgetUsd or videoStyle; null clears title or budgetUsd");
+    return { title, budgetUsd, videoStyle };
   });
   if ("response" in fields) return fields.response;
-  const { title, budgetUsd } = fields.value;
+  const { title, budgetUsd, videoStyle } = fields.value;
+  if (videoStyle !== undefined) {
+    if (target.plan.kickedOffAt || target.plan.status === "discarded") return errorResponse("plan_locked", "Pick the plan's video style before Start", 409);
+    const definition = deps.registry.get("video");
+    const field = definition?.descriptor.settings.find((field) => field.key === "style" && field.kind === "choice");
+    if (!field || field.kind !== "choice" || !field.options.some((option) => option.value === videoStyle)) return errorResponse("invalid_settings", "Pick a video style offered here", 400);
+    const nodes = (await deps.repos.plans.listNodes(planId)).filter((node) => node.type === "video");
+    for (const node of nodes) {
+      const refused = await checkFormat(deps, node.type, { ...node.settings, style: videoStyle });
+      if (refused) return refused;
+    }
+    await deps.repos.plans.setVideoStyle(planId, videoStyle, nodes);
+  }
   if (title !== undefined) await deps.repos.plans.rename(planId, title);
   if (budgetUsd !== undefined) await deps.repos.plans.setBudget(planId, budgetUsd ?? undefined);
   return json(await planView(deps, (await deps.repos.plans.get(planId))!));
@@ -191,7 +204,7 @@ export async function addItem(request: Request, planId: string, deps: EngineDeps
   const { nodes, edges } = await graph(deps, plan.id);
 
   const ord = item.ord ?? Math.max(-1, ...nodes.filter((node) => node.level === item.level).map((node) => node.ord)) + 1;
-  const settings = item.settings ?? {};
+  const settings = item.type === "video" && plan.videoStyle ? { style: plan.videoStyle, ...item.settings } : item.settings ?? {};
   const refused = (await checkFormat(deps, item.type, settings)) ?? (await checkSources(deps, plan, item.sources));
   if (refused) return refused;
   const candidate: PlanNode = {

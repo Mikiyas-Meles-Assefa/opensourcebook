@@ -16,6 +16,8 @@ import { MakerPicker } from "../make/MakerPicker";
 import { pickIdOf } from "../make/madeBy";
 import type { LoadedTimes } from "../make/makeTime";
 import { agentField, turnKindOf } from "../make/makerKey";
+import { StylePicker } from "../make/StylePicker";
+import { styleList } from "../make/styles";
 import { ShapeSettings } from "../make/ShapeSettings";
 import { madeVerb } from "../player/verbs";
 import { dayWords, hasLeft, localDay, missedStages, whenOf } from "./days";
@@ -207,6 +209,7 @@ function Summary({ phase, makers, onChangeAll }: { phase: Phase; makers: Map<str
           )}
         </p>
         <Defaults makers={makers} onChangeAll={onChangeAll} />
+        <PlanStyle />
       </>
     );
   }
@@ -270,6 +273,20 @@ function Summary({ phase, makers, onChangeAll }: { phase: Phase; makers: Map<str
       </>
     );
   return <p className="plp-line">Discarded before Start. Nothing was made from it.</p>;
+}
+
+function PlanStyle() {
+  const { view, formats, edit, busy } = usePlan();
+  const client = useApi();
+  const [open, setOpen] = useState(false);
+  if (!view.items.some((item) => item.type === "video") || !styleList(formats, "video")) return null;
+  return <>
+    <OutlineButton disabled={busy} onClick={() => setOpen(true)}>Style for all videos</OutlineButton>
+    {open && <StylePicker title="Pick a style for all videos" format="video" value={view.plan.videoStyle ?? null} onClose={() => setOpen(false)} onChange={(videoStyle) => {
+      setOpen(false);
+      void edit(() => client.updatePlan(view.plan.id, { videoStyle }));
+    }} />}
+  </>;
 }
 
 /** Who makes the ticked items, by shape, with Change for all. */

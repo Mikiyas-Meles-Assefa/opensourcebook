@@ -262,6 +262,7 @@ export interface Plan {
   supersedesPlanId?: string;
   status: PlanStatus;
   budgetUsd?: number;
+  videoStyle?: string;
   /** The chat whose planning made it; absent for a plan made by hand. */
   chatId?: string;
   createdAt: string;
@@ -407,6 +408,7 @@ export interface ProjectCounts {
 export interface PlanInput {
   title?: string | null;
   budgetUsd?: number | null;
+  videoStyle?: string;
 }
 
 export interface ItemInput {

@@ -291,3 +291,14 @@ describe("the panel's sums", () => {
     expect(watchMinutes([item("a", 1, "video", { settings: { minutes: 3 } }), item("b", 1, "video")], formats)).toBeUndefined();
   });
 });
+
+
+it("picks one picture style for every video before Start", async () => {
+  const { calls } = show(view("draft", draftItems()), { "PATCH /v1/plans/:id": view("draft", draftItems()) });
+  await userEvent.click(await screen.findByRole("button", { name: "Style for all videos" }));
+  const dialog = await screen.findByRole("dialog", { name: /Pick a style/ });
+  const choices = within(dialog).getAllByRole("radio");
+  await userEvent.click(choices.at(-1)!);
+  await userEvent.click(within(dialog).getByRole("button", { name: /^Use / }));
+  await waitFor(() => expect(calls.find((call) => call.method === "PATCH")?.body).toHaveProperty("videoStyle"));
+});
