@@ -32,6 +32,7 @@ import type { Style } from "./styles.ts";
 import { estimate, voiceDownOf, type Segment, type Voice, type VoiceDown, type VoiceTrouble } from "./voice.ts";
 import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, worldSoundNote, type SoundPlan } from "./sound.ts";
 import { toolkitText, worldOf, worldText } from "../engine/style/world.ts";
+import { toolkitNotes } from "./toolkit-notes.ts";
 import type { Toolbox as PictureToolbox } from "./toolbox/index.ts";
 import type { Pictures } from "./toolbox/assets.ts";
 import { parseKeywords } from "../engine/language/keywords.ts";
@@ -521,6 +522,16 @@ const writeBeat: Tool = {
       const strip = built.scene ? await stripOf(sceneContext(ctx, beatId)!, { ...built, scene: built.scene }, 0, built.scene.frames / built.scene.fps, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-strip`)).catch(() => undefined) : undefined;
       const beside = built.warnings.some(onlyPlain) ? await shelfBeside(ctx, beatId, Boolean(strip), beat.visual) : undefined;
       const bannedHits = detectBannedDefaults([{ id: beatId, source }]);
+      // The moves of the style's toolkit that fit what this beat shows and that it leaves unused, in a line or two.
+      const pos = script.scenes.findIndex((s) => s.id === beatId);
+      const before = pos > 0 ? ctx.draft.scenes[script.scenes[pos - 1]!.id]?.source : undefined;
+      const fitting = toolkitNotes(worldOf(built.theme)?.toolkit, {
+        source,
+        ...(before ? { previous: before } : {}),
+        carried: !featureEnabled("continuity") || built.transition?.mode === "carry" || built.transition?.mode === "continuous",
+        quotes: beat.cites.map((c) => c.quote),
+        ...(built.largest !== undefined ? { largest: built.largest } : {}),
+      });
       if (beside?.image) ctx.save();
       const images = [...(strip ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(strip.file) }] : []), ...(beside?.image ? [beside.image] : [])];
       return {
@@ -537,6 +548,7 @@ const writeBeat: Tool = {
           ...built.notes,
           ...handoffNotes,
           ...(bannedHits.length ? ["Cheap defaults spotted (to weigh against the idea):", formatBannedFindings(bannedHits)] : []),
+          ...fitting,
           ...(beside ? [beside.text] : []),
           `look shows it as the viewer will. ${videoSoFar(ctx)}`,
         ].filter(Boolean).join("\n"),
