@@ -24,7 +24,8 @@ test("the policy loads scripts, pictures and media only from the app, and the ap
   expect(policy.get("img-src")).toBe("'self' data: blob:");
   expect(policy.get("media-src")).toBe("'self' blob:");
   expect(policy.get("connect-src")).toBe("'self'");
-  expect(policy.get("frame-src")).toBe("https://www.youtube-nocookie.com");
+  // Frames: the app's own (a source's PDF) and the privacy-enhanced YouTube player, nothing else.
+  expect(policy.get("frame-src")).toBe("'self' https://www.youtube-nocookie.com");
   expect(policy.get("frame-ancestors")).toBe("'none'");
   expect(policy.get("base-uri")).toBe("'none'");
   expect(policy.get("object-src")).toBe("'none'");

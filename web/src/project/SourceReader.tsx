@@ -13,11 +13,13 @@ import { markSpan, type Spot } from "./spot";
 import { Markdown } from "../sources/MarkdownText";
 import { PaperText } from "../sources/PaperText";
 import { looksLikeMarkdown } from "../sources/mdBlocks";
+import { SourceViews } from "../sources/viewers/SourceViews";
 
 /**
  * A source opened beside the chat: its text, with which items read it one
- * tap away. A cited spot is marked and scrolled into view; within it, the
- * quoted words when they are found.
+ * tap away, and the viewer that shows the source itself (its PDF, picture,
+ * player or table; `sources/viewers/`). A cited spot is marked and scrolled
+ * into view; within it, the quoted words when they are found.
  */
 export function SourceReader({ sourceId, views, onClose, spot, onRenamed }: { sourceId: string; views: PlanView[]; onClose?: () => void; spot?: Spot; /** The source's name changed here, so lists showing it read it again. */ onRenamed?: () => void }) {
   const client = useApi();
@@ -131,24 +133,28 @@ export function SourceReader({ sourceId, views, onClose, spot, onRenamed }: { so
             ))}
           </div>
         )}
-        <div className="paper">
-          <div className="kick">
-            {source.kind} · {new Date(source.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-            {extraction.status !== "ready" && <span className={`st ${st.tone}`}> · {st.text}</span>}
-            {partly && <span> · {partly}</span>}
-          </div>
-          <h3>{title}</h3>
-          {text && looksLikeMarkdown(source.title ?? title, source.kind, text) ? (
-            <Markdown text={text} {...(marked ? { marked } : {})} mark={mark} {...(spot?.n !== undefined ? { cite: spot.n } : {})} />
-          ) : (
-          !text ? (
-            <p className="body">No text was extracted from this source.</p>
-          ) : (
-            <PaperText text={text} marked={marked} mark={mark} title={title} {...(spot?.n !== undefined ? { cite: spot.n } : {})} />
-          )
+        <SourceViews
+          ctx={{ source, extraction, text, ...(source.uploadId ? { fileUrl: client.sourceFileUrl(source.id) } : {}), ...(spot?.page ? { page: spot.page } : {}), ...(spot?.startMs !== undefined ? { startMs: spot.startMs } : {}) }}
+          cited={marked?.join("-") ?? ""}
+          paper={(decorate) => (
+            <div className="paper">
+              <div className="kick">
+                {source.kind} · {new Date(source.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                {extraction.status !== "ready" && <span className={`st ${st.tone}`}> · {st.text}</span>}
+                {partly && <span> · {partly}</span>}
+              </div>
+              <h3>{title}</h3>
+              {text && looksLikeMarkdown(source.title ?? title, source.kind, text) ? (
+                <Markdown text={text} {...(marked ? { marked } : {})} mark={mark} {...(spot?.n !== undefined ? { cite: spot.n } : {})} />
+              ) : !text ? (
+                <p className="body">No text was extracted from this source.</p>
+              ) : (
+                <PaperText text={text} marked={marked} mark={mark} title={title} {...(spot?.n !== undefined ? { cite: spot.n } : {})} {...(decorate ? { decorate } : {})} />
+              )}
+              <ScrollTo target={mark} when={marked?.join("-")} />
+            </div>
           )}
-          <ScrollTo target={mark} when={marked?.join("-")} />
-        </div>
+        />
       </div>
     </section>
   );

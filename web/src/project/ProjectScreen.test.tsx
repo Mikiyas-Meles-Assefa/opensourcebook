@@ -1249,6 +1249,20 @@ test("Open the file opens a link source's link, an uploaded source's own file, a
   expect(within(pasted).queryByRole("link", { name: "Open the file" })).not.toBeInTheDocument();
 });
 
+test("an old cite link that names a page opens the source in its project, on its PDF at that page; cited words open its text", async () => {
+  const pdf = { source: { ...source, uploadId: "u1" }, extraction: { contentHash: "h", kind: "pdf", status: "ready", text: "A limit describes…", createdAt: now, updatedAt: now }, chunkCount: 1 };
+  renderApp("/sources/s1?page=4", routes(planView(), { "GET /v1/sources/:id": pdf }));
+  const reader = await screen.findByRole("region", { name: "Source" });
+  expect(await within(reader).findByTitle("Week 3, PDF")).toHaveAttribute("src", "/api/v1/sources/s1/file#page=4");
+  cleanup();
+
+  renderApp("/projects/p1?source=s1&at=0-7&page=4", routes(planView(), { "GET /v1/sources/:id": pdf }));
+  const cited = await screen.findByRole("region", { name: "Source" });
+  expect(await within(cited).findByText("A limit")).toHaveClass("spot");
+  await userEvent.click(within(cited).getByRole("button", { name: "PDF" }));
+  expect(within(cited).getByTitle("Week 3, PDF")).toHaveAttribute("src", "/api/v1/sources/s1/file#page=4");
+});
+
 test("the reader's title renames the source", async () => {
   const { calls } = renderApp("/projects/p1?source=s1", routes(planView(), { "PATCH /v1/sources/:id": { source: { ...source, title: "Week 3, limits" } } }));
   const reader = await screen.findByRole("region", { name: "Source" });
