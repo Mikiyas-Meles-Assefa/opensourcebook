@@ -13,6 +13,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 - Technical callouts now move clear of part outlines and other writing as the drawing and camera move.
 - Flat illustrated scenes now let each idea choose its own composition, custom drawn motion and rhythm instead of fixed layout or animation presets, with subjects that can run past an edge and an optional moving depth background.
 - A video whose plan, notes or sources grow very long no longer loses part of its instructions: the extra is kept whole and the agent opens it in pages when it needs it, and long instructions reach Codex without the command-line limit getting in the way.
+- Home now has one New project button beside the Projects heading. It opens on Open a folder: choose a folder, the name is taken from it, and Keep in sync (on at first) keeps the project in step with the folder; turn it off to read the files once. Pick sources is the other tab, with files, YouTube, Google Drive, a link or pasted text, as before.
 
 ## 2026-11-28
 
