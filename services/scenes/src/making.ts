@@ -255,7 +255,7 @@ export function reviewWords(r: NonNullable<Making["review"]>): string {
     failed: `; it could not finish (${r.why ?? "no answer"}), so the cut is kept`,
     skipped: ` (${r.why ?? "no cut to watch"})`,
     polishing: "; the maker is going over its notes",
-    polished: r.polishedCut !== undefined ? ` and rendered cut ${r.polishedCut}` : "",
+    polished: r.polishedCut !== undefined ? `${r.changed ? " and" : ";"} rendered cut ${r.polishedCut}` : r.changed ? "" : "; polished",
     keptFirst: `; the polish turn was cut off (${r.why ?? ""}), so the first cut is kept`,
   };
   return `${watched}${changed}${outcome[r.state] ?? ""}`;
