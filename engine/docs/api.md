@@ -2059,7 +2059,7 @@ the one `POST /v1/uploads` checks:
 interface UploadType {
   contentType: string;   // "application/pdf", or "image/*" for every type under image/
   extensions: string[];  // file name endings, without the dot, in lower case
-  group: string;         // the plain word: "PDF", "slides", "docs", "spreadsheets", "papers", "code", "images", "audio", "video"
+  group: string;         // the plain word: "archives", "email", "transcripts", "docs", "slides", "spreadsheets", "exports", "PDF", "books", "papers", "code", "images", "audio", "video"
 }
 ```
 
@@ -2131,7 +2131,8 @@ library"). Nothing in the library is moved, renamed or deleted.
 Drive, Docs, Slides or Sheets link is added like any link (`POST
 /v1/sources { url, projectId }`) and is read as the file it shares, through
 its public export, never as its viewer page (`src/extract/ladders/drive.ts`,
-chosen by host in `src/extract/kinds.ts`):
+one of the services listed in `src/extract/shared-links.ts`, read by
+`src/extract/ladders/shared-file.ts`):
 
 | Link | Read as |
 |---|---|
@@ -2150,6 +2151,99 @@ way, or download it and add the file." Neither line names a service. The
 source keeps the link the person gave as its `url`; its extraction's
 `metadata.drive` says which kind of link it was. Other links on those hosts
 (a form, a page published to the web) are read as web pages.
+
+**Dropbox, by a shared link (Dec 2026).** The same way
+(`src/extract/ladders/dropbox.ts`): a shared file's link
+(`dropbox.com/s/<id>/<name>`, `dropbox.com/scl/fi/<id>/<name>?rlkey=…`) is
+downloaded from the same link with `dl=1`, every other part of it kept
+(`rlkey` and `st` are what lets a newer link open), and read by its file
+name's type. A shared folder (`/scl/fo/`, `/sh/`) fails with the folder line,
+and a link to a person's own files (`/home/…`) with the not-shared line.
+`metadata.dropbox` says which kind of link it was.
+
+## Real files for a source read from a link (Dec 2026)
+
+A source read from a link keeps real files beside its text, listed on its
+extraction as `files`, each kept in the asset store and served at
+`/v1/assets/<id>` like a picture (`src/extract/files.ts`):
+
+```ts
+interface SourceFile {
+  name: string;          // made from the source's title, with its kind's ending: "How the heart works.html"
+  url: string;           // "/v1/assets/<id>"
+  contentType: string;
+  byteLength: number;
+  role: "original" | "page" | "text"; // the file a link downloads, a page as served, the text read from it as Markdown
+}
+```
+
+| Source | Files |
+|---|---|
+| A web page | the page as it was served (or opened in a browser) as `.html`, and its article as `.md` |
+| A shared Google or Dropbox file | the file itself (a document's PDF export, a sheet's `.xlsx`, the Dropbox file), and the text read from it as `.md` |
+| A video's captions | the transcript as `.md`, each line with its time |
+| A recording turned into text on this computer | `<name> transcript.md`, each line with its time |
+
+Each `.md` opens with the title, `From <link>` and what could not be read.
+A video's job folder puts them in its `sources/` folder
+(docs/JOB-FOLDER.md). Nothing is kept without an asset store, and a reading
+never depends on a file being kept.
+
+A page is read by reader mode, and when it finds no article or too little,
+by the page's main block (its `<main>`, `<article>` or the like, with
+navigation, headers, footers and asides left out; `metadata.extraction`
+`main-content`). Its text keeps its paragraphs. A page that says it is behind
+a paywall (schema.org `isAccessibleForFree: false`, a locked or metered
+`article:content_tier`, a paywall box) is read as it is served to everyone,
+never through a reader service, and says "This page is behind a paywall, so
+only the part shown to everyone was read." (`metadata.paywall: "true"`,
+`accessLevel: "partial"`). A page built by scripts in the browser (Notion's
+public pages, single-page apps) is opened by the launcher's headless Chrome
+on this computer when the engine runs with it (below), else by the deployed
+engine's `BROWSER` binding; with neither it says "This page is built by
+scripts in the browser, and it could not be opened that way here, so little
+of it was read."
+
+## Reading on this computer (Dec 2026; local only)
+
+An engine started by the launcher asks it for reading tools on this computer
+(`src/local-tools.ts`, the launcher's `cli/local-tools.ts`, the same address
+and token as `LOCAL_FILES_URL`). Each is used only when it is installed;
+nothing is downloaded for it, and none needs a key:
+
+| Tool | Used for | What answers |
+|---|---|---|
+| A browser | a page built by scripts | the headless Chrome videos are drawn with; every request it makes is checked first, and nothing on this computer or its network is opened |
+| Text in pictures | a scanned PDF (fewer than 20 letters a page of its own), and a picture when no model key describes pictures | macOS's own text recognition; elsewhere Tesseract (and `pdftoppm` for a scan's pages) |
+| Speech to text | audio and video files (lectures, meetings) | whisper.cpp with a model (`OPENSOURCEBOOK_WHISPER_MODEL`, or the first `ggml-*.bin` in `~/.cache/whisper.cpp`), else `whisper` or `whisper-ctranslate2`; ffmpeg takes the sound out first |
+| Captions | a video on any site yt-dlp knows, and a YouTube video whose captions did not open | yt-dlp, its subtitle track fetched after the same address check |
+
+A YouTube link needs none of them: its captions are read from the player
+data YouTube publishes for every video, a person's own track before the
+automatic one (`src/extract/captions.ts`, `metadata.extraction`
+`youtube-captions`). Without captions anywhere, the watch page's title,
+description and length are kept and the source says only those were read.
+The yt-dlp sidecar, when one is set up, is still asked first.
+
+A tool that is not there is said in plain words with what to install, as the
+source's limitation ("No text could be read from this file. It may be a scan
+of printed pages. Reading the words in a scan or a picture needs
+tesseract-ocr on this computer…"). A scan read this way says "This file's
+text was read from pictures of its pages, so a few words may be wrong.", a
+picture "Only the words in this picture were read, not what else it shows."
+
+**Older Office files and EPUB books.** `.doc`, `.ppt` and `.xls` are read
+with no program (`src/extract/legacy-office.ts`): Word's main text from its
+piece table, PowerPoint's slides from their text records (masters and notes
+left out), Excel's sheets from their records. One that cannot be read says
+what to save it as ("This is an older Word file (.doc), and its text could
+not be read. Open it in Word, Pages or LibreOffice, save it as .docx, and add
+that file."), and a file protected with a password, of any kind, says so. A
+`.csv` a browser on Windows sends as `application/vnd.ms-excel` is read as
+text. EPUB books without copy protection (`application/epub+zip`, group
+`books`) are read chapter by chapter in reading order under the book's own
+chapter titles (`src/extract/epub.ts`; `metadata.chapterCount`,
+`metadata.chapters`); a book with copy protection is not read and says so.
 
 ## Voice (Nov 22, 2026; local only)
 
