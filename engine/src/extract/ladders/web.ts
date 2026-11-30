@@ -8,6 +8,7 @@ import { extractPlainModule } from "../plain";
 import { guardOf } from "../../guard";
 import { LITTLE_TEXT, extractWebModule, type WebModuleExtraction } from "../web";
 import { keepSourceFiles, markdownDocument } from "../files";
+import { localCaptionsTier } from "../captions";
 import { gaps } from "../limits";
 import { capForWeb, defaultFetch, mergeModuleResult, sourceReference, type LadderContext } from "../context";
 import { fetchHTML } from "../html";
@@ -70,6 +71,7 @@ export async function extractWeb(
       timeoutMs: ctx.options.timeoutMs,
       maxBytes: ctx.options.pdfMaxBytes,
       maxTextChars: ctx.options.maxTextChars,
+      ...(ctx.options.local ? { local: ctx.options.local } : {}),
     });
     if (image) {
       return mergeModuleResult(ctx, {
@@ -191,6 +193,18 @@ export async function extractWeb(
         maxTextChars: ctx.options.maxTextChars,
         renderedHTML,
       });
+    }
+  }
+  // A page that is a video (on any site this computer's yt-dlp knows) is read for what is said in it.
+  if ((renderedWeb ?? web)?.metadata?.pageType === "video") {
+    const known = renderedWeb ?? web;
+    const local = await localCaptionsTier(ctx.options.local, sourceURL, guardOf(fetcher).check, assetStore, ctx.options.maxTextChars, {
+      ...(known?.title ? { title: known.title } : {}),
+      ...(known?.author ? { author: known.author } : {}),
+      ...(known?.excerpt ? { description: known.excerpt } : {}),
+    });
+    if (local.reading) {
+      return mergeModuleResult(ctx, { result: local.reading, kind, sourceText, sourceURL, textIncludesSource: false, minAccessLevel: suppliedText ? "partial" : "none", minDepthCap: suppliedText ? "light" : "saveOnly", now });
     }
   }
   const read = renderedWeb ?? web;

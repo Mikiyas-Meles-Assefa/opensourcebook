@@ -245,6 +245,7 @@ export async function extractWebModule(input: WebModuleInput): Promise<WebModule
       metadata: {
         extraction: `${docsText ? `site-markdown${supplements.length ? "+llms-index" : ""}` : mainFallback ? "main-content" : readerOK ? "readability" : reader ? "readability-thin+og" : "og-meta"}${rendered ? "+render" : ""}${repoFacts ? "+repo-stats" : ""}${oembed ? "+oembed" : ""}`,
         ...(paywall ? { paywall: "true" } : {}),
+        ...(/^video/i.test(metaContent(metaDoc, "og:type") ?? "") ? { pageType: "video" } : {}),
         ...(siteName ? { siteName } : {}),
         ...(published ? { published } : {}),
         ...(schemaType ? { schemaType } : {}),
