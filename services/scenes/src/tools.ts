@@ -521,6 +521,8 @@ const writeBeat: Tool = {
       // What it drew at its own moments, at phone size, with the words said then (src/beat-frames.ts); else, over the whole beat, a strip.
       const frames = built.scene && beatFramesOn() ? await beatFrames(sceneContext(ctx, beatId)!, source, { ...built, scene: built.scene }, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-frames`), { writes: d.writes, previous: script.scenes[script.scenes.findIndex((s) => s.id === beatId) - 1]?.id, polish: ctx.draft.review?.state === "polishing" }) : undefined;
       if (frames) keepShown(ctx.draft, beatId, frames.shown);
+      // Its stills came back with the answer: the beat as it stands has been seen.
+      if (frames?.images.length) d.looked = true;
       const strip = built.scene && !frames ? await stripOf(sceneContext(ctx, beatId)!, { ...built, scene: built.scene }, 0, built.scene.frames / built.scene.fps, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-strip`)).catch(() => undefined) : undefined;
       const beside = built.warnings.some(onlyPlain) ? await shelfBeside(ctx, beatId, Boolean(strip || frames?.images.length), beat.visual) : undefined;
       const bannedHits = detectBannedDefaults([{ id: beatId, source }]);

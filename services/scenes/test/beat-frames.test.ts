@@ -67,6 +67,8 @@ test("a taken beat comes back as frames at its own moments, each with its time, 
   assert.match(lines[0]!, /how it opens/);
   assert.match(lines.at(-1)!, /how it ends, just before the cut/);
   assert.match(taken.text, /Does each frame show what is being said at that moment, does it look good, and does it open the video well\?/);
+  assert.equal(ctx.draft.scenes.s1!.looked, true, "its stills came back, so it counts as looked at");
+  assert.doesNotMatch(taken.text, /The video so far: s1 [\d.]+ s \([^)]*not looked at/);
   // Chosen from the beat itself: the tag "fulcrum" comes in at its own state (@11), and a frame is taken just after it.
   const timed = ctx.draft.timings.s1!.timing;
   const tagAt = timed.words[11]!.start;
