@@ -118,7 +118,9 @@ describe("GET /v1/uploads/types and POST /v1/uploads agree", () => {
     // A linked folder takes the same endings, without sound and video.
     expect((body as unknown as { folderExtensions: string[] }).folderExtensions).toEqual(expect.arrayContaining(["pdf", "md", "png"]));
     expect((body as unknown as { folderExtensions: string[] }).folderExtensions.some((e) => ["mp3", "mp4", "mov", "wav"].includes(e))).toBe(false);
-    expect([...new Set(body.types.map((type) => type.group))]).toEqual(["PDF", "slides", "docs", "spreadsheets", "images", "audio", "video"]);
+    expect([...new Set(body.types.map((type) => type.group))]).toEqual(["PDF", "slides", "docs", "spreadsheets", "papers", "images", "audio", "video"]);
+    // BibTeX files come from a linked folder too.
+    expect((body as unknown as { folderExtensions: string[] }).folderExtensions).toEqual(expect.arrayContaining(["bib"]));
     expect((await handleRequest(new Request("https://engine.test/v1/uploads/types"), engine.deps)).status).toBe(401);
   });
 
@@ -137,7 +139,7 @@ describe("GET /v1/uploads/types and POST /v1/uploads agree", () => {
     expect(refused.status).toBe(415);
     const body = (await bodyOf(refused)) as { error: string; message: string };
     expect(body.error).toBe("unsupported_media_type");
-    expect(body.message).toBe("lecture.zip: Open Sourcebook doesn't read this kind of file. It takes PDF, slides, docs, spreadsheets, images, audio and video.");
+    expect(body.message).toBe("lecture.zip: Open Sourcebook doesn't read this kind of file. It takes PDF, slides, docs, spreadsheets, papers, images, audio and video.");
     expect((await post(engine, "application/octet-stream", "data.bin")).status).toBe(415);
   });
 });

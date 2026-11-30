@@ -4,9 +4,10 @@
  * Every ladder ends in an honest envelope; nothing throws into the pipeline.
  */
 import type { AssetStore } from "../assets";
-import type { ExtractionRequest, SourceEnvelope } from "../types";
+import type { ExtractionRequest, SourceEnvelope, SourceKind } from "../types";
 import {
   capSourceText,
+  defaultFetch,
   resolveExtractionOptions,
   textEnvelope,
   type ExtractionOptions,
@@ -16,6 +17,7 @@ import {
 import { arxivPdfURL, inferKind, isDriveURL, isYouTubeNonVideoURL } from "./kinds";
 import { normalizeURL } from "./html";
 import { withAccessExplained } from "./limits";
+import { fileReader, linkReader, type ReadInput } from "./readers";
 import { driveLink, extractDrive } from "./ladders/drive";
 import { extractPDF } from "./ladders/pdf";
 import { extractSocial } from "./ladders/social";
@@ -27,6 +29,7 @@ export type { ExtractionOptions } from "./context";
 export type { ModuleExtraction } from "./module";
 export { ReadingGaps } from "./limits";
 export { withPlainLimitations } from "./stored-limitations";
+export { addressOf, readerKind, READERS } from "./readers";
 export { fetchYouTubeOEmbed, type YouTubeModelExtraction, type YouTubeOEmbedResponse } from "./ladders/youtube";
 
 export class SourceExtractor {
@@ -61,11 +64,41 @@ export class SourceExtractor {
     const assetStore = request.assetStore ?? this.assetStore;
 
     if (request.uploadBytes) {
-      return extractUpload(ctx, sourceText, kind, request.uploadBytes, request.provider, assetStore, now);
+      const file = request.uploadBytes;
+      // A file a reader knows (a notebook, a code file, a BibTeX file) is read by it; anything else by its type.
+      const reader = fileReader(file.contentType.split(";")[0].trim().toLowerCase(), file.filename);
+      if (reader?.readFile) {
+        const read = await reader.readFile({ ...this.readInput(ctx, request, sourceText, kind, assetStore, now, 0), file }).catch(() => undefined);
+        if (read) return read;
+      }
+      return extractUpload(ctx, sourceText, kind, file, request.provider, assetStore, now);
     }
 
     if (!sourceURL) {
       return textEnvelope(sourceText, kind === "pdf" ? "pdf" : kind, now());
+    }
+    return this.readLink(ctx, request, sourceText, sourceURL, kind, assetStore, now, 0);
+  }
+
+  /**
+   * One address, through the readers and then the ladders. `depth` counts links read for another source (a paper a
+   * BibTeX file names); past the first, the readers are not asked again, so nothing reads in a circle.
+   */
+  private async readLink(
+    ctx: LadderContext,
+    request: ExtractionRequest,
+    sourceText: string,
+    sourceURL: string,
+    kind: SourceKind,
+    assetStore: AssetStore | undefined,
+    now: () => string,
+    depth: number,
+  ): Promise<SourceEnvelope> {
+    const readers = depth < MAX_READER_DEPTH ? this.readInput(ctx, request, sourceText, kind, assetStore, now, depth) : undefined;
+    const reader = readers ? linkReader(sourceURL) : undefined;
+    if (readers && reader?.readLink) {
+      const read = await reader.readLink({ ...readers, url: sourceURL }).catch(() => undefined);
+      if (read) return read;
     }
 
     // arXiv abstract pages carry an abstract, but the paper itself is one hop
@@ -95,9 +128,40 @@ export class SourceExtractor {
     if (kind === "pdf") {
       return extractPDF(ctx, sourceText, sourceURL, request.fetchImpl, assetStore, now);
     }
-    return extractWeb(ctx, sourceText, sourceURL, kind, request.provider, request.fetchImpl, assetStore, now);
+    return extractWeb(ctx, sourceText, sourceURL, kind, request.provider, request.fetchImpl, assetStore, now, readers);
+  }
+
+  /** What a reader is handed: the request's own fetch (every address checked), and the way to read further links. */
+  private readInput(
+    ctx: LadderContext,
+    request: ExtractionRequest,
+    sourceText: string,
+    kind: SourceKind,
+    assetStore: AssetStore | undefined,
+    now: () => string,
+    depth: number,
+  ): ReadInput {
+    const fetcher = request.fetchImpl ?? defaultFetch;
+    return {
+      ctx,
+      sourceText,
+      kind,
+      fetch: fetcher,
+      ...(request.provider ? { provider: request.provider } : {}),
+      ...(assetStore ? { assetStore } : {}),
+      now,
+      readLink: (url, asKind) => {
+        const next = normalizeURL(url);
+        if (!next) return Promise.reject(new Error(`Not a web address: ${url}`));
+        return this.readLink(ctx, request, "", next, inferKind(asKind ?? "web", next), assetStore, now, depth + 1);
+      },
+      readPDF: (url) => extractPDF(ctx, "", url, fetcher, assetStore, now),
+    };
   }
 }
+
+/** Readers are asked for a source and for the links it names, not for links those name in turn. */
+const MAX_READER_DEPTH = 2;
 
 export function createSourceExtractor(options: ExtractionOptions = {}): SourceExtractor {
   return new SourceExtractor(options);

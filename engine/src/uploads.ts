@@ -32,6 +32,7 @@ export const UPLOAD_TYPES: readonly UploadType[] = [
   { contentType: "text/*", extensions: ["txt", "md", "markdown", "csv", "tsv"], group: "docs" },
   { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", extensions: ["xlsx"], group: "spreadsheets" },
   { contentType: "application/vnd.ms-excel", extensions: ["xls"], group: "spreadsheets" },
+  { contentType: "application/x-bibtex", extensions: ["bib"], group: "papers" },
   { contentType: "image/*", extensions: ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif"], group: "images" },
   { contentType: "audio/*", extensions: ["mp3", "m4a", "wav", "aac", "ogg", "flac"], group: "audio", inFolder: false },
   { contentType: "video/*", extensions: ["mp4", "mov", "m4v", "webm"], group: "video", inFolder: false },

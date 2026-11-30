@@ -56,6 +56,8 @@ export interface ExtractionOptions {
   browser?: BrowserBindingLike;
   /** Jina Reader API key enabling the reader-service escalation tier; without it the tier is skipped (its anonymous tier bot-blocks Workers IPs). */
   jinaApiKey?: string;
+  /** A contact email open paper services ask callers for (Unpaywall); without it a generic one is sent. */
+  contactEmail?: string;
 }
 
 export interface ResolvedExtractionOptions {
@@ -69,6 +71,7 @@ export interface ResolvedExtractionOptions {
   sidecarToken?: string;
   browser?: BrowserBindingLike;
   jinaApiKey?: string;
+  contactEmail?: string;
 }
 
 export function resolveExtractionOptions(options: ExtractionOptions = {}): ResolvedExtractionOptions {
@@ -83,6 +86,7 @@ export function resolveExtractionOptions(options: ExtractionOptions = {}): Resol
     sidecarToken: options.sidecarToken,
     browser: options.browser,
     jinaApiKey: options.jinaApiKey,
+    ...(options.contactEmail ? { contactEmail: options.contactEmail } : {}),
   };
 }
 

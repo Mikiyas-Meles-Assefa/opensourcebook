@@ -13,6 +13,7 @@ import { fetchHTML } from "../html";
 import { isOfficeContentType, isPlainDataContentType, officeSourceKind, webSourceKind } from "../kinds";
 import type { ModuleExtraction } from "../module";
 import { extractPDF } from "./pdf";
+import { servedReaders, type ReadInput } from "../readers";
 
 /**
  * Content-type probe for kind routing. HEAD is unreliable in the wild
@@ -38,6 +39,8 @@ export async function extractWeb(
   fetchImpl: FetchLike | undefined,
   assetStore: AssetStore | undefined,
   now: () => string,
+  /** When given, a reader that reads what this address serves (a feed, a notebook, a code file) reads it first. */
+  readers?: ReadInput,
 ): Promise<SourceEnvelope> {
   const fetcher = fetchImpl ?? defaultFetch;
   const suppliedText = sourceText.length > 0;
@@ -46,6 +49,12 @@ export async function extractWeb(
   // The same probe routes direct image/audio/office links to their modules.
   // HEAD is unreliable in the wild (405s, silent CDNs), so it GET-falls back.
   const probedType = await probeContentType(ctx, sourceURL, fetcher);
+  if (readers) {
+    for (const reader of servedReaders(probedType, sourceURL)) {
+      const read = await reader.readLink?.({ ...readers, url: sourceURL }).catch(() => undefined);
+      if (read) return read;
+    }
+  }
   if (probedType.includes("application/pdf")) {
     return extractPDF(ctx, sourceText, sourceURL, fetcher, assetStore, now);
   }

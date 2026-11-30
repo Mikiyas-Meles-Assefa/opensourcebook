@@ -110,6 +110,7 @@ export function depsForEnv(env: WorkerEnv): EngineDeps | undefined {
     ...(env.YTDLP_SIDECAR_TOKEN ? { sidecarToken: env.YTDLP_SIDECAR_TOKEN } : {}),
     ...(env.JINA_API_KEY ? { jinaApiKey: env.JINA_API_KEY } : {}),
     ...(env.BROWSER ? { browser: browserLauncherFor(env.BROWSER) } : {}),
+    ...(env.PAPERS_CONTACT_EMAIL ? { contactEmail: env.PAPERS_CONTACT_EMAIL } : {}),
   });
   const openAlex = () =>
     createOpenAlexProvider({

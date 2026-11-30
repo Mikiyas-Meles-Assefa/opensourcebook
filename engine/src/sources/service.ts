@@ -16,6 +16,7 @@
  */
 import { normalizeURL } from "../extract/html";
 import { inferKind, isTextFile } from "../extract/kinds";
+import { addressOf, readerFileKind, readerKind } from "../extract/readers";
 import { MAX_SOURCE_CHARS, textEnvelope } from "../extract/context";
 import { isHTTPURL, sha256Hex } from "../net";
 import type { StudioRepositories } from "../studio/repositories";
@@ -263,9 +264,11 @@ export class SourceService {
 
     const rawURL = input.url?.trim();
     if (rawURL) {
-      const url = isHTTPURL(rawURL) ? normalizeURL(rawURL) : undefined;
-      if (!url) throw new SourceInputError("invalid_source_url", "url must be an absolute HTTP(S) URL");
-      return { contentHash: `url:${await sha256Hex(url)}`, kind: inferKind(input.kind ?? "web", url), url, origin: "link" };
+      // A DOI, an arXiv id or a Zotero item link is added as the address it is read from.
+      const address = addressOf(rawURL) ?? rawURL;
+      const url = isHTTPURL(address) ? normalizeURL(address) : undefined;
+      if (!url) throw new SourceInputError("invalid_source_url", "url must be an absolute HTTP(S) URL, a DOI, an arXiv id or a Zotero item link");
+      return { contentHash: `url:${await sha256Hex(url)}`, kind: inferKind(input.kind ?? readerKind(url) ?? "web", url), url, origin: "link" };
     }
 
     const text = input.text?.trim();
@@ -288,7 +291,8 @@ export interface ExtractOptions {
 
 /** The kind of source a file is, from its type and name, unless one was asked for. */
 export function fileKind(contentType: string, filename: string | undefined, asked?: SourceKind): SourceKind {
-  return contentType === "application/pdf" ? "pdf" : (asked ?? (isTextFile(contentType, filename) ? "text" : "unknown"));
+  if (contentType === "application/pdf") return "pdf";
+  return asked ?? readerFileKind(contentType, filename) ?? (isTextFile(contentType, filename) ? "text" : "unknown");
 }
 
 /** The type a linked folder's file is read as, by its name (the same list uploads are checked against). */
