@@ -144,14 +144,19 @@ test("knowledge.ts points to design-from-idea.md, with its parts and when to ope
     assert.ok(notGiven(video, { features: flags }).includes(DESIGN_FROM_IDEA_PAGE), "listed among the files to open");
   }
 
-  // ON: a short pointer that says when to open it and what is in it.
+  // ON: its few essentials and a short pointer that says when to open it and what is in it.
   const textOn = knowledgeText(video, { style, open: false, features: { ideaDesign: true } });
   const pointer = textOn.slice(textOn.indexOf("## Designing from the idea"), textOn.indexOf("## Making an Open Sourcebook video"));
   assert.ok(pointer.startsWith("## Designing from the idea"));
   assert.match(pointer, /read_skill make-a-video references\/design-from-idea\.md/);
   assert.match(pointer, /Open it while planning, before about_video and the first beat/);
+  // The essentials an agent acts on without opening the page.
+  assert.match(pointer, /designPlan/);
+  assert.match(pointer, /parts really move/);
+  assert.match(pointer, /Rebuild what the sources cite/);
+  assert.match(pointer, /Cause, then effect/);
   assert.ok(pointer.includes(`Its parts: ${sectionsOf(doc).join("; ")}.`));
-  assert.ok(Buffer.byteLength(pointer) < 1_200, `the pointer stays short (${Buffer.byteLength(pointer)} bytes)`);
+  assert.ok(Buffer.byteLength(pointer) < 1_600, `the essentials and the pointer stay short (${Buffer.byteLength(pointer)} bytes)`);
 
   // OFF: no pointer section, via flags and via env.
   assert.ok(!knowledgeText(video, { style, open: false, features: { ideaDesign: false } }).includes("## Designing from the idea"));

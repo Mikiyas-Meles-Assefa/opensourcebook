@@ -1,0 +1,151 @@
+/**
+ * A style's toolkit (`design.world.toolkit`): what the style is built to draw and move, each a line and a snippet. The
+ * snippets build as written in their own style, the system prompt carries the video's style's toolkit whole and no
+ * other style's, the prompt stays within its budget, and about_video answers with the toolkit while the video is
+ * planned.
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { emptyToolbox } from "../engine/language/toolbox.ts";
+import { themeFrom } from "../engine/render/theme.ts";
+import { resolveWorld, toolkitStandsAlone, toolkitText, WORLD_TOOLKIT_BYTES } from "../engine/style/world.ts";
+import { closeRenderer } from "../pipeline/stages/scene.ts";
+import { useChrome } from "../src/chrome.ts";
+import { PROMPT_BYTES } from "../src/knowledge.ts";
+import { forVideo, systemPrompt } from "../src/prompt.ts";
+import { buildScene } from "../src/scene.ts";
+import { DEFAULT_LIMITS } from "../src/script.ts";
+import { allStyles, listStyles, styleFile } from "../src/styles.ts";
+import { callTool, emptyDraft, type ToolContext } from "../src/tools.ts";
+import { estimate, silentVoice } from "../src/voice.ts";
+
+useChrome();
+const folder = mkdtempSync(join(tmpdir(), "opensourcebook-style-toolkit-"));
+after(async () => {
+  await closeRenderer();
+  rmSync(folder, { recursive: true, force: true });
+});
+
+type Entry = { does: string; write: string };
+const toolkitOf = (style: string): Entry[] => themeFrom(style).design?.world?.toolkit ?? [];
+const withToolkit = allStyles().map((s) => s.id).filter((id) => toolkitOf(id).length);
+
+// A picture for snippets that show one, kept as the agent keeps one with save_image.
+const fixtures = new URL("./fixtures/", import.meta.url).pathname;
+const assets = { root: fixtures, files: { photo: "documentary-map.png" } };
+
+const request = (style: string) =>
+  ({ id: "tk", title: "How a valve works", brief: "", assumes: [], frame: { width: 1080, height: 1920 }, targetSeconds: 45, style, passages: [{ id: "p1", sourceId: "s", sourceTitle: "Notes", text: "A valve lets water one way." }], limits: DEFAULT_LIMITS }) as never;
+
+test("every style with a world offers a compact toolkit, each entry one line and a snippet", () => {
+  const worlds = allStyles().map((s) => s.id).filter((id) => (styleFile(id) as { design?: { world?: unknown } }).design?.world);
+  assert.ok(worlds.length >= 4, "the styles with worlds");
+  assert.deepEqual(withToolkit, worlds, "each style with a world says what it is built to draw and move");
+  for (const style of withToolkit) {
+    const entries = toolkitOf(style);
+    assert.ok(toolkitStandsAlone(entries[0]!.write), `${style}: the first snippet stands on its own`);
+    for (const e of entries) assert.ok(!e.does.includes("\n") && e.write.trim().length > 0, `${style}: ${e.does}`);
+    const bytes = Buffer.byteLength(toolkitText(themeFrom(style)));
+    assert.ok(bytes >= 600 && bytes <= WORLD_TOOLKIT_BYTES, `${style}'s toolkit is ${bytes} bytes`);
+  }
+});
+
+test("a toolkit that is not a list of one-line entries with snippets is refused", () => {
+  const world = structuredClone((styleFile("blueprint") as unknown as { design: { world: Record<string, unknown> } }).design.world);
+  const refused = (toolkit: unknown, why: RegExp) => assert.throws(() => resolveWorld({ ...world, toolkit }), why);
+  refused([], /at least one entry/);
+  refused([{ does: "x", write: "@0\nbox a" , extra: 1 }], /unknown setting/);
+  refused([{ does: "two\nlines", write: "@0\nbox a" }], /one line/);
+  refused([{ does: "x", write: " " }], /non-empty string/);
+  refused(Array.from({ length: 11 }, () => ({ does: "x", write: "@0\nbox a" })), /at most 10/);
+  refused(Array.from({ length: 4 }, () => ({ does: "x".repeat(200), write: "y".repeat(400) })), /keep the whole toolkit/);
+});
+
+// Each snippet builds as the agent would write it: one that stands alone as a scene, one that does not as a later keep
+// state of the last one that did. The narration is long enough for every spoken moment the snippets name.
+const narration = "First we look at the whole thing, then we take it apart piece by piece, measure the part that matters, and finally put every piece back where it belongs so you can see it working again from the start.";
+for (const style of withToolkit) {
+  test(`every snippet of the ${style} toolkit builds in its style`, async () => {
+    let ground = "";
+    for (const [i, e] of toolkitOf(style).entries()) {
+      let source = e.write;
+      if (toolkitStandsAlone(e.write)) ground = e.write;
+      else {
+        const last = Math.max(...[...ground.matchAll(/^@(\d+)/gm)].map((m) => Number(m[1])));
+        source = `${ground}\n@${last + 2} keep\n${e.write}`;
+      }
+      for (const m of source.matchAll(/@(\d+)/g)) assert.ok(Number(m[1]) < narration.split(" ").length);
+      const scene = { id: "s1", narration, onScreenText: [], visual: e.does, cites: [] };
+      const built = await buildScene({ title: "t", idea: e.does, brief: "", style, frame: { width: 1080, height: 1920 }, scene, timing: estimate(narration), toolbox: emptyToolbox(), assets }, `${source}\n`, join(folder, style, String(i)));
+      assert.deepEqual(built.problems, [], `${style} toolkit ${i} (${e.does}):\n${source}`);
+      assert.equal(built.ok, true);
+    }
+  });
+}
+
+test("the system prompt carries the video's style's toolkit whole, and no other style's", () => {
+  for (const { id: style } of allStyles()) {
+    const prompt = systemPrompt("files", [], { video: forVideo(request(style), style), style, open: false });
+    const own = toolkitText(themeFrom(style));
+    if (own) {
+      assert.ok(prompt.includes(`## Your style's toolkit\n\nWhat this video's style, ${style}, is built to draw and move`), style);
+      assert.ok(prompt.includes(own), `${style}'s toolkit is given whole`);
+      assert.ok(prompt.trimEnd().endsWith(own), `${style}'s toolkit comes last, nearest the work`);
+    } else assert.ok(!prompt.includes("## Your style's toolkit"), `${style} has no toolkit to give`);
+    for (const other of withToolkit.filter((s) => s !== style)) {
+      for (const e of toolkitOf(other)) assert.ok(!prompt.includes(e.does), `${style}'s prompt carries ${other}'s "${e.does}"`);
+    }
+  }
+  // With worlds switched off there is no toolkit to give.
+  const off = systemPrompt("files", [], { video: forVideo(request("blueprint"), "blueprint"), style: "blueprint", open: false, features: { styleWorlds: false } });
+  assert.ok(!off.includes("## Your style's toolkit"));
+});
+
+test("with the largest toolkit, every style's system prompt stays within the prompt budget", () => {
+  for (const { id: style } of allStyles()) {
+    for (const [access, beside] of [[undefined, false], ["files", false], ["full", false], ["full", true]] as const) {
+      const prompt = systemPrompt(access, [], { video: forVideo(request(style), style), style, open: false }, beside);
+      assert.ok(Buffer.byteLength(prompt) <= PROMPT_BYTES, `${style}/${access}/${beside}: ${Buffer.byteLength(prompt)} bytes`);
+    }
+  }
+});
+
+function context(style: string): ToolContext {
+  const ctx: ToolContext = {
+    request: request(style),
+    draft: emptyDraft(),
+    folder,
+    styles: listStyles(),
+    voice: silentVoice(),
+    step: () => undefined,
+    save: () => writeFileSync(join(folder, "draft.json"), JSON.stringify(ctx.draft)),
+  };
+  return ctx;
+}
+
+test("about_video answers first with the toolkit of the video's style while it is planned, and of the style picked", async () => {
+  const set = await callTool("about_video", { idea: "A valve lets water only one way." }, context("blueprint"));
+  assert.equal(set.isError, undefined, set.text);
+  assert.ok(set.text.startsWith("The blueprint style's toolkit:"), set.text.slice(0, 200));
+  assert.ok(set.text.includes(toolkitText(themeFrom("blueprint"))));
+
+  const ctx = context("auto");
+  const picked = await callTool("about_video", { style: "whiteboard" }, ctx);
+  assert.ok(picked.text.startsWith("The whiteboard style's toolkit:"), picked.text.slice(0, 200));
+  assert.ok(picked.text.includes(toolkitText(themeFrom("whiteboard"))));
+  for (const e of toolkitOf("blueprint")) assert.ok(!picked.text.includes(e.does));
+
+  // Once beats are written, saying the idea again does not repeat it; picking another style does.
+  ctx.draft.script!.scenes.push({ id: "b1", narration: "one", onScreenText: [], visual: "", cites: [] });
+  const again = await callTool("about_video", { idea: "A valve lets water only one way." }, ctx);
+  assert.ok(!again.text.includes("style's toolkit"));
+  const other = await callTool("about_video", { style: "flat" }, ctx);
+  assert.ok(other.text.startsWith("The flat style's toolkit:"));
+
+  // A style with no toolkit says nothing of one.
+  const plain = await callTool("about_video", { idea: "A valve lets water only one way." }, context("ink"));
+  assert.ok(!plain.text.includes("style's toolkit"));
+});

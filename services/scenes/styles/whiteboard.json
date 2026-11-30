@@ -309,6 +309,28 @@
       "rotate": 1.5
     },
     "world": {
+      "toolkit": [
+        {
+          "does": "The video is one board: each beat draws on new ground beside the last while earlier beats stay, and it never cuts. Inside a beat, write on a board of its own and the camera follows the writing to empty ground.",
+          "write": "@0\nboard b w=2 h=2 follow=writing\n  circle sun \"cause\" at=25,25\n@5 keep\ncircle fx \"effect\" into=b at=75,75\narrow sun -> fx"
+        },
+        {
+          "does": "Go back to an earlier drawing, then pull back over the whole board.",
+          "write": "camera sun frames=30\n@12 keep\ncamera b"
+        },
+        {
+          "does": "Grow a new idea out of the one it comes from; turn one drawing into another.",
+          "write": "box idea \"result\" into=b at=75,25\ndo growFrom idea from=sun\n@12 keep\ndo morph sun.shape to=fx.shape frames=30"
+        },
+        {
+          "does": "Draw a figure by hand, stroke by stroke, with a pen.",
+          "write": "do inkDraw fx frames=30 pen=1"
+        },
+        {
+          "does": "Correct a drawing: wipe it and draw its replacement in the same place.",
+          "write": "@0\nboard b w=1 h=1\n  circle old at=50,40 w=300 h=300\n@4 keep\nbox new into=b at=50,40 w=300 h=300\ndo eraseAndRedraw old into=new frames=30"
+        }
+      ],
       "space": "canvas",
       "transition": {
         "mode": "continuous",

@@ -104,8 +104,16 @@ export type WorldCompose = {
   notes?: string[];
 };
 
+// What a style is built to draw and move, as the agent will copy it: each entry is one line saying what the move does
+// and a snippet of the scene language that builds as written. A snippet that opens with no state of its own (`@N`, a
+// `program` or a `backdrop` line) builds on the last snippet that did, as a later keep state.
+export type WorldToolkitEntry = { does: string; write: string };
+// Kept small, because the whole of the current style's toolkit is given to the agent in every turn's instructions.
+export const WORLD_TOOLKIT_BYTES = 1_400;
+
 export type StyleWorld = {
   backdrop?: AmbientBackdrop;
+  toolkit?: WorldToolkitEntry[];
   // Defaults for registered drawing kinds; authored node data always wins.
   kindDefaults?: Record<string, Record<string, string | number | boolean>>;
   compose?: WorldCompose;
@@ -197,7 +205,7 @@ export function resolveWorld(
   palette?: Record<string, string>,
 ): StyleWorld {
   const raw = record("design.world", rawInput);
-  only("design.world", raw, [...WORLD_KEYS, "backdrop", "kindDefaults", "compose"]);
+  only("design.world", raw, [...WORLD_KEYS, "backdrop", "kindDefaults", "compose", "toolkit"]);
   for (const key of WORLD_KEYS) {
     if (raw[key] === undefined) throw new Error(`style design.world.${key} is missing`);
   }
@@ -378,7 +386,43 @@ export function resolveWorld(
     ...(raw.backdrop === undefined ? {} : { backdrop: parseBackdrop(raw.backdrop) }),
     ...(raw.kindDefaults === undefined ? {} : { kindDefaults }),
     ...(raw.compose === undefined ? {} : { compose: resolveCompose(raw.compose) }),
+    ...(raw.toolkit === undefined ? {} : { toolkit: resolveToolkit(raw.toolkit) }),
   };
+}
+
+function resolveToolkit(input: unknown): WorldToolkitEntry[] {
+  if (!Array.isArray(input) || input.length === 0) throw new Error("style design.world.toolkit must list at least one entry");
+  if (input.length > 10) throw new Error("style design.world.toolkit: at most 10 entries; keep the moves that matter most");
+  const out = input.map((item, i): WorldToolkitEntry => {
+    const where = `design.world.toolkit[${i}]`;
+    const raw = record(where, item);
+    only(where, raw, ["does", "write"]);
+    const text = (key: "does" | "write", max: number) => {
+      const v = raw[key];
+      if (typeof v !== "string" || !v.trim()) throw new Error(`style ${where}.${key} must be a non-empty string`);
+      if (v.length > max) throw new Error(`style ${where}.${key}: ${v.length} characters; keep it to ${max}`);
+      return v.trim();
+    };
+    const does = text("does", 240);
+    if (does.includes("\n")) throw new Error(`style ${where}.does must be one line`);
+    return { does, write: text("write", 600) };
+  });
+  const bytes = out.reduce((n, e) => n + Buffer.byteLength(e.does) + Buffer.byteLength(e.write), 0);
+  if (bytes > WORLD_TOOLKIT_BYTES) throw new Error(`style design.world.toolkit: ${bytes} bytes; keep the whole toolkit to ${WORLD_TOOLKIT_BYTES}`);
+  return out;
+}
+
+/** Whether a toolkit snippet stands on its own, or builds on the last one that did. */
+export const toolkitStandsAlone = (write: string): boolean => /^(@\d|program |backdrop )/.test(write);
+
+/**
+ * The style's toolkit as the agent reads it: each entry's line, then its snippet indented as code. "" when the style
+ * has none, or worlds are off.
+ */
+export function toolkitText(theme: Pick<Theme, "design"> | undefined, features?: Partial<FeatureFlags>, env?: FeatureEnv): string {
+  const entries = worldOf(theme, features, env)?.toolkit;
+  if (!entries?.length) return "";
+  return entries.map((e) => `${e.does}\n${e.write.split("\n").map((l) => `    ${l}`).join("\n")}`).join("\n\n");
 }
 
 function resolveCompose(input: unknown): WorldCompose {
