@@ -37,6 +37,8 @@ export type BuildOptions = {
   ctx: CompileContext;
   previous?: Handoff;
   transition?: Transition;
+  /** Whether this is the final scene of the video, so a continuous canvas world pulls back over the whole board at the end. */
+  final?: boolean;
   words?: string[]; // the spoken words, for programs that follow the voice
   assets?: Record<string, string>; // image names the scene may use; nothing else can become an image
   library?: LibraryEntry[];
@@ -2173,14 +2175,42 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     // a carried join; a drawn one lies across the cut anyway, like the style's own cut.
     const continuity = featureEnabled("continuity", featureFlags);
     const first = doc.states[0];
+    const isCanvasBoard = continuity && world?.space === "canvas" && world.transition.mode === "continuous";
+    const connectorColor = ctx.theme.colors.pencil ?? ctx.theme.colors.muted ?? ctx.theme.colors.ink;
     const own: Transition | undefined = continuity ? opts.transition ?? (first?.carry ? { mode: "carry", frames: Number(first.attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
     const compiledDoc = featureEnabled("autoCamera", featureFlags) ? planAutoCamera(sceneDoc, kitCtx, cameraStyleOf(world)) : sceneDoc;
     const settled = pin(settle(compile(compiledDoc, kitCtx)), pins, ctx);
     const joined = !own && opts.previous && world?.transition && !first?.carry ? worldJoin(world.transition, { previous: opts.previous, scene: settled, carryFrames: ctx.theme.moveFrames * 2 }) : undefined;
-    const seamless = own ?? (joined?.seamless && continuity && !first?.cut ? joined.seamless : undefined);
+    const seamlessBase = own ?? (joined?.seamless && continuity && !first?.cut ? joined.seamless : undefined);
+    const seamless: Transition | undefined = seamlessBase && isCanvasBoard && seamlessBase.mode === "continuous" && opts.previous
+      ? {
+          ...seamlessBase,
+          board: {
+            frames: seamlessBase.frames,
+            direction: seamlessBase.direction ?? world.transition.direction,
+            endPullback: Boolean(opts.final && world.camera.endPullback !== false),
+            pullbackMoveFrames: world.camera.moveFrames,
+            pullbackHoldFrames: world.camera.holdFrames,
+            ...(connectorColor ? { connectorColor } : {}),
+            ...(typeof seamlessBase.board === "object" ? seamlessBase.board : {}),
+          },
+        }
+      : seamlessBase;
     const carried = carry(settled, opts.previous, seamless ?? { mode: "cut" }, featureFlags);
-    const scene: ContinuousScene = !seamless && joined?.drawn ? { ...carried, transition: joined.drawn } : carried;
-    const transition: ClipTransition | undefined = seamless ? scene.transition ?? seamless : joined?.drawn;
+    const withBoard: ContinuousScene = isCanvasBoard && !opts.previous && !carried.board
+      ? {
+          ...carried,
+          board: {
+            index: 0,
+            origin: [0, 0],
+            previous: [],
+            ...(world.transition.direction ? { direction: world.transition.direction } : {}),
+            ...(connectorColor ? { connectorColor } : {}),
+          },
+        }
+      : carried;
+    const scene: ContinuousScene = !seamless && joined?.drawn ? { ...withBoard, transition: joined.drawn } : withBoard;
+    const transition: ClipTransition | undefined = seamless ? scene.transition : joined?.drawn;
     if (heldAt.length) scene.held = heldAt;
     const fonts = keyOf(opts.measure);
     if (fonts) scene.measure = fonts;

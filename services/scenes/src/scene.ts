@@ -1,4 +1,5 @@
-import { handoff, type Handoff, type Transition } from "../engine/language/continuity.ts";
+import { handoff, type ContinuousScene, type Handoff, type Transition } from "../engine/language/continuity.ts";
+import { evaluate } from "../engine/core/evaluate.ts";
 import type { ClipTransition } from "../engine/motion/transitions.ts";
 /**
  * One scene of an Open Sourcebook video, built and read the way the scene stage builds and reads a section: each scene of
@@ -51,6 +52,8 @@ export interface Hold {
 export interface SceneContext {
   previous?: Handoff;
   transition?: Transition;
+  /** Whether this is the final scene of the video (triggers whole-board overview pullback on continuous canvas worlds). */
+  final?: boolean;
   title: string;
   idea: string;
   brief: string;
@@ -88,6 +91,7 @@ export function sceneJob(c: SceneContext, folder: string): Job {
   const opts = sceneBuildOptions(p, c.assets?.files ?? {}, c.toolbox ?? emptyToolbox(), c.features);
   opts.previous = c.previous;
   opts.transition = c.transition;
+  opts.final = c.final;
   return { p, range: { id: c.scene.id, firstWord: 0, lastWord: words.length - 1 }, carry: [], handoff: [], system: "", request: "", opts, folder, log: () => undefined };
 }
 
@@ -241,10 +245,18 @@ function measured(job: Job, scene: Scene, source: string): { kind: string; text:
   const fps = scene.fps;
   const { doc } = parse(plainMoments(source, job.opts), kitKinds());
   const starts = doc.states.map((s) => Math.max(0, when(s.at, job.opts.ctx)));
+  const cont = scene as ContinuousScene;
+  const travelEnd = cont.transition?.mode === "continuous" ? (cont.transition.frames ?? 0) : 0;
+  const hasBoard = Boolean(cont.board?.previous.length);
   // Every half second; a frame within two thirds of a second of a state's start is caught while things arrive and leave.
   for (let f = Math.round(fps / 2); f < scene.frames; f += Math.round(fps / 2)) {
-    const changing = starts.some((s) => f >= s && f - s < Math.round(fps * 0.67));
-    const findings = measureLayout(inventory(scene, f), scene.width, scene.height, read, changing, keptAt(scene, f)).filter((x: Finding) => x.severity >= 3);
+    const inTravel = travelEnd > 0 && f <= travelEnd;
+    const camZoom = hasBoard ? Number(evaluate(scene, f).find((n) => n.id === "camera")?.props.zoom ?? 1) : 1;
+    const inOverview = hasBoard && camZoom < 0.95;
+    const changing = inTravel || starts.some((s) => f >= s && f - s < Math.round(fps * 0.67));
+    const findings = measureLayout(inventory(scene, f), scene.width, scene.height, read, changing, keptAt(scene, f))
+      .filter((x: Finding) => x.severity >= 3)
+      .filter((x: Finding) => !(inTravel && x.kind === "off_frame") && !(inOverview && x.kind === "small_text"));
     for (const x of findings) out.set(x.kind, [...(out.get(x.kind) ?? []), `${sec(f, fps)}: ${x.note}`]);
   }
   return [...out].map(([kind, list]) => ({ kind, text: `${label[kind] ?? kind} at ${list.length} of the half-second checks, first at ${list[0]}${list.length > 1 ? `; last at ${list.at(-1)}` : ""}` }));
@@ -266,7 +278,12 @@ function craft(job: Job, source: string, scene: Scene, fill: { largest: number; 
   const picked = moments(job, scene, source).filter((m) => m.why === "settled");
   const crowded: string[] = [];
   const shown = new Map<string, { text: string; from: number; to: number }>();
+  const cont = scene as ContinuousScene;
+  const travelEnd = cont.transition?.mode === "continuous" ? (cont.transition.frames ?? 0) : 0;
+  const hasBoard = Boolean(cont.board?.previous.length);
   for (const m of picked) {
+    if (travelEnd > 0 && m.frame <= travelEnd) continue;
+    if (hasBoard && Number(evaluate(scene, m.frame).find((n) => n.id === "camera")?.props.zoom ?? 1) < 0.95) continue;
     const things = inventory(scene, m.frame).filter((t) => t.opacity > 0.3);
     const words = wordsOnScreen(things);
     const count = words.join(" ").split(/\s+/).filter(Boolean).length;

@@ -197,7 +197,8 @@ export function sceneContext(ctx: ToolContext, id: string): SceneContext | undef
   if (!script || !scene || !timed) return undefined;
   const prevId = idx > 0 ? script.scenes[idx - 1]!.id : undefined;
   const previous = prevId && featureEnabled("continuity") ? ctx.draft.scenes[prevId]?.handoff : undefined;
-  return { title: script.title, idea: script.idea, brief: ctx.request.brief, style: styleOf(ctx), frame: ctx.request.frame, scene, timing: timed.timing, toolbox: (ctx.draft.toolbox ??= emptyToolbox()), assets: assetsOf(ctx), ...(previous ? { previous } : {}) };
+  const final = idx === script.scenes.length - 1 && (!ctx.draft.sceneCount || script.scenes.length >= ctx.draft.sceneCount);
+  return { title: script.title, idea: script.idea, brief: ctx.request.brief, style: styleOf(ctx), frame: ctx.request.frame, scene, timing: timed.timing, toolbox: (ctx.draft.toolbox ??= emptyToolbox()), assets: assetsOf(ctx), ...(previous ? { previous } : {}), ...(final ? { final } : {}) };
 }
 
 /** The kept pictures a scene can show, by name, as files in the job's folder. */
@@ -478,16 +479,17 @@ const writeBeat: Tool = {
       const handoffNotes: string[] = [];
       if (featureEnabled("continuity") && JSON.stringify(d.handoff ?? null) !== prevHandoff) {
         const pos = script.scenes.findIndex((s) => s.id === beatId);
+        const continuousBoard = Boolean(d.handoff?.board);
         if (pos >= 0) {
           const affected: string[] = [];
           for (const later of script.scenes.slice(pos + 1)) {
             const ld = ctx.draft.scenes[later.id];
-            if (ld?.source && /\bcarry\b/i.test(ld.source)) {
+            if (ld?.source && (continuousBoard || /\bcarry\b/i.test(ld.source))) {
               ld.built = false;
               affected.push(later.id);
             }
           }
-          if (affected.length) handoffNotes.push(`Downstream beat${affected.length === 1 ? "" : "s"} using carry (${affected.join(", ")}) should be rebuilt with write_beat to pick up the updated handoff.`);
+          if (affected.length) handoffNotes.push(`Downstream beat${affected.length === 1 ? "" : "s"} (${affected.join(", ")}) should be rebuilt with write_beat to pick up the updated handoff.`);
         }
       }
       ctx.save();
