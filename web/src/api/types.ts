@@ -619,6 +619,16 @@ export interface Measure {
 }
 
 /** A line of what a made thing says first, and a picture or its video for a frame. */
+/** A picture a project's source kept (GET /v1/projects/:id/pictures). */
+export interface ProjectPicture {
+  url: string;
+  kind: string;
+  sourceId: string;
+  width?: number;
+  height?: number;
+  caption?: string;
+}
+
 export interface Glimpse {
   text?: string;
   /** A picture, or a video and the moment of it to show (`atMs`, when its format knows one). */

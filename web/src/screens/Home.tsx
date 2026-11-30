@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import type { OutputSummary, PlanView, Project } from "../api/types";
+import type { OutputSummary, PlanView, Project, ProjectPicture } from "../api/types";
 import { useApi, useFormats } from "../app/context";
 import { ErrorNotice, LoadState } from "../app/Status";
 import { useLoad } from "../app/useLoad";
@@ -21,6 +21,8 @@ interface ProjectSummary {
   project: Project;
   /** The thing made in it whose face stands for it (projectFace.ts). */
   best?: OutputSummary;
+  /** With nothing made yet, the pictures its sources kept, for its face. */
+  pictures?: ProjectPicture[];
   sourceCount: number;
   madeCount: number;
   plans: PlanView[];
@@ -60,9 +62,11 @@ export function Home() {
         const relevant = planList.filter((p) => p.status === "running" || (p.status === "done" && p.counts.done < p.counts.total));
         const loadedPlans = await Promise.all(relevant.map((p) => client.getPlan(p.id).catch(() => undefined)));
         const best = bestMade(made.rows);
+        const pictures = best ? [] : await client.projectPictures(project.id).catch(() => []);
         return {
           project,
           ...(best ? { best } : {}),
+          ...(pictures.length ? { pictures } : {}),
           sourceCount,
           madeCount,
           plans: loadedPlans.filter((p): p is PlanView => p !== undefined),
@@ -154,7 +158,7 @@ export function Home() {
 function ProjectCard({ summary, onChange, onDeleted }: { summary: ProjectSummary; onChange: () => void; onDeleted: (said: string | undefined) => void }) {
   const client = useApi();
   const formats = useFormats();
-  const { project, best, sourceCount, madeCount, plans } = summary;
+  const { project, best, pictures, sourceCount, madeCount, plans } = summary;
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [title, setTitle] = useState(project.title);
@@ -207,7 +211,7 @@ function ProjectCard({ summary, onChange, onDeleted }: { summary: ProjectSummary
       <Link className="card pc" to={`/projects/${project.id}`}>
         <ProjectCardFace
           {...(best ? { best } : {})}
-          title={project.title}
+          {...(pictures ? { pictures } : {})}
           seed={project.id}
           formats={formats}
           example={project.settings.example !== undefined}

@@ -1,29 +1,32 @@
 import { useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router";
-import type { Glimpse } from "../api/types";
+import type { Glimpse, ProjectPicture } from "../api/types";
 import { useApi, useFormats } from "../app/context";
 import { ErrorNotice } from "../app/Status";
 import { useLoad } from "../app/useLoad";
 import type { FormatLike } from "../design/formatLook";
 import { GlimpseFace } from "../design/GlimpseFace";
 import { Icon } from "../design/Icon";
-import { initialOf, projectSlot } from "./projectFace";
+import { projectSlot } from "./projectFace";
+import { SourcePicture } from "../design/SourcePicture";
 import { EXAMPLES, exampleCounts, openExample, type Example, type ExampleBundle } from "./examples";
 
 /**
  * Shared picture area for project and example grid cards: the face of its best thing made (projectFace.ts), with the
- * Example tag on top when it is one. A project with nothing made yet shows its initial on a colour of its own.
+ * Example tag on top when it is one. A project with nothing made yet shows a good picture from its own sources when
+ * one has one, on a soft panel of a colour of its own that stays when none does.
  */
 export function ProjectCardFace({
   best,
-  title,
+  pictures,
   seed,
   formats,
   example,
 }: {
   best?: { type: string; glimpse?: Glimpse | undefined };
-  /** The project's title and something stable of its own (its id), for the face when nothing is made yet. */
-  title: string;
+  /** The pictures its sources kept, for when nothing is made yet. */
+  pictures?: readonly ProjectPicture[];
+  /** Something stable of the project's own (its id), for its colour when nothing is made yet. */
   seed: string;
   formats: readonly FormatLike[];
   /** Marks a finished example the person has not opened yet. */
@@ -37,8 +40,7 @@ export function ProjectCardFace({
         <GlimpseFace type={best.type} glimpse={best.glimpse} formats={formats} />
       ) : (
         <span className="face empty-face" style={tint} aria-hidden="true">
-          <span className="initial">{initialOf(title)}</span>
-          <Icon name="page" />
+          {pictures?.length ? <SourcePicture pictures={pictures} /> : null}
         </span>
       )}
       {example && (
@@ -114,7 +116,6 @@ function ExampleOf({ example, preloaded, filter }: { example: Example; preloaded
         <ProjectCardFace
           formats={formats}
           example
-          title={data.project.title}
           seed={example.name}
           {...(first ? { best: { type: first.type, glimpse: { text: first.title } } } : {})}
         />
