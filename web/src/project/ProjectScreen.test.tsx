@@ -1233,21 +1233,21 @@ test("a source read only by its title is marked, and the reader says what could 
   expect(within(gone).queryByRole("button", { name: "Week 3" })).not.toBeInTheDocument();
 });
 
-test("Open the file opens a link source's link, an uploaded source's own file, and is not offered for pasted text", async () => {
+test("Original opens a link source's link, an uploaded source's own file, and is not offered for pasted text", async () => {
   renderApp("/projects/p1?source=s1", routes(planView(), { "GET /v1/sources/:id": { source: { ...source, uploadId: "u1" }, extraction: { contentHash: "h", kind: "pdf", status: "ready", text: "A limit describes…", createdAt: now, updatedAt: now }, chunkCount: 1 } }));
   const uploaded = await screen.findByRole("region", { name: "Source" });
-  expect(await within(uploaded).findByRole("link", { name: "Open the file" })).toHaveAttribute("href", "/api/v1/sources/s1/file");
+  expect(await within(uploaded).findByRole("link", { name: "Open the original" })).toHaveAttribute("href", "/api/v1/sources/s1/file");
   cleanup();
 
   renderApp("/projects/p1?source=s1", routes(planView(), { "GET /v1/sources/:id": { source: { ...source, kind: "web", url: "https://example.org/limits" }, extraction: { contentHash: "h", kind: "web", status: "ready", text: "A limit describes…", createdAt: now, updatedAt: now }, chunkCount: 1 } }));
   const linked = await screen.findByRole("region", { name: "Source" });
-  expect(await within(linked).findByRole("link", { name: "Open the file" })).toHaveAttribute("href", "https://example.org/limits");
+  expect(await within(linked).findByRole("link", { name: "Open the original" })).toHaveAttribute("href", "https://example.org/limits");
   cleanup();
 
   renderApp("/projects/p1?source=s1", routes(planView(), { "GET /v1/sources/:id": { source: { ...source, kind: "text" }, extraction: { contentHash: "h", kind: "text", status: "ready", text: "A limit describes…", createdAt: now, updatedAt: now }, chunkCount: 1 } }));
   const pasted = await screen.findByRole("region", { name: "Source" });
   await within(pasted).findByText("A limit describes…");
-  expect(within(pasted).queryByRole("link", { name: "Open the file" })).not.toBeInTheDocument();
+  expect(within(pasted).queryByRole("link", { name: "Open the original" })).not.toBeInTheDocument();
 });
 
 test("an old cite link that names a page opens the source in its project, on its PDF at that page; cited words open its text", async () => {
@@ -1260,7 +1260,7 @@ test("an old cite link that names a page opens the source in its project, on its
   renderApp("/projects/p1?source=s1&at=0-7&page=4", routes(planView(), { "GET /v1/sources/:id": pdf }));
   const cited = await screen.findByRole("region", { name: "Source" });
   expect(await within(cited).findByText("A limit")).toHaveClass("spot");
-  await userEvent.click(within(cited).getByRole("button", { name: "PDF" }));
+  await userEvent.click(within(cited).getByRole("button", { name: "Page" }));
   expect(within(cited).getByTitle("Week 3, PDF")).toHaveAttribute("src", "/api/v1/sources/s1/file#page=4");
 });
 
@@ -1276,7 +1276,7 @@ test("a guide's cite of a page, and a figure's link to its source and page, open
   await userEvent.click(await within(playing).findByRole("button", { name: /^Source 1:/ }));
   const reader = await screen.findByRole("region", { name: "Source" });
   expect(await within(reader).findByTitle("Week 3, PDF")).toHaveAttribute("src", "/api/v1/sources/s1/file#page=3");
-  expect(within(reader).getByRole("button", { name: "PDF" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(reader).getByRole("button", { name: "Page" })).toHaveAttribute("aria-pressed", "true");
   cleanup();
 
   // A figure links to its source by `citeLink(sourceId, undefined, { page })`.
@@ -2235,9 +2235,9 @@ test("the project menu deletes the project after the same question the Home card
   expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
 });
 
-test("Download the file is the label for an uploaded source the engine sends as a download", async () => {
+test("Download the original is the label for an uploaded source the engine sends as a download", async () => {
   renderApp("/projects/p1?source=s1", routes(planView(), { "GET /v1/sources/:id": { source: { ...source, kind: "text", uploadId: "u1" }, extraction: { contentHash: "h", kind: "text", status: "ready", text: "A limit describes…", createdAt: now, updatedAt: now }, chunkCount: 1 } }));
   const reader = await screen.findByRole("region", { name: "Source" });
-  expect(await within(reader).findByRole("link", { name: "Download the file" })).toHaveAttribute("href", "/api/v1/sources/s1/file");
-  expect(within(reader).queryByRole("link", { name: "Open the file" })).not.toBeInTheDocument();
+  expect(await within(reader).findByRole("link", { name: "Download the original" })).toHaveAttribute("href", "/api/v1/sources/s1/file");
+  expect(within(reader).queryByRole("link", { name: "Open the original" })).not.toBeInTheDocument();
 });
