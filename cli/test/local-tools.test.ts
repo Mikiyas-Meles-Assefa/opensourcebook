@@ -25,7 +25,7 @@ function tools(c: { bin: string; home: string }, run: Runner, extra: Partial<Con
 }
 
 const ran = (stdout: string, code = 0): Ran => ({ code, stdout, stderr: "" });
-const name = (path: string) => path.split("/").pop()!;
+const name = (path: string) => path.split(/[/\\]/).pop()!;
 
 async function rejects(work: Promise<unknown>, status: number, message: RegExp) {
   await assert.rejects(work, (error: unknown) => error instanceof ToolError && error.status === status && message.test(error.message));
