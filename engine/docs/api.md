@@ -1808,7 +1808,9 @@ what to do in plain words. `styles` is how many it has. The preview route
 passes on the picture the maker's own service makes (a real frame of a
 small sample scene in that style); clients cannot reach that service or
 hold its token. The `preview` of each `style` option in `GET /v1/formats`
-is this route.
+is this route, with `?v=<key>` when the service sends the style's picture
+key, so a style whose look changed has a new address and no client shows
+its old picture.
 
 ### Who watches it, and how long it took (Nov 22, 2026)
 

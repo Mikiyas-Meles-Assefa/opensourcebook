@@ -182,7 +182,10 @@ export function createScenesMaker(options: ScenesMakerOptions): VideoMaker<Scene
 
 // The styles to choose from: those the service offers. One it keeps but does not offer still makes an item that names it.
 function stylesOf(status: ScenesStatus | undefined): VideoMakerStyle[] {
-  return (status?.styles ?? []).filter((style) => style.offered).map(({ offered: _offered, ...style }) => ({ ...style, preview: `/v1/video-makers/${SCENES_MAKER_ID}/styles/${encodeURIComponent(style.id)}/preview` }));
+  // The picture's key goes on its address, so a style whose look changed is a new address no client has kept.
+  return (status?.styles ?? [])
+    .filter((style) => style.offered)
+    .map(({ offered: _offered, picture, ...style }) => ({ ...style, preview: `/v1/video-makers/${SCENES_MAKER_ID}/styles/${encodeURIComponent(style.id)}/preview${picture ? `?v=${picture}` : ""}` }));
 }
 
 /** What stops an item from being made now, from what the service last said. Nothing heard yet: nothing said. */

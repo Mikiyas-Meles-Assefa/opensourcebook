@@ -46,6 +46,8 @@ export interface ScenesStyle {
    * it (an older plan's), and is left out of every list a person or an agent picks from.
    */
   offered: boolean;
+  /** The key of its picture: changes whenever what draws the picture changes. Left out by an older service. */
+  picture?: string;
 }
 
 export interface ScenesStatus {
@@ -521,7 +523,14 @@ function readStatus(body: Record<string, unknown>): ScenesStatus {
   const styles = (Array.isArray(body.styles) ? body.styles : [])
     .filter(isRecord)
     .filter((style) => typeof style.id === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(style.id))
-    .map((style) => ({ id: style.id as string, label: text(style.label) ?? (style.id as string), description: text(style.description) ?? "", offered: style.offered !== false }))
+    .map((style) => ({
+      id: style.id as string,
+      label: text(style.label) ?? (style.id as string),
+      description: text(style.description) ?? "",
+      offered: style.offered !== false,
+      // Only a plain hex key: it goes on an address.
+      ...(typeof style.picture === "string" && /^[0-9a-f]{8,64}$/.test(style.picture) ? { picture: style.picture } : {}),
+    }))
     .filter((style) => style.description);
   const speed: Record<string, ScenesSpeed> = {};
   if (isRecord(body.speed)) {

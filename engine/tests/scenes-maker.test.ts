@@ -433,7 +433,7 @@ describe("scenes maker: what it says before Start, and its settings", () => {
     expect(t.maker.description).toContain("Works only on this computer, with Open Sourcebook's scene maker and your agent running.");
     expect(t.maker.styles().map((style) => [style.id, style.preview])).toEqual([
       ["chalkboard", "/v1/video-makers/scenes/styles/chalkboard/preview"],
-      ["blueprint", "/v1/video-makers/scenes/styles/blueprint/preview"],
+      ["blueprint", "/v1/video-makers/scenes/styles/blueprint/preview?v=0123456789abcdef"],
     ]);
     // Only offered styles are choices: the service's kept-but-not-offered one is not among them.
     const choices = new FormatRegistry().register(videoDefinitionFor(t.makers)).descriptor("video")!.settings.find((field) => field.key === "style")!;
@@ -551,6 +551,8 @@ describe("scenes maker: routes and wiring", () => {
     expect(picture.status).toBe(200);
     expect(picture.headers.get("content-type")).toBe("image/jpeg");
     expect(new Uint8Array(await picture.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    // The address with its picture's key is the same picture.
+    expect((await handleRequest(authed("/v1/video-makers/scenes/styles/blueprint/preview?v=0123456789abcdef"), engine.deps)).status).toBe(200);
     expect((await handleRequest(authed("/v1/video-makers/scenes/styles/nope/preview"), engine.deps)).status).toBe(404);
     expect((await handleRequest(new Request("https://engine.test/v1/video-makers"), engine.deps)).status).toBe(401);
 

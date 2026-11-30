@@ -10,7 +10,7 @@ import type { FetchLike } from "../../src/types/provider";
 
 export interface FakeScenesOptions {
   token?: string;
-  styles?: Array<{ id: string; label: string; description: string; offered?: boolean }>;
+  styles?: Array<{ id: string; label: string; description: string; offered?: boolean; picture?: string }>;
   agent?: { reachable: boolean; id?: string; label?: string; model?: string; effort?: string; problem?: string };
   /** Scenes in a script, at most one per passage. */
   scenes?: number;
@@ -77,7 +77,8 @@ export class FakeScenesService {
     this.options = {
       styles: [
         { id: "chalkboard", label: "Chalkboard", description: "White chalk lines on a dark green board, one warm accent." },
-        { id: "blueprint", label: "Blueprint", description: "Thin white technical lines on deep blue paper." },
+        // With its picture's key, as the service sends it: the key goes on the picture's address.
+        { id: "blueprint", label: "Blueprint", description: "Thin white technical lines on deep blue paper.", picture: "0123456789abcdef" },
         // Kept by the service but not offered: an older item may name it, and nothing lists it to choose.
         { id: "neon", label: "Neon", description: "Glowing lines on a dark night.", offered: false },
       ],
