@@ -5,6 +5,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 ## 2026-12-01
 
 - Settings › Updates can start Update and restart from its own row, and a copy that cannot update itself says why with a Check again button.
+- Settings › Voice shows each voice service as a card with what it needs and whether it is set up, and a long voice list shows five at a time and can be narrowed by language.
 
 ## 2026-11-30
 
