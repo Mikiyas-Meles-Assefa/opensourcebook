@@ -1,11 +1,11 @@
 /**
- * A minimal ZIP reader shared by the readers of zipped files: Office
- * documents (`office.ts`) and downloaded code archives (`formats/github.ts`).
- * Store and raw-deflate entries only; zip-bomb guards on the entry count and
- * each entry's inflated size.
+ * A minimal ZIP reader shared by the readers of zipped files: Word, PowerPoint
+ * and Excel files (`office.ts`), EPUB books (`epub.ts`) and downloaded code
+ * archives (`readers/github.ts`). Store and raw-deflate entries only; zip-bomb
+ * guards on the entry count and each entry's inflated size.
  */
 /** Zip-bomb guards: absurd member counts or inflated entry sizes are rejected. */
-export const MAX_ZIP_ENTRIES = 2_048;
+export const MAX_ZIP_ENTRIES = 4_096;
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 const ZIP_LOCAL_HEADER = 0x04034b50;
 const ZIP_CENTRAL_HEADER = 0x02014b50;
@@ -65,6 +65,19 @@ export function hasZipMagic(data: Uint8Array): boolean {
 export interface ZipReader {
   data: Uint8Array;
   entries: ZipEntry[];
+}
+
+/** The archive's entries, or undefined when it is not a whole ZIP archive. */
+export function openZip(data: Uint8Array): ZipReader | undefined {
+  if (!hasZipMagic(data)) return undefined;
+  const entries = readCentralDirectory(data);
+  return entries ? { data, entries } : undefined;
+}
+
+/** An entry's bytes by its name, or undefined when it is not there or cannot be read. */
+export async function readZipBytes(zip: ZipReader, name: string): Promise<Uint8Array | undefined> {
+  const entry = zip.entries.find((candidate) => candidate.name === name);
+  return entry ? inflateEntry(zip.data, entry) : undefined;
 }
 
 export function readCentralDirectory(data: Uint8Array, maxEntries = MAX_ZIP_ENTRIES): ZipEntry[] | undefined {

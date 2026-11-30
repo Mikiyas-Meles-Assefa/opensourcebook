@@ -11,6 +11,7 @@ const MAX_ROWS_PER_SHEET = 500;
 export type { ModuleExtraction } from "./module";
 import { ReadingGaps, SOME_PICTURES_LEFT_OUT } from "./limits";
 import { decodeEntry, hasZipMagic, inflateEntry, readBodyWithCap, readCentralDirectory, readZipText, type ZipEntry, type ZipReader } from "./zip";
+import { hasCompoundMagic, readLegacyOffice, type LegacyFormat } from "./legacy-office";
 import type { ModuleExtraction } from "./module";
 
 export interface ExtractOfficeInput {
@@ -75,6 +76,8 @@ export async function extractOfficeModule(input: ExtractOfficeInput): Promise<Mo
     const sourceURL = input.url ? normalizeURL(input.url) : undefined;
     const data = await resolveOfficeBytes(input, sourceURL);
     if (!data) return undefined;
+    // An older Office file (.doc, .ppt, .xls), or a newer one protected with a password: a compound file, not a ZIP.
+    if (hasCompoundMagic(data)) return legacyOffice(data, input, sourceURL);
     const entries = readCentralDirectory(data);
     if (!entries) return undefined;
     const filename = input.filename ?? (sourceURL ? urlBasename(sourceURL) : undefined);
@@ -124,6 +127,56 @@ export async function extractOfficeModule(input: ExtractOfficeInput): Promise<Mo
   }
 }
 
+const LEGACY_CONTENT_TYPES: Record<LegacyFormat, string> = {
+  doc: "application/msword",
+  ppt: "application/vnd.ms-powerpoint",
+  xls: "application/vnd.ms-excel",
+};
+
+/** What a file's type or name says it is among the older Office formats (a newer one's name means its older kin). */
+function legacyHint(contentType: string | undefined, filename: string | undefined): LegacyFormat | undefined {
+  const type = contentType?.toLowerCase() ?? "";
+  const name = filename?.toLowerCase() ?? "";
+  if (type.includes("msword") || type.includes("wordprocessingml") || /\.docx?$/.test(name)) return "doc";
+  if (type.includes("powerpoint") || type.includes("presentationml") || /\.pptx?$/.test(name)) return "ppt";
+  if (type.includes("ms-excel") || type.includes("spreadsheetml") || /\.xlsx?$/.test(name)) return "xls";
+  return undefined;
+}
+
+/** An older Office file read by ./legacy-office, or a plain line on what to do when it can't be. */
+function legacyOffice(data: Uint8Array, input: ExtractOfficeInput, sourceURL: string | undefined): ModuleExtraction {
+  const filename = input.filename ?? (sourceURL ? urlBasename(sourceURL) : undefined);
+  const read = readLegacyOffice(data, legacyHint(input.contentType, filename));
+  const gaps = new ReadingGaps();
+  const references = sourceURL ? { references: [{ url: sourceURL, domain: hostname(sourceURL), label: "source" as const }] } : {};
+  if (!read.ok) {
+    gaps.add(read.plain, read.note);
+    return {
+      ...(input.sourceText.trim() ? { text: input.sourceText.trim() } : {}),
+      ...(sourceURL ? { canonicalURL: sourceURL } : {}),
+      metadata: { extraction: "office-legacy-unread", ...(read.format ? { contentType: LEGACY_CONTENT_TYPES[read.format] } : {}) },
+      ...references,
+      accessLevel: "none",
+      depthCap: "saveOnly",
+      ...gaps.fields(),
+    };
+  }
+  for (const note of read.notes) gaps.note(note);
+  for (const line of read.gaps) gaps.add(line, line);
+  const extractedText = cleanOfficeText(read.text);
+  const text = [input.sourceText.trim(), extractedText].filter(Boolean).join("\n\n").slice(0, input.maxTextChars);
+  return {
+    text,
+    ...(sourceURL ? { canonicalURL: sourceURL } : {}),
+    excerpt: extractedText.slice(0, 500),
+    metadata: { extraction: `office-${read.format}`, contentType: LEGACY_CONTENT_TYPES[read.format], ...read.counts },
+    ...references,
+    accessLevel: "full",
+    depthCap: depthCapForText(text.length),
+    ...gaps.fields(),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Byte resolution (mirrors pdf.ts: oversized or non-ZIP bodies are rejected)
 // ---------------------------------------------------------------------------
@@ -132,7 +185,7 @@ async function resolveOfficeBytes(input: ExtractOfficeInput, sourceURL: string |
   if (input.bytes) {
     if (input.bytes.byteLength === 0 || input.bytes.byteLength > input.maxBytes) return undefined;
     const data = new Uint8Array(input.bytes);
-    return hasZipMagic(data) ? data : undefined;
+    return hasZipMagic(data) || hasCompoundMagic(data) ? data : undefined;
   }
   if (!sourceURL) return undefined;
   return fetchOfficeBytes(sourceURL, input.fetchImpl, input.timeoutMs, input.maxBytes);
@@ -146,7 +199,7 @@ async function fetchOfficeBytes(url: string, fetchImpl: FetchLike, timeoutMs: nu
   if (declaredLength > maxBytes) return undefined;
   try {
     const data = await readBodyWithCap(response, maxBytes);
-    return data && hasZipMagic(data) ? data : undefined;
+    return data && (hasZipMagic(data) || hasCompoundMagic(data)) ? data : undefined;
   } catch {
     return undefined;
   }

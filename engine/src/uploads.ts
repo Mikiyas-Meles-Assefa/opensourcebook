@@ -37,6 +37,7 @@ export const UPLOAD_TYPES: readonly UploadType[] = [
   { contentType: "text/*", extensions: ["txt", "md", "markdown", "csv", "tsv"], group: "docs" },
   { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", extensions: ["xlsx"], group: "spreadsheets" },
   { contentType: "application/vnd.ms-excel", extensions: ["xls"], group: "spreadsheets" },
+  { contentType: "application/epub+zip", extensions: ["epub"], group: "books" },
   { contentType: "application/x-bibtex", extensions: ["bib"], group: "papers" },
   { contentType: "application/x-ipynb+json", extensions: ["ipynb"], group: "code" },
   // A folder of code would be hundreds of sources, so code files are added one by one, not from a linked folder.

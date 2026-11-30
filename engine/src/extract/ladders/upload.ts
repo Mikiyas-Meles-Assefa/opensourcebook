@@ -3,6 +3,7 @@ import type { AssetStore } from "../../assets";
 import { MAX_UPLOAD_BYTES } from "../../uploads";
 import type { SourceEnvelope, SourceKind, StructuredProvider } from "../../types";
 import { extractAudioModule } from "../audio";
+import { EPUB_CONTENT_TYPE, extractEpubModule } from "../epub";
 import { extractImageModule } from "../image";
 import { extractOfficeModule } from "../office";
 import { extractPdfModule } from "../pdf";
@@ -75,6 +76,17 @@ export async function extractUpload(
         now,
       });
     }
+  } else if (contentType === EPUB_CONTENT_TYPE) {
+    result = await extractEpubModule({ bytes: upload.bytes, sourceText, maxTextChars: ctx.options.maxTextChars });
+    return mergeModuleResult(ctx, {
+      result,
+      kind,
+      sourceText,
+      textIncludesSource: true,
+      minAccessLevel: suppliedText ? "partial" : "none",
+      minDepthCap: suppliedText ? "light" : "saveOnly",
+      now,
+    });
   } else if (isOfficeContentType(contentType)) {
     result = await extractOfficeModule({
       ...moduleInput,
