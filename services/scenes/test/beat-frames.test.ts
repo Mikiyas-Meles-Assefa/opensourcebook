@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { closeRenderer } from "../pipeline/stages/scene.ts";
+import { closeRenderer, localRetry } from "../pipeline/stages/scene.ts";
 import { judgeBefore, keyMoments, LOOK_STEP_OFF, LOOK_STEP_ON } from "../src/beat-frames.ts";
 import { useChrome } from "../src/chrome.ts";
 import { PROMPT_BYTES } from "../src/knowledge.ts";
@@ -200,4 +200,19 @@ test("the pages say frames come back and seen is expected, and every style's sys
       }
     });
   }
+});
+
+test("a still whose local page load drops (as on Windows, net::ERR_CONNECTION_RESET) is tried again; a scene's own error is not", async () => {
+  let calls = 0;
+  const made = await localRetry(async () => {
+    if (++calls < 3) throw new Error("net::ERR_CONNECTION_RESET at http://localhost:3000/index.html");
+    return "still";
+  });
+  assert.deepEqual([made, calls], ["still", 3]);
+  calls = 0;
+  await assert.rejects(localRetry(async () => (calls++, Promise.reject(new Error("net::ERR_SOCKET_NOT_CONNECTED")))), /SOCKET_NOT_CONNECTED/);
+  assert.equal(calls, 3, "three tries at most");
+  calls = 0;
+  await assert.rejects(localRetry(async () => (calls++, Promise.reject(new Error("x is not defined")))), /not defined/);
+  assert.equal(calls, 1, "a scene's own error is said at once");
 });
