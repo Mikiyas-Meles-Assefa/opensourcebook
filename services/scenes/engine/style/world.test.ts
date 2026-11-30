@@ -299,3 +299,13 @@ test("switching worlds off keeps a style's own pointing and drops only what its 
   delete plainFile.design.pointing;
   for (const styleWorlds of [true, false]) assert.equal(pointingOf(themeOf(plainFile), { styleWorlds }), undefined);
 });
+
+test("world drawing defaults accept scalar kit data and reject nested or non-finite values", () => {
+  const input = sampleWorld();
+  input.pointing.color = "accent";
+  input.kindDefaults = { solid: { hidden: true, fill: "ink", strokeWidth: 3 } };
+  assert.deepEqual(resolveWorld(input).kindDefaults, input.kindDefaults);
+  for (const value of [null, [], {}, Infinity]) {
+    assert.throws(() => resolveWorld({ ...input, kindDefaults: { solid: { fill: value } } }), /finite number, string or boolean/);
+  }
+});

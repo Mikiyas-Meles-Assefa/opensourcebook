@@ -89,6 +89,8 @@ export type WorldRules = {
 
 export type StyleWorld = {
   backdrop?: AmbientBackdrop;
+  // Defaults for registered drawing kinds; authored node data always wins.
+  kindDefaults?: Record<string, Record<string, string | number | boolean>>;
   space: WorldSpace;
   transition: WorldTransition;
   transforms: string[];
@@ -177,9 +179,24 @@ export function resolveWorld(
   palette?: Record<string, string>,
 ): StyleWorld {
   const raw = record("design.world", rawInput);
-  only("design.world", raw, [...WORLD_KEYS, "backdrop"]);
+  only("design.world", raw, [...WORLD_KEYS, "backdrop", "kindDefaults"]);
   for (const key of WORLD_KEYS) {
     if (raw[key] === undefined) throw new Error(`style design.world.${key} is missing`);
+  }
+
+  const kindDefaults: NonNullable<StyleWorld["kindDefaults"]> = {};
+  if (raw.kindDefaults !== undefined) {
+    for (const [kind, input] of Object.entries(record("design.world.kindDefaults", raw.kindDefaults))) {
+      if (!IDENT.test(kind)) throw new Error(`style design.world.kindDefaults: invalid kind ${kind}`);
+      const values = record(`design.world.kindDefaults.${kind}`, input);
+      kindDefaults[kind] = {};
+      for (const [key, value] of Object.entries(values)) {
+        if (!IDENT.test(key) || !["string", "number", "boolean"].includes(typeof value) || (typeof value === "number" && !Number.isFinite(value))) {
+          throw new Error(`style design.world.kindDefaults.${kind}.${key}: use a finite number, string or boolean`);
+        }
+        kindDefaults[kind][key] = value as string | number | boolean;
+      }
+    }
   }
 
   const space = pick("design.world.space", raw.space, WORLD_SPACES);
@@ -338,7 +355,7 @@ export function resolveWorld(
     maxAccentShare,
   };
 
-  return { space, transition, transforms, pointing, camera, pacing, text, sound, rules, ...(raw.backdrop === undefined ? {} : { backdrop: parseBackdrop(raw.backdrop) }) };
+  return { ...(raw.kindDefaults === undefined ? {} : { kindDefaults }), space, transition, transforms, pointing, camera, pacing, text, sound, rules, ...(raw.backdrop === undefined ? {} : { backdrop: parseBackdrop(raw.backdrop) }) };
 }
 
 /**
