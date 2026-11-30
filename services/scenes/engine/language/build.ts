@@ -2242,8 +2242,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     // A carried mechanism keeps the pose its last beat ended with and the state its actions set, restored before the
     // scene's moves compile so that a relative move starts where the last beat ended.
     if (continuity && opts.previous && seamless && (seamless.mode === "carry" || seamless.mode === "continuous")) {
-      const restored = restorePrograms(sceneDoc, opts.previous);
-      for (const [m, tracks] of byMount) kitsMade.behaviors![`program.${m}`] = () => tracks.filter((t) => !restored.has(t.target));
+      restorePrograms(sceneDoc, opts.previous);
       compiledDoc = featureEnabled("autoCamera", featureFlags) ? planAutoCamera(sceneDoc, kitCtx, cameraStyleOf(world)) : sceneDoc;
       settled = pin(settle(compile(compiledDoc, kitCtx)), pins, ctx);
     }
