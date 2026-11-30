@@ -26,6 +26,8 @@ import { findChrome } from "./chrome.ts";
 
 /** The most a file sent to a tool may be: the engine's upload cap. */
 export const MAX_TOOL_BYTES = 25 * 1024 * 1024;
+/** How long speech to text may run: under the engine's own wait for it (engine/src/local-tools.ts, nine minutes). */
+const SPEECH_MS = 8 * 60_000;
 /** The most pages of a PDF read from their pictures. */
 export const MAX_OCR_PAGES = 100;
 const MAX_HTML = 4 * 1024 * 1024;
@@ -257,16 +259,16 @@ export class LocalReadingTools {
       writeFileSync(input, bytes);
       // 16 kHz mono sound, what every speech model here reads; a video's picture is left out.
       const wav = join(dir, "speech.wav");
-      const converted = await this.run(ffmpeg, ["-nostdin", "-hide_banner", "-loglevel", "error", "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav], { timeoutMs: 10 * 60_000 });
+      const converted = await this.run(ffmpeg, ["-nostdin", "-hide_banner", "-loglevel", "error", "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav], { timeoutMs: 3 * 60_000 });
       if (converted.code !== 0 || !existsSync(wav)) throw new ToolError(422, "no_sound", "No sound could be taken out of this file.");
       if (cpp && model) {
-        const ran = await this.run(cpp, ["-m", model, "-f", wav, "-l", "auto", "-oj", "-of", join(dir, "speech"), "-np"], { timeoutMs: 30 * 60_000 });
+        const ran = await this.run(cpp, ["-m", model, "-f", wav, "-l", "auto", "-oj", "-of", join(dir, "speech"), "-np"], { timeoutMs: SPEECH_MS });
         const json = readJsonFile(join(dir, "speech.json"));
         if (ran.code !== 0 || !json) throw new ToolError(502, "tool_failed", "The speech could not be turned into text.");
         return fromWhisperCpp(json, "whisper.cpp");
       }
       const tool = python!.endsWith("whisper-ctranslate2") ? "faster-whisper" : "whisper";
-      const ran = await this.run(python!, [wav, "--model", this.env.OPENSOURCEBOOK_WHISPER_SIZE?.trim() || "base", "--output_format", "json", "--output_dir", dir, ...(tool === "whisper" ? ["--fp16", "False"] : [])], { timeoutMs: 30 * 60_000, cwd: dir });
+      const ran = await this.run(python!, [wav, "--model", this.env.OPENSOURCEBOOK_WHISPER_SIZE?.trim() || "base", "--output_format", "json", "--output_dir", dir, ...(tool === "whisper" ? ["--fp16", "False"] : [])], { timeoutMs: SPEECH_MS, cwd: dir });
       const json = readJsonFile(join(dir, "speech.json"));
       if (ran.code !== 0 || !json) throw new ToolError(502, "tool_failed", "The speech could not be turned into text.");
       return fromWhisperPython(json, tool);
