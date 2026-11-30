@@ -4,8 +4,8 @@
  * agent chose which pages to open, almost none opened more than the main video page and the scene language, and what
  * viewers marked videos down for was written in the pages left shut. So what viewers notice and how an Open Sourcebook
  * video is made with the tools come with the instructions, whole, never condensed. The rest of the skills stay files to
- * open (read_skill, or the folder), each listed by its path: designing from the idea (pointed to with its parts, and
- * when to open it, while that is on), the teaching skill with its references, the scene language for the video's style,
+ * open (read_skill, or the folder), each listed by its path: designing from the idea (its few essentials said here, and
+ * its page pointed to with its parts and when to open it, while that is on), the teaching skill with its references, the scene language for the video's style,
  * depicting, the cookbook, media, the worked session, simulation, whiteboard, worked maths. SCENES_AGENT_KNOWLEDGE=index gives the index alone, as before,
  * to compare.
  *
@@ -135,7 +135,7 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     "# The pages given whole",
     "",
     ideaDesign
-      ? "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then where the page on designing from the idea is, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is."
+      ? "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then designing from the idea in short and where its page is, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is."
       : "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is.",
     "",
     "## What viewers notice",
@@ -146,7 +146,13 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
           "",
           "## Designing from the idea",
           "",
-          `Each video's pictures are designed for its own idea: mechanisms and diagrams drawn from shapes whose parts really move, the tables, graphs, equations and figures the sources cite rebuilt and built on screen as they are said, and motion that shows what acts, what reacts and what to notice, rather than ready-made icons or a layout with new labels. How to plan and draw that is a page to open, not given here (${opening(DESIGN_FROM_IDEA_PAGE)}). Open it while planning, before about_video and the first beat, and again for any beat that shows a mechanism or something the sources cite. Its parts: ${sectionsOf(page(DESIGN_FROM_IDEA_PAGE, video)).join("; ")}.`,
+          "Design each video's pictures for its own idea, never a layout with new labels:",
+          "- Before the first beat, plan in about_video's designPlan the one to three inventions that carry the video: their named parts, which move, what the viewer notices.",
+          "- Draw a mechanism whose parts really move (a `program`, a kit, `depict`), never a named box, an icon or a relabelled shelf piece.",
+          "- Rebuild what the sources cite (a table, graph, equation, figure) from its own numbers, built on screen as it is said.",
+          `- Cause, then effect: what acts moves first, what reacts follows; one thing moves at a time, then hold while the voice lands. What comes back keeps its id and place${on("continuity") ? " (`@0 carry`)" : ""}.`,
+          "",
+          `Its page, with the thinking worked through and the craft of motion, is a file to open (${opening(DESIGN_FROM_IDEA_PAGE)}). Open it while planning, before about_video and the first beat, and for any beat that shows a mechanism or something the sources cite. Its parts: ${sectionsOf(page(DESIGN_FROM_IDEA_PAGE, video)).join("; ")}.`,
         ]
       : []),
     "",
