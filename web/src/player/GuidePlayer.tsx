@@ -74,17 +74,19 @@ export function GuidePlayer({ output: given, sources, complete, onOpenCite, here
     if (!page) return;
     document.documentElement.classList.add("gprint");
     page.setAttribute("data-printing", "");
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const done = () => {
-      document.documentElement.classList.remove("gprint");
+      if (timer !== undefined) clearTimeout(timer);
+      if (typeof document !== "undefined") document.documentElement.classList.remove("gprint");
       page.removeAttribute("data-printing");
-      window.removeEventListener("afterprint", done);
+      if (typeof window !== "undefined") window.removeEventListener("afterprint", done);
     };
     window.addEventListener("afterprint", done);
     try {
       window.print();
     } finally {
       // A browser that prints at once (or not at all) never fires afterprint.
-      setTimeout(done, 1000);
+      timer = setTimeout(done, 1000);
     }
   };
 
