@@ -122,6 +122,27 @@ the same content: the first caller to claim a hash extracts it, later adds
 reuse it, and a second caller that arrives mid-extraction is told to come back
 (a job retries). An extraction stuck for ten minutes may be taken over.
 
+**Document and archive uploads.** The format list and readers live together in
+`src/sources/formats/`. ZIP bundles (stored or deflated entries) and MBOX
+mailboxes create one source per supported file or message. EML messages keep
+from, to, date, subject and body as text; supported attachments become separate
+sources. Every child retains its original upload and is extracted independently,
+so a malformed child stays failed while the others can be read. Adding a bundle
+returns its first source through the existing source API; the project or Inbox
+list contains all the children. Nested ZIP/MBOX containers and unsupported
+attachments are skipped. ZIP paths, CRCs, sizes and counts are checked in memory:
+512 entries, 25 MiB per entry and 64 MiB total unpacked bytes; a whole import also
+limits attachment nesting and its aggregate file count and bytes. ZIP and MBOX
+are upload-only rather than files watched in a linked folder.
+
+SRT/VTT readers retain cue start times in the transcript. LaTeX keeps text and
+math notation without running TeX; missing `\input`/`\include` files are reported
+as limitations, and includes are not followed. RTF keeps body text and Unicode
+escapes. ODT reads paragraphs and headings, ODP keeps slide breaks, and ODS keeps
+sheet names and cell values, with bounded repeated rows and cells. These readers
+need no provider keys. MSG email, Apple Pages/Keynote/Numbers, formula extraction
+from PDFs, rendered math and a threaded email panel are not implemented here.
+
 Chunks are paragraph-aligned passages with a `SourceLocator`: a character
 range always, and the page too for a PDF (the PDF ladder keeps a page break
 between pages and no chunk crosses one). An item's range
