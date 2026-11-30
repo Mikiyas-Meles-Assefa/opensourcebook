@@ -1,5 +1,6 @@
 import { featureEnabled } from "../core/features.ts";
 import { TRANSFORMS } from "../motion/transforms.ts";
+import { composeGuide } from "../style/world.ts";
 // The scene language's guide for a writer, filled in with what this engine can really do, and the notes code can give
 // a writer about a scene that builds. This file once also had a hosted model write a scene in rounds (`author`); that
 // loop is left out: in Open Sourcebook the person's own agent writes, through the tools in src/tools.ts.
@@ -105,6 +106,7 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
     roles: roleDocs().map((r) => `- \`${r.name}\`${r.doc ? `: ${r.doc}` : ""}`).join("\n"),
     truthKinds: truthKinds(kits).map((k) => `\`${k}\``).join(", ") || "none in this engine",
     leans: leansText(ctx.theme),
+    world: worldGuide(ctx.theme, flags, kinds.map((k) => k.name)),
   };
   const roles = rolesSupported(kinds.map((k) => k.name));
   // The design brain's toolbox (engine/language/toolbox.ts) is taught only to a writer whose engine has it.
@@ -118,6 +120,12 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
     .replace(/\[\[toolbox\]\]\n?([\s\S]*?)\[\[\/toolbox\]\]\n?/g, (_, body: string) => (toolbox ? body : ""))
     .replace(/\[\[pictures\]\]\n?([\s\S]*?)\[\[\/pictures\]\]\n?/g, (_, body: string) => (pictures ? body : ""))
     .replace(/\{\{(\w+)\}\}/g, (_, k: string) => fill[k] ?? "");
+}
+
+// How the style's world composes a frame, as its own section of the guide, when the world says so.
+export function worldGuide(theme: CompileContext["theme"], features: CompileContext["features"], kinds: string[]): string {
+  const guide = composeGuide(theme, features, kinds);
+  return guide ? `\n# How this style composes a frame\n\nThe style of this video is a world of its own. These are its tendencies, to weigh against what the words need:\n\n${guide}\n` : "";
 }
 
 // The style's motion leanings, as suggestions the writer weighs against what the words need (engine/style/design.ts).

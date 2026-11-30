@@ -8,6 +8,8 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 - Blueprint drawings now default to shaded parts, hidden edges, mounting details and monospaced callouts, with hatched section views that can be pulled out and enlarged.
 
+- Flat illustrated scenes now let each idea choose its own composition, custom drawn motion and rhythm instead of fixed layout or animation presets, with subjects that can run past an edge and an optional moving depth background.
+
 ## 2026-11-28
 
 - Videos now design scenes directly around the idea instead of falling back to one repeated slide layout, carry objects smoothly across scenes instead of starting every scene blank, plan automatic camera moves, rebuild source diagrams and charts as editable drawn parts with the new `osb` inspection tools (`pdf`, `img`, `chart`), check bold stroke and spacing legibility for phones, and give Whiteboard, Blueprint, Flat illustrated, and Documentary distinct motion worlds (also fixing stray `\N` text escapes in uppercase styles).
