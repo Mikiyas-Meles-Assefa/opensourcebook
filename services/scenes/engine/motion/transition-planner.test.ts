@@ -82,3 +82,39 @@ test("automatic camera parenting does not hide shared subjects from the editor",
   }
   assert.equal(pick("", true, { previous: handoff(before), scene: after }).mode, "carry");
 });
+
+// A subject drawn again under a new id: a group holding parts, as a program or kit mounts it.
+const subject = (id: string, o: { program?: string; source?: string; parts?: string[]; x?: number; w?: number; row?: boolean } = {}): Scene => {
+  const { parts = ["wheel", "fork", "spring", "pin"], x = 200, w = 120 } = o;
+  const [columns, rows] = o.row ? [parts.length, 1] : [2, Math.ceil(parts.length / 2)];
+  return compile({ steps: [{ at: 0, enter: "none", add: [
+    { id, kind: "group", props: { x: 0, y: 0, ...(o.program ? { program: o.program } : {}), ...(o.source ? { programSource: o.source } : {}) } },
+    ...parts.map((p, i) => ({ id: `${id}.${p}`, kind: "path" as const, parent: id, props: { x: x + (i % columns) * (w / 2), y: 300 + Math.floor(i / columns) * (w / 2) * (rows > 1 ? 1 : 0), points: [0,0,w / 2,0,w / 2,w / 2,0,w / 2,0,0], closed: 1, fill: "ink" } })),
+  ] }] }, ctx);
+};
+const after = (before: Scene, scene: Scene, text = "Years later, elsewhere", leadingSilence = 0.5) =>
+  planTransition({ previous: { ...handoff(before), narration: { text: "Before", trailingSilence: 0.3 } }, scene, narration: { text, leadingSilence } });
+
+test("a subject that continues under a new id is kept across the cut, never dipped or irised", () => {
+  const program = after(subject("b2", { program: "esc", x: 100 }), subject("b3", { program: "esc", parts: ["a", "b", "c"], x: 500 }));
+  assert.equal(program.mode, "match-cut");
+  assert.deepEqual(program.anchor, ["b2", "b3"]);
+  assert.equal(after(subject("one", { source: "k1", x: 100 }), subject("two", { source: "k1", parts: ["a", "b", "c"], x: 500 })).mode, "match-cut");
+  // The same parts inside, with one gained.
+  assert.equal(after(subject("b2", { x: 100 }), subject("b3", { parts: ["wheel", "fork", "spring", "pin", "balance"], x: 500 })).mode, "match-cut");
+  // The same body in the same place, with other part names.
+  assert.equal(after(subject("b2"), subject("b3", { parts: ["a", "b", "c", "d"] })).mode, "match-cut");
+  // An id that stays is carried even over a time jump.
+  assert.equal(after(subject("b2"), subject("b2", { x: 260 })).mode, "carry");
+  for (const world of [{ mode: "dip" as const }, { mode: "iris" as const }]) {
+    const t = planTransition({ previous: handoff(subject("b2", { program: "esc" })), scene: subject("b3", { program: "esc" }), world, narration: { text: "Meanwhile", leadingSilence: 0.8 } });
+    assert.ok(!["dip", "iris"].includes(t.mode), `${world.mode} world planned ${t.mode}`);
+  }
+});
+
+test("a real change of subject still dips", () => {
+  const before = subject("b2", { program: "esc", source: "k1", x: 80, w: 100 });
+  const scene = subject("c1", { program: "orbit", source: "k2", parts: ["sun", "planet", "path"], x: 420, w: 160, row: true });
+  assert.equal(after(before, scene, "Turning to the planets").mode, "dip");
+  assert.equal(after(before, scene, "The planets circle", 0.5).mode, "dip");
+});
