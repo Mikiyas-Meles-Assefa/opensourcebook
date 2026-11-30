@@ -223,7 +223,7 @@ test("each turn gives the agent the skills' pages whole, and its log says how la
     assert.equal((await s.api("/videos", { method: "POST", body: body("k1", { style: "ink" }) })).status, 202);
     await s.until("k1", ["failed", "done"]);
     const start = s.connector.starts[0];
-    const said = lines.find((l) => / gives the agent a system prompt of about /.test(l));
+    const said = lines.find((l) => / assembles a system prompt of about /.test(l));
     assert.ok(said, lines.join("\n"));
     const [, sys, sysChars, first, firstChars] = /system prompt of about (\d+) tokens \((\d+) characters.*first message of about (\d+) tokens \((\d+) characters\)/.exec(said!)!;
     assert.equal(Number(sysChars), start.systemPrompt.length);
