@@ -95,7 +95,7 @@ export type WorldAnchor = (typeof WORLD_ANCHORS)[number];
 export const WORLD_BUILDS = ["accrete", "replace"] as const;
 export type WorldBuild = (typeof WORLD_BUILDS)[number];
 export type WorldCompose = {
-  anchor: WorldAnchor;
+  anchor?: WorldAnchor;
   bleed?: boolean;
   build?: WorldBuild;
   kinds?: string[];
@@ -366,8 +366,8 @@ export function resolveWorld(
 function resolveCompose(input: unknown): WorldCompose {
   const raw = record("design.world.compose", input);
   only("design.world.compose", raw, ["anchor", "bleed", "build", "kinds", "backdrops", "notes"]);
-  if (raw.anchor === undefined) throw new Error(`style design.world.compose.anchor is missing. Use one of: ${WORLD_ANCHORS.join(", ")}`);
-  const compose: WorldCompose = { anchor: pick("design.world.compose.anchor", raw.anchor, WORLD_ANCHORS) };
+  const compose: WorldCompose = {};
+  if (raw.anchor !== undefined) compose.anchor = pick("design.world.compose.anchor", raw.anchor, WORLD_ANCHORS);
   if (raw.bleed !== undefined) compose.bleed = bool("design.world.compose.bleed", raw.bleed);
   if (raw.build !== undefined) compose.build = pick("design.world.compose.build", raw.build, WORLD_BUILDS);
   if (raw.kinds !== undefined) compose.kinds = stringList("design.world.compose.kinds", raw.kinds, { ident: true });
@@ -395,18 +395,18 @@ export function composeGuide(theme: Pick<Theme, "design"> | undefined, features?
   if (!c) return "";
   const known = kinds ? new Set(kinds) : undefined;
   const drawn = (c.kinds ?? []).filter((k) => !known || known.has(k));
-  const where = {
+  const where = c.anchor ? {
     center: "Its focal subject sits in the middle of the frame, and the rest arranges around it.",
     offset: "Its focal subject sits off to one side (a third in from an edge, high or low), and the words and smaller things balance it on the other side: an asymmetric frame, never everything on the middle line.",
     edge: "Its focal subject is large and runs against or past an edge of the frame, and the rest fills the open side.",
-  }[c.anchor];
+  }[c.anchor] : "The idea decides where its subjects sit and how the composition changes.";
   const lines = [
     where,
     c.bleed ? "Large things may run off the frame's edge (in `free`, an `at=` near 0 or 100 with a large `w=`): a subject cropped by the edge reads as big and close." : "",
     c.build === "accrete"
       ? "A beat builds: its first state sets a subject, and keep states add to it (a part grows out of it, a second thing arrives beside it, words land on it) until the frame is full of the idea. Carry the subject into the next beat (`@0 carry`) rather than starting from an empty frame."
       : c.build === "replace" ? "Each beat is its own picture: a new idea replaces the last one whole." : "",
-    c.backdrops?.length ? `It offers ${c.backdrops.map((b) => `\`backdrop ${b}\``).join(", ")} (a line before the first state): a living field of flat shapes behind the scene, drifting and sliding at its own depth as the camera moves. A choice for when depth serves the idea; a plain page is often right.` : "",
+    c.backdrops?.length ? `It offers ${c.backdrops.map((b) => `\`backdrop ${b}\``).join(", ")} (a line before the first state) as an optional living background field; use one when depth or motion behind the scene serves the idea, and leave the page plain when it does not.` : "",
     drawn.length ? `It draws first with ${drawn.map((k) => `\`${k}\``).join(", ")}, before boxes and circles with words in them.` : "",
     ...(c.notes ?? []),
   ].filter(Boolean);

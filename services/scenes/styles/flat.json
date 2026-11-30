@@ -2,7 +2,7 @@
   "name": "flat",
   "label": "Flat illustrated",
   "offered": true,
-  "description": "A crisp vector stage: bold flat shapes and geometric type on warm ivory, deep navy ink and a vermilion accent. Custom drawn mechanisms build in place, parts react, and camera moves reveal how they connect. Suits processes, systems and how everyday things work.",
+  "description": "A crisp vector stage: bold flat shapes and geometric type on warm ivory, deep navy ink and a vermilion accent. Idea-led drawn subjects and mechanisms animate directly on the stage, with words integrated into the picture. Suits processes, systems and how everyday things work.",
   "palette": {
     "paper": "#f8f6f0",
     "ink": "#102138",
@@ -63,30 +63,6 @@
     }
   },
   "design": {
-    "moves": {
-      "leans": [
-        {
-          "move": "spring",
-          "why": "crisp flat shapes snap onto the stage with lively spring overshoot and a clean settle"
-        },
-        {
-          "move": "slam",
-          "why": "bold geometric headlines drop in with weight, squash on impact, and lock into place"
-        },
-        {
-          "move": "reveal",
-          "why": "clean masked wipes slide key phrases into view without crowding the stage"
-        },
-        {
-          "move": "squash",
-          "why": "simple flat forms carry tactile weight through brief squash and stretch"
-        },
-        {
-          "move": "morph",
-          "why": "one vector form reshapes directly into the next instead of fading out and back in"
-        }
-      ]
-    },
     "colors": {
       "block": "#eae5d9",
       "orangeDeep": "#a8310c",
@@ -308,29 +284,22 @@
     "world": {
       "space": "stage",
       "compose": {
-        "anchor": "offset",
         "bleed": true,
-        "build": "accrete",
         "backdrops": [
           "depth"
         ],
         "notes": [
-          "Design the subject for the idea and draw it from shapes as a thing that works: a cut-away of the mechanism, its moving parts, the path something travels. A `program` draws and animates it; give its parts ids so the words can point at them.",
-          "The subject fills a third of the frame or more and may be cropped by an edge; a small thing alone in an empty frame reads as unfinished.",
-          "Words belong to the picture: put a short label at the part it names, or let type become part of the mechanism. Size it for its job in the scene. Never a title on top, a thing in the middle and a sentence under it.",
-          "Parts arrive built, never faded in: they slide, drop or grow into place a beat apart with overshoot (`do staggeredEnter`, `enter=slam`, `do growFrom`), and `do burst` marks a result landing.",
-          "What moves carries on a little after it stops and settles on a spring, and what it drags follows a beat behind.",
-          "Point by reaction: the named part swells, lifts and takes the accent (`do point`), never a ring drawn round it.",
-          "Use the camera to reveal: start close on a detail and pull back to what it belongs to, or travel along the path to where the next thing waits.",
-          "Flat planes of color with bold edges, two or three colors to a part; depth comes from overlap and a flat cast shadow, not from gradients.",
-          "Keep a mechanism spatially consistent across beats. Give moving things stable visual meanings, show where they come from and where they go, and let each action visibly cause the next."
+          "Draw and animate the idea's own parts in a `program`; the style supplies the visual craft, not a fixed layout or a sequence of effects.",
+          "A `program` draws and animates it with `key` and `anim`: positions, outlines, rotation, scale and state can follow equations or authored timing. Named moves are optional conveniences, not a vocabulary limit.",
+          "Give an action a visible cause and consequence. Let parts engage, transfer, deform or change state as the idea requires; an entrance effect alone does not explain a mechanism.",
+          "Pace the explanation: make a new relationship legible, hold the consequence, and compress repetition once it is understood. Choose acceleration, pauses and follow-through for each action; there is no single rhythm for every video.",
+          "Words belong to the picture, beside what they name or participating in the action. Keep labels readable, routes clear, lines bold and the subject large enough to understand on a phone.",
+          "Keep an object recognisable while it changes. Across connected beats, preserve spatial relationships and visual meanings so the viewer can follow what moves, what remains and what has changed.",
+          "Flat color and bold edges carry the drawing. Overlap and cast shadows can give depth; a plain background and a still camera are often right. Move the view when it helps reveal a relationship."
         ]
       },
       "transition": {
-        "mode": "whip-pan",
-        "frames": 12,
-        "direction": "left",
-        "neverCut": false
+        "mode": "cut"
       },
       "transforms": [
         "morph",
@@ -355,12 +324,11 @@
         "endPullback": false,
         "maxZoom": 2.1,
         "moveFrames": 10,
-        "drift": 0.015
+        "drift": 0
       },
       "pacing": {
         "holdFrames": 14,
-        "maxConcurrent": 3,
-        "cadence": "snappy"
+        "maxConcurrent": 3
       },
       "text": {
         "maxWordsPerFrame": 10,

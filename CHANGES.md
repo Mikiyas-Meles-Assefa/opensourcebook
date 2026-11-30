@@ -4,7 +4,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
-- Flat illustrated scenes now build around custom drawn mechanisms, with words placed in the picture, subjects that can run past an edge, and an optional moving depth background.
+- Flat illustrated scenes now let each idea choose its own composition, custom drawn motion and rhythm instead of fixed layout or animation presets, with subjects that can run past an edge and an optional moving depth background.
 
 ## 2026-11-28
 

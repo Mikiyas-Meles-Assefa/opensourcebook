@@ -536,3 +536,22 @@ test("backdrop commands build scene metadata, can silence a world, and reject in
     assert.ok(parse(`${command}\n${source}`).problems.length, command);
   }
 });
+
+test("flat prompt avoids recipe leanings and middle-stack prescriptions, and program anim deforms points arrays", async () => {
+  const flatTheme = themeFrom("flat");
+  const guide = languagePrompt({ ctx: { ...ctx, theme: flatTheme, kits: [{ name: "toolbox" }] } });
+  assert.doesNotMatch(guide, /This style leans toward these moves/);
+  assert.doesNotMatch(guide, /sits at the middle, with a title above/);
+  assert.match(guide, /numbers, colors or `points` arrays/);
+
+  const s = await ok(`program bend
+path("beam", { points: [0, 100, 100, 100, 200, 100], stroke: "ink", strokeWidth: 8 });
+anim("beam", "points", T0, T1, (t) => [0, 100, 100, 100 + t * 80, 200, 100], 5);
+end
+@0
+run bend b1 w=400 h=300 until=@10
+`);
+  const startPts = at(s, 0, "b1.beam")!.props.points as number[];
+  const endPts = at(s, 150, "b1.beam")!.props.points as number[];
+  assert.ok(endPts[3]! > startPts[3]! + 60, `${startPts[3]} -> ${endPts[3]}`);
+});

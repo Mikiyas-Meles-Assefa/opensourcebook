@@ -61,10 +61,11 @@ test("all four flagship styles load valid, genuinely distinct style worlds", () 
   assert.ok(byName.blueprint.transforms.includes("buildUp") && byName.blueprint.transforms.includes("takeApart"));
   assert.ok(byName.blueprint.rules.lineWeight.boldThinRatio >= 2.5);
 
-  // Flat: snappy vector stage with react pointing and split/merge/morph transforms.
+  // Flat: vector stage with react pointing, neutral rhythm, no fixed recipe leans, and split/merge/morph transforms.
   assert.equal(byName.flat.space, "stage");
   assert.equal(byName.flat.pointing.mode, "react");
-  assert.equal(byName.flat.pacing.cadence, "snappy");
+  assert.equal(byName.flat.pacing.cadence, undefined, "the scene chooses its rhythm");
+  assert.deepEqual(themeFrom("flat").design.moves.leans, [], "no hardcoded recipe leanings");
   assert.ok(byName.flat.transforms.includes("morph") && byName.flat.transforms.includes("split") && byName.flat.transforms.includes("merge"));
 
   // Documentary: dark editorial world with zoom pointing, unhurried glide, deliberate pacing, sparse text.
@@ -304,11 +305,15 @@ test("a world's compose block validates, offers backdrops without laying them do
   const { composeGuide } = await import("./world.ts");
   const raw = structuredClone(fileOf("flat").design.world);
   const world = resolveWorld(raw);
-  assert.equal(world.compose?.anchor, "offset");
+  assert.equal(world.compose?.anchor, undefined);
   assert.equal(world.backdrop, undefined, "a backdrop the style offers is not one it lays down");
-  for (const bad of [{ anchor: "middle" }, { anchor: "offset", build: "stack" }, { anchor: "offset", backdrops: ["fog"] }, { anchor: "offset", extra: 1 }, { anchor: "offset", notes: Array(11).fill("x") }, { bleed: true }]) {
+  for (const bad of [{ anchor: "middle" }, { anchor: "offset", build: "stack" }, { anchor: "offset", backdrops: ["fog"] }, { anchor: "offset", extra: 1 }, { anchor: "offset", notes: Array(11).fill("x") }, { anchor: 2 }]) {
     assert.throws(() => resolveWorld({ ...raw, compose: bad }), /design\.world\.compose/);
   }
+  assert.deepEqual(resolveWorld({ ...raw, compose: { bleed: true } }).compose, { bleed: true });
+  const openGuide = composeGuide({ design: { world: resolveWorld({ ...raw, compose: { bleed: true, backdrops: ["depth"] } }) } } as never, { styleWorlds: true });
+  assert.match(openGuide, /The idea decides where its subjects sit/);
+  assert.match(openGuide, /`backdrop depth`/);
   const theme = { design: { world: resolveWorld({ ...raw, compose: { anchor: "edge", bleed: true, build: "replace", kinds: ["gauge", "nothing"], backdrops: ["depth"], notes: ["Keep it bold."] } }) } } as never;
   const guide = composeGuide(theme, { styleWorlds: true }, ["gauge"]);
   assert.match(guide, /against or past an edge/);
