@@ -98,7 +98,7 @@ describe("maths and links between notes", () => {
     const r = await reader();
     await userEvent.click(await within(r).findByRole("button", { name: "Week 4" }));
     expect(opened).toEqual(["s4"]);
-    expect(container.querySelector(".katex")).not.toBeNull();
+    await vi.waitFor(() => expect(container.querySelector(".katex")).not.toBeNull());
     expect(within(r).queryByRole("button", { name: "Missing note" })).not.toBeInTheDocument();
     expect(within(r).getByText("Missing note")).toHaveAttribute("title", "Source not found");
   });

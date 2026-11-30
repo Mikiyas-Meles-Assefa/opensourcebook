@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import katex from "katex";
-import "katex/dist/katex.min.css";
+import { TeX } from "../../player/TeX";
 import { richRuns } from "./richMarkup";
 import "./rich-viewers.css";
 
@@ -13,16 +12,14 @@ export interface MathSourceTextProps {
   onOpenSource?: (id: string) => void;
 }
 
+/** A formula drawn by the app's one KaTeX path (`TeX`), which loads KaTeX the first time maths is on screen and shows a formula it cannot read as written. */
 function Formula({ text, display }: { text: string; display: boolean }) {
-  const html = useMemo(() => {
-    try {
-      return katex.renderToString(text, { displayMode: display, throwOnError: false, trust: false, strict: "ignore", output: "htmlAndMathml", maxExpand: 1000, maxSize: 20 });
-    } catch {
-      return null;
-    }
-  }, [text, display]);
-  // Only KaTeX output enters HTML; all prose and fallbacks remain React text.
-  return html ? <span className={display ? "rsv-formula rsv-formula-display" : "rsv-formula"} dangerouslySetInnerHTML={{ __html: html }} /> : <code>{text}</code>;
+  const Tag = display ? "div" : "span";
+  return (
+    <Tag className={display ? "rsv-formula rsv-formula-display" : "rsv-formula"}>
+      <TeX source={text} display={display} />
+    </Tag>
+  );
 }
 
 export function MathSourceText({ text, sources = [], onOpenSource }: MathSourceTextProps) {

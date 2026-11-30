@@ -2,18 +2,19 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { hasRichMarkup, MathSourceText } from "./MathSourceText";
 
-test.each(["$x^2$", "$$x^2$$", "\\(x^2\\)", "\\[x^2\\]", "\\begin{equation}x^2\\end{equation}"])("detects and draws math: %s", (text) => {
+test.each(["$x^2$", "$$x^2$$", "\\(x^2\\)", "\\[x^2\\]", "\\begin{equation}x^2\\end{equation}"])("detects and draws math: %s", async (text) => {
   expect(hasRichMarkup("Notes", "text", text)).toBe(true);
   const { container } = render(<MathSourceText text={`Before ${text} after.`} />);
-  expect(container.querySelector(".katex")).not.toBeNull();
+  // KaTeX loads the first time maths is on screen.
+  await vi.waitFor(() => expect(container.querySelector(".katex")).not.toBeNull());
   expect(container.querySelector("annotation")).toHaveTextContent("x^2");
   expect(container).toHaveTextContent("Before");
   expect(container).toHaveTextContent("after.");
 });
 
-test("draws multiline display math and aligned TeX environments", () => {
+test("draws multiline display math and aligned TeX environments", async () => {
   const { container } = render(<MathSourceText text={'$$x +\ny$$\n\\begin{align*}a &= b \\\\ c &= d\\end{align*}'} />);
-  expect(container.querySelectorAll(".katex-display")).toHaveLength(2);
+  await vi.waitFor(() => expect(container.querySelectorAll(".katex-display")).toHaveLength(2));
 });
 
 test("detects TeX files and kinds even without delimited expressions", () => {
@@ -57,15 +58,16 @@ test("unresolved, ambiguous and non-interactive links stay readable", () => {
   expect(screen.queryByRole("button")).toBeNull();
 });
 
-test("invalid TeX remains readable and untrusted commands cannot create active HTML", () => {
+test("invalid TeX remains readable and untrusted commands cannot create active HTML", async () => {
   const { container } = render(<MathSourceText text={'<img src=x onerror=alert(1)> $\\frac{$ $\\href{javascript:alert(1)}{click}$ $\\htmlClass{injected}{x}$'} />);
+  // A formula KaTeX cannot read is shown as written.
+  await vi.waitFor(() => expect(screen.getByText("\\frac{")).toHaveClass("tex-src"));
   expect(container.querySelector("img, script, a, .injected")).toBeNull();
-  expect(container.querySelector(".katex-error")).not.toBeNull();
   expect(container).toHaveTextContent("<img src=x onerror=alert(1)>");
 });
 
-test("changes formulas when source text changes", () => {
+test("changes formulas when source text changes", async () => {
   const { container, rerender } = render(<MathSourceText text="$x$" />);
   rerender(<MathSourceText text="$y$" />);
-  expect(container.querySelector("annotation")).toHaveTextContent("y");
+  await vi.waitFor(() => expect(container.querySelector("annotation")).toHaveTextContent("y"));
 });
