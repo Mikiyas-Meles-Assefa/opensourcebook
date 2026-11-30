@@ -16,11 +16,12 @@
  */
 import { type ChildProcess, fork } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Word } from "./scene.ts";
 import { joinSentences, sentences, spread, type Spoken, type SpokenSentence, type Voice } from "./voice.ts";
-import { setting, type VoiceService } from "./voices.ts";
+import { NoSample, setting, type VoiceOption, type VoiceService } from "./voices.ts";
 
 /** Where the person's own install of Kokoro lives (`opensourcebook voice install kokoro`). */
 export const KOKORO_HOME = join(import.meta.dirname, "..", "voices", "kokoro");
@@ -225,12 +226,20 @@ export function wordTimes(words: string[], sounds: Sounds): Word[] | undefined {
   return out.map((w) => ({ text: w.text, start: +w.start.toFixed(3), end: +w.end.toFixed(3) }));
 }
 
+const speakers = new Map<string, Speaker>();
+
 /**
- * The model, in its own process (`voices/kokoro/speak.mjs`), started on first use and kept while the service runs.
- * Apart, its memory and its speech code (which takes over a process's handling of errors) never touch the service.
- * It holds the service open only while it speaks.
+ * The model, in its own process (`voices/kokoro/speak.mjs`), started on first use and kept while the service runs,
+ * one for each install: the voice and its samples share it. Apart, its memory and its speech code (which takes over a
+ * process's handling of errors) never touch the service. It holds the service open only while it speaks.
  */
 function modelSpeaker(home: string): Speaker {
+  let speaker = speakers.get(home);
+  if (!speaker) speakers.set(home, (speaker = startSpeaker(home)));
+  return speaker;
+}
+
+function startSpeaker(home: string): Speaker {
   let child: ChildProcess | undefined;
   let n = 0;
   const waiting = new Map<number, { resolve: (sounds: Sounds | undefined) => void; reject: (e: Error) => void }>();
@@ -324,6 +333,33 @@ function keptSounds(kept: string): Sounds | undefined {
   }
 }
 
+/** One of Kokoro's voices, as `voices/kokoro/voices.json` lists it. */
+interface KokoroVoiceInfo {
+  id: string;
+  name: string;
+  accent: string;
+  gender: string;
+  grade: string;
+}
+
+/** Kokoro's voices, best first by the grade its makers give each (`voices/kokoro/voices.json`). */
+export function kokoroVoices(home = KOKORO_HOME): KokoroVoiceInfo[] {
+  try {
+    const list = (JSON.parse(readFileSync(join(home, "voices.json"), "utf8")) as { voices?: KokoroVoiceInfo[] }).voices;
+    return Array.isArray(list) ? list.filter((v) => typeof v?.id === "string" && typeof v.name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A Kokoro voice as one to pick in Settings > Voice. */
+export function kokoroOption(v: KokoroVoiceInfo, sample: boolean): VoiceOption {
+  return { id: v.id, label: v.name, description: `${v.gender[0]?.toUpperCase() ?? ""}${v.gender.slice(1)}, graded ${v.grade}`, language: `${v.accent} English`, sample };
+}
+
+/** What a sample says: a line of teaching, so the voice is heard at the pace it explains at. */
+const SAMPLE_TEXT = "A lever is a stiff bar that turns on one point. Push down far from that point, and a small push lifts a heavy load.";
+
 /**
  * Kokoro as a voice service: on this computer, no key. It is not installed by the app (a download of a few hundred MB):
  * the person runs its install command once, and the app checks again.
@@ -336,6 +372,20 @@ export function kokoroService(): VoiceService {
     about: "Kokoro, a free voice that runs on this computer with no key and nothing sent anywhere; plainer than the hosted ones. Installed once.",
     voiceSetting: "SCENES_KOKORO_VOICE",
     installed: () => kokoroInstalled(),
+    // Its voices are listed whether or not it is installed; a sample is spoken here, so only once it is.
+    listVoices: async () => kokoroVoices().map((v) => kokoroOption(v, kokoroInstalled())),
+    sample: async (voiceId, _key, signal) => {
+      if (!kokoroInstalled() || !kokoroVoices().some((v) => v.id === voiceId)) throw new NoSample();
+      const dir = mkdtempSync(join(tmpdir(), "opensourcebook-kokoro-sample-"));
+      try {
+        const file = join(dir, "sample.wav");
+        await modelSpeaker(KOKORO_HOME)(SAMPLE_TEXT, { voice: voiceId, speed: KOKORO_SPEED }, file);
+        signal?.throwIfAborted();
+        return { bytes: new Uint8Array(readFileSync(file)), contentType: "audio/wav" };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
     install: { command: "opensourcebook voice install kokoro" },
     offered: true,
     build: (s, o) => {

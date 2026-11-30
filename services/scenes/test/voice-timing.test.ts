@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { soundsIn, wordTimes, type Sounds } from "../src/kokoro.ts";
+import { kokoroOption, kokoroService, kokoroVoices, kokoroInstalled, soundsIn, wordTimes, type Sounds } from "../src/kokoro.ts";
 import { fitToPauses, speechOf, spread, spreadAtPauses, timeSentence, type Speech } from "../src/voice.ts";
 import type { Word } from "../src/scene.ts";
 
@@ -122,4 +122,17 @@ test("word times are fitted to the pauses at their edges, never cut at a pause i
   assert.equal(at(fitted, "kg").start, 1.6, "a word starting just after a pause starts where it ends");
   assert.equal(at(fitted, "kg").end, 2.7, "the last word ends with the speech");
   assert.ok(ordered(fitted));
+});
+
+test("Kokoro's voices are listed in Settings > Voice, best first, each named with its accent and grade", async () => {
+  const voices = kokoroVoices();
+  assert.ok(voices.length >= 20);
+  assert.equal(voices[0]!.id, "af_heart", "its best-graded voice, the one it speaks with by default, first");
+  assert.equal(new Set(voices.map((v) => v.id)).size, voices.length);
+  assert.ok(voices.every((v) => /^[ab][fm]_[a-z]+$/.test(v.id) && v.name && v.accent && v.gender && v.grade));
+  assert.deepEqual(kokoroOption({ id: "bf_emma", name: "Emma", accent: "British", gender: "female", grade: "B-" }, true), { id: "bf_emma", label: "Emma", description: "Female, graded B-", language: "British English", sample: true });
+  const listed = await kokoroService().listVoices!(undefined);
+  assert.deepEqual(listed.map((v) => v.id), voices.map((v) => v.id));
+  assert.ok(listed.every((v) => v.sample === kokoroInstalled()), "a sample can be heard only once it is installed: it is spoken here");
+  assert.deepEqual(kokoroVoices("/no/such/folder"), []);
 });
