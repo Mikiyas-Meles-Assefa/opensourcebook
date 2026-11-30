@@ -32,29 +32,29 @@ All twelve steps are built (style worlds for 4 styles so far), each behind its o
 | ✅ | Figures rebuilt as shapes that can be drawn and moved |
 | ✅ | Craft checks that report problems in each scene |
 
-**Follow-ups in review** ([#87](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/87)): deeper blueprint drawings, one growing board for whiteboard videos, transitions picked on their own (carry, morph, match cut, wipe, iris and more), the agent inventing visuals for each video, parts that move like mechanisms, and the agent looking at each beat's frames before moving on.
+✅ **Follow-ups, merged** ([#87](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/87)): deeper blueprint drawings, one growing board for whiteboard videos, transitions picked on their own (carry, morph, match cut, wipe, iris and more), the agent inventing visuals for each video, parts that move like mechanisms, and the agent looking at each beat's frames before moving on.
 
 **Next for videos**
 
 - ⬜ Make test videos and fix what they show, one round at a time, then compare with the old videos side by side
-- ⬜ Offer only the 4 styles with a world (blueprint, documentary, flat, whiteboard); hide the other 10 until each has its own world
-- ⬜ Real figures from your PDFs in videos and guides ([#70](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/70))
+- ✅ Offer only the 4 styles with a world (blueprint, documentary, flat, whiteboard); the other 10 are hidden until each has its own world ([#87](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/87))
+- ✅ Real figures from your PDFs in videos and guides ([#70](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/70))
 
 **More for videos**
 
-- ⬜ Long quotes with something moving on screen ([#29](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/29))
-- ⬜ Code blocks in any language, with syntax colours, shown without running ([#59](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/59)); more looks for tables and cards
-- ⬜ Code shown running, in any language: the agent runs the code with its own tools and the video shows its real steps, line by line with its variables and output, through the trace display (no interpreters inside the video engine)
-- ⬜ New style pictures for the 4 styles with a world: today each picture is made once and never redrawn, so the picker can show a style's old look
-- ⬜ Real screenshots of websites: a whole page or scrolled, and a few seconds of recorded use ([#28](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/28)). An app on your own computer comes in as your own screen recording or screenshots, added as a source
-- ⬜ Better free voices, timed to each word ([#30](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/30), [#10](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/10))
-- ⬜ Approve the scene list before drawing; change a stopped video ([#27](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/27))
-- ⬜ One style for a whole plan ([#38](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/38))
+- ✅ Long quotes with something moving on screen ([#29](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/29))
+- ✅ Code blocks in any language, with syntax colours, shown without running ([#59](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/59)); more looks for tables and cards
+- ✅ Code shown running, in any language: the agent runs the code with its own tools and the video shows its real steps, line by line with its variables and output, through the trace display (no interpreters inside the video engine)
+- ✅ New style pictures for the 4 styles with a world: each picture is drawn from its style's own world and drawn again whenever the style changes, so the picker never shows an old look
+- ✅ Real screenshots of websites: a whole page or scrolled, and a few seconds of recorded use ([#28](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/28)). An app on your own computer comes in as your own screen recording or screenshots, added as a source
+- ✅ Better free voices, timed to each word ([#30](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/30), [#10](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/10))
+- ✅ Approve the scene list before drawing; change a stopped video ([#27](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/27))
+- ✅ One style for a whole plan ([#38](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/38))
 
 **Updates inside the app**
 
-- ⬜ Settings shows the version you have, with a Check for updates button
-- ⬜ When a new version is out, the app says so on its own, the way most apps do: an "Update available" button appears at the top right of every screen, and opening it shows the release notes with Update and restart, which installs it and opens again. Not only in Settings. In the desktop app and in a copy installed with the one-line install or `npx`. Today the desktop app updates itself on its next start, and other installs need `opensourcebook update` in a terminal
+- ✅ Settings shows the version you have, with a Check for updates button
+- ✅ When a new version is out, the app says so on its own, the way most apps do: an "Update available" button appears at the top right of every screen, and opening it shows the release notes with Update and restart, which installs it and opens again. Not only in Settings. In the desktop app, in a copy installed with the one-line install or `npx`, and in a git clone
 
 **Sources.** Every source becomes a real file in the project's sources folder. Each issue has a table of how it's read and how it's shown.
 

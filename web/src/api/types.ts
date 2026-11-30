@@ -262,6 +262,7 @@ export interface Plan {
   supersedesPlanId?: string;
   status: PlanStatus;
   budgetUsd?: number;
+  videoStyle?: string;
   /** The chat whose planning made it; absent for a plan made by hand. */
   chatId?: string;
   createdAt: string;
@@ -407,6 +408,7 @@ export interface ProjectCounts {
 export interface PlanInput {
   title?: string | null;
   budgetUsd?: number | null;
+  videoStyle?: string;
 }
 
 export interface ItemInput {
@@ -485,6 +487,7 @@ export interface RemakeStarted {
 }
 
 export interface ItemJob {
+  sceneList?: string;
   id: string;
   status: string;
   /** The engine's stage name, e.g. "writing", "repairing". */
@@ -514,7 +517,7 @@ export interface ItemJob {
 }
 
 export interface ItemWaiting {
-  reason: "restart" | "agent_limit" | "voice" | (string & {});
+  reason: "restart" | "agent_limit" | "voice" | "approval" | (string & {});
   /** What to tell the person, with what is kept. */
   words: string;
   since: string;
@@ -1260,6 +1263,40 @@ export interface WeeklyBackup {
   folder: string;
   /** One is being saved now. */
   saving: boolean;
+}
+
+/** Where a look for a newer version of Open Sourcebook stands. */
+export type UpdateState = "idle" | "checking" | "current" | "available" | "failed" | "updating";
+
+/** A newer version: its number, how a person reads it, and what is new in it, one line each. */
+export interface LatestVersion {
+  version: string;
+  label: string;
+  notes: string[];
+  /** Where all of it can be read. */
+  link?: string;
+}
+
+/**
+ * Which version this copy is and whether a newer one is out, as the launcher says (cli/updates.ts) or, in the desktop
+ * app, the app itself (desktop/src/update.ts). Both give this same shape.
+ */
+export interface UpdateView {
+  /** How this copy was put on the computer: a git clone, the one-line install or `npx`, the desktop app, or anything else. */
+  kind: "clone" | "install" | "desktop" | "other";
+  version: string;
+  /** This copy as a person reads it: "0.2.0 (4c8528d of 2026-11-30)". */
+  current: string;
+  state: UpdateState;
+  checkedAt?: string;
+  /** Why the last check could not say, or why this copy cannot look at all. */
+  message?: string;
+  latest?: LatestVersion;
+  /** Whether "Update and restart" can run here; when not, `blocked` says why and what to do. */
+  canUpdate: boolean;
+  blocked?: string;
+  /** The last "Update and restart", when it did not finish. */
+  run?: { state: "running" | "failed"; at: string; message?: string };
 }
 
 export interface PhoneStatus {
