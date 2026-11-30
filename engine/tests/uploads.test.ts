@@ -76,7 +76,7 @@ describe("upload header helpers", () => {
   it("rejects missing or unsupported types", () => {
     expect(normalizeUploadContentType(undefined)).toBeUndefined();
     expect(normalizeUploadContentType("")).toBeUndefined();
-    expect(normalizeUploadContentType("application/json")).toBeUndefined();
+    expect(normalizeUploadContentType("application/json")).toBe("application/json");
     expect(normalizeUploadContentType("application/octet-stream")).toBeUndefined();
     expect(normalizeUploadContentType("application/zip")).toBe("application/zip");
     expect(normalizeUploadContentType("image/")).toBeUndefined();
@@ -117,7 +117,7 @@ describe("GET /v1/uploads/types and POST /v1/uploads agree", () => {
     // A linked folder takes the same endings, without sound and video.
     expect((body as unknown as { folderExtensions: string[] }).folderExtensions).toEqual(expect.arrayContaining(["pdf", "md", "png"]));
     expect((body as unknown as { folderExtensions: string[] }).folderExtensions.some((e) => ["mp3", "mp4", "mov", "wav"].includes(e))).toBe(false);
-    expect([...new Set(body.types.map((type) => type.group))]).toEqual(["archives", "email", "transcripts", "docs", "slides", "spreadsheets", "PDF", "papers", "code", "images", "audio", "video"]);
+    expect([...new Set(body.types.map((type) => type.group))]).toEqual(["archives", "email", "transcripts", "docs", "slides", "spreadsheets", "exports", "PDF", "papers", "code", "images", "audio", "video"]);
     // Notebooks and BibTeX files come from a linked folder; code files are added one by one.
     expect((body as unknown as { folderExtensions: string[] }).folderExtensions).toEqual(expect.arrayContaining(["ipynb", "bib"]));
     expect((body as unknown as { folderExtensions: string[] }).folderExtensions.some((e) => ["py", "ts", "go"].includes(e))).toBe(false);
@@ -139,7 +139,7 @@ describe("GET /v1/uploads/types and POST /v1/uploads agree", () => {
     expect(refused.status).toBe(415);
     const body = (await bodyOf(refused)) as { error: string; message: string };
     expect(body.error).toBe("unsupported_media_type");
-    expect(body.message).toBe("lecture.exe: Open Sourcebook doesn't read this kind of file. It takes archives, email, transcripts, docs, slides, spreadsheets, PDF, papers, code, images, audio and video.");
+    expect(body.message).toBe("lecture.exe: Open Sourcebook doesn't read this kind of file. It takes archives, email, transcripts, docs, slides, spreadsheets, exports, PDF, papers, code, images, audio and video.");
     expect((await post(engine, "application/octet-stream", "data.bin")).status).toBe(415);
   });
 });

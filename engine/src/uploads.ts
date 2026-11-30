@@ -1,4 +1,5 @@
 import { SOURCE_FILE_FORMATS } from "./sources/formats";
+import { EXPORT_UPLOAD_TYPES } from "./sources/formats/registry";
 import type { R2BucketLike } from "./types";
 import { CODE_LANGUAGES } from "./extract/readers/code";
 
@@ -27,6 +28,7 @@ export interface UploadType {
 
 export const UPLOAD_TYPES: readonly UploadType[] = [
   ...SOURCE_FILE_FORMATS.map(({ contentType, extensions, group, inFolder }) => ({ contentType, extensions, group, ...(inFolder === false ? { inFolder } : {}) })),
+  ...EXPORT_UPLOAD_TYPES,
   { contentType: "application/pdf", extensions: ["pdf"], group: "PDF" },
   { contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", extensions: ["pptx"], group: "slides" },
   { contentType: "application/vnd.ms-powerpoint", extensions: ["ppt"], group: "slides" },

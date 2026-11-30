@@ -1,4 +1,5 @@
 import { expandSourceFile, emailAttachments, sourceFileFormat, type SourceFile } from "./formats";
+import { expandExport, ExportError } from "./formats/registry";
 import { contentTypeForName, normalizeUploadContentType } from "../uploads";
 /**
  * Adding a source and extracting it: "one source, extracted once, cached by
@@ -126,6 +127,33 @@ export class SourceService {
   async projectFor(ownerId: string, projectId: string): Promise<string | undefined> {
     const project = await this.repos.projects.get(projectId);
     return project && project.ownerId === ownerId ? project.id : undefined;
+  }
+
+  /** Expand a supported export into ordinary uploaded sources, each with its own file and exact reading. */
+  async importUpload(input: AddSourceInput): Promise<AddedSource[] | undefined> {
+    if (!input.uploadId) return undefined;
+    const upload = await this.options.uploads.getUpload(input.uploadId);
+    if (!upload) return undefined;
+    let files;
+    try { files = expandExport(upload.filename ?? "", new Uint8Array(upload.bytes)); }
+    catch (error) { if (error instanceof ExportError) throw new SourceInputError("invalid_export", error.message); throw error; }
+    if (!files) return undefined;
+    // A ZIP that holds a document a note or chat format does not read is an ordinary archive: each file its own source.
+    if (/\.zip$/i.test(upload.filename ?? "") && files.some((file) => !file.source && readOnItsOwn(file.name))) return undefined;
+    const importId = await sha256Hex(upload.bytes);
+    if (this.options.localFiles?.saveImport) await this.options.localFiles.saveImport(input.projectId ?? "inbox", importId, files);
+    const result: AddedSource[] = [];
+    for (const file of files) {
+      // Media is retained beside the notes; it is not presented as a source that has been read.
+      const stored = await this.options.uploads.putUpload(file.bytes, file.contentType, file.name);
+      if (!stored) throw new SourceInputError("uploads_disabled", "Files cannot be stored right now.", 503);
+      if (!file.source) continue;
+      const added = await this.add({ ownerId: input.ownerId, projectId: input.projectId, uploadId: stored.id });
+      if (added.existing) await this.options.uploads.deleteUpload(stored.id);
+      else await this.ensureExtracted(added.source);
+      result.push({ ...added, source: (await this.repos.sources.get(added.source.id))!, extraction: (await this.repos.sources.getExtraction(added.source.contentHash))! });
+    }
+    return result;
   }
 
   /**
@@ -349,6 +377,16 @@ export interface ExtractOptions {
   provider?: StructuredProvider;
   contextText?: string;
   file?: StoredUpload;
+}
+
+/**
+ * Whether the archive reader would add a file in a ZIP as a source of its own: a document, not a picture, a sound, a
+ * video, a JSON file or another archive, which an export keeps beside its notes.
+ */
+function readOnItsOwn(filename: string): boolean {
+  const contentType = contentTypeForName(filename);
+  if (!contentType || contentType === "application/json" || /^(image|audio|video)\//.test(contentType)) return false;
+  return !sourceFileFormat({ contentType, filename })?.expand;
 }
 
 /** The kind of source a file is, from its type and name, unless one was asked for. */
