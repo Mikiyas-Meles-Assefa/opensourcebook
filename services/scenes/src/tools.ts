@@ -19,7 +19,7 @@ import { kitKinds } from "../pipeline/stages/scene.ts";
 import { readSkill, skillFiles, skills } from "./skills.ts";
 import { forVideo } from "./prompt.ts";
 import { currentCut, cutKey, makeCut, momentOf, phoneSheets, PHONE_TILE, sheetOf, timesOver, type Cut, type CutResult } from "./cut.ts";
-import { VIEWER, clock, motionOf, observe, reportText, sampleScenes, silencesOf, type Facts, type Report } from "./report.ts";
+import { VIEWER, clock, craftLines, motionOf, observe, reportText, sampleScenes, silencesOf, type Facts, type Report } from "./report.ts";
 import { readFileSync } from "node:fs";
 import { spokenAs, speakBeats, type Timed } from "./beats.ts";
 export { segmentsOf } from "./beats.ts";
@@ -80,9 +80,12 @@ export interface Draft {
   /** The number of the last cut the agent watched with watch (a render, not the builds). */
   watchedCut?: number;
   /** The last viewer report the agent read: of which cut, how many things it listed, and the scenes as they were then. */
-  report?: { cut: number; things: number; scenes: string };
-  /** The viewer report findings shown by render itself: of which cut, how many actionable things it listed, and the scenes as they were then. */
-  renderReport?: { cut: number; things: number; scenes: string };
+  report?: { cut: number; things: number; blocking?: number; scenes: string };
+  /**
+   * The viewer report shown by render itself: of which cut, how many things a viewer would notice it listed, how many
+   * render-blocking craft issues (craft warnings count in neither), and the scenes as they were then.
+   */
+  renderReport?: { cut: number; things: number; blocking?: number; scenes: string };
   /** finish answered once with the steps Open Sourcebook's record shows were skipped; the next finish goes through. */
   finishAnswered?: boolean;
   /** How the video is being made, call by call, as Open Sourcebook answered them (src/making.ts). */
@@ -745,7 +748,6 @@ async function cutInspection(ctx: ToolContext, cut: Cut, tag: string) {
     .then((sheets) => sheets.map((f) => ({ mimeType: "image/jpeg", dataBase64: jpegBase64(f) })))
     .catch(() => []);
   const findings = report?.observations ?? [];
-  const craftIssues = report?.craft?.issues ?? [];
   const findingsLines = !report
     ? []
     : [
@@ -756,18 +758,20 @@ async function cutInspection(ctx: ToolContext, cut: Cut, tag: string) {
               findings.length > 6 ? `…and ${findings.length - 6} more (viewer_report gives all of them).` : "viewer_report gives the numbers and what reads fine.",
             ]
           : ["viewer_report finds nothing in this render that a viewer would notice."]),
-        ...(craftIssues.length
-          ? [
-              ...(report.blocking ? ["Craft measurements flag render-blocking issues:"] : ["Craft measurements:"]),
-              ...craftIssues.slice(0, 6).map((issue) => `- [${issue.severity}] ${clock(issue.at)} (${issue.beat}): ${issue.text}`),
-            ]
-          : []),
+        ...craftLines(report.craft),
       ];
   return { report, findingsLines, frameLines, images };
 }
 
-/** Viewer-report observations the agent can address by editing scenes (excludes environment facts such as no-voice). */
-const actionableFindings = (r: Report) => r.observations.filter((o) => o.kind !== "no-voice").length + (r.craft?.issues.length ?? 0);
+/**
+ * What a report shown with a render lists that the agent can address by editing scenes: the things a viewer would
+ * notice (environment facts such as no-voice aside) and, apart from them, the craft issues that block the render.
+ * Craft warnings are neither.
+ */
+export const actionableFindings = (r: Report) => ({
+  things: r.observations.filter((o) => o.kind !== "no-voice").length,
+  blocking: r.craft?.issues.filter((i) => i.blocking).length ?? 0,
+});
 
 /** The answer once a render ended: the cut, its phone frames and top findings, the beats that broke on the real times, or what failed. */
 async function renderAnswer(ctx: ToolContext, heads = false): Promise<ToolAnswer> {
@@ -786,7 +790,7 @@ async function renderAnswer(ctx: ToolContext, heads = false): Promise<ToolAnswer
   const insp = await cutInspection(ctx, cut, `render-${cut.number}`);
   if (insp.images.length > 0 || insp.report !== undefined) {
     ctx.draft.seenCut = cut.number;
-    if (insp.report) ctx.draft.renderReport = { cut: cut.number, things: actionableFindings(insp.report), scenes: scenesKey(ctx.draft) };
+    if (insp.report) ctx.draft.renderReport = { cut: cut.number, ...actionableFindings(insp.report), scenes: scenesKey(ctx.draft) };
     ctx.save();
   }
   return {
@@ -883,7 +887,7 @@ const viewerReport: Tool = {
     ctx.step("Your agent is reading what a viewer would notice");
     const report = await viewerReportOf(ctx, cut);
     ctx.draft.seenCut = cut.number;
-    ctx.draft.report = { cut: cut.number, things: report.observations.length, scenes: scenesKey(ctx.draft) };
+    ctx.draft.report = { cut: cut.number, things: report.observations.length, blocking: actionableFindings(report).blocking, scenes: scenesKey(ctx.draft) };
     ctx.save();
     const current = cut.key === cutKey(ctx);
     const about = `The viewer report for cut ${cut.number} (${clock(cut.durationMs / 1000)} with the end card${current ? ", the video as it stands" : "; the video has changed since, so render again for a report of the changes"}). Each line is measured, with when and the numbers; it is what a viewer meets, for you to weigh against what the video is for. watch with phone: true shows the video at the size a phone does.`;
@@ -967,7 +971,7 @@ const sound: Tool = {
 const finish: Tool = {
   name: "finish",
   description:
-    "End the work, when the video is ready. Every beat must have a source that builds, since the engine draws only those. When your last render is the video as it stands, the person gets that file; otherwise Open Sourcebook voices and renders it once more after you stop. Once a video, when Open Sourcebook's record shows a step was skipped (never rendered; the render the person would get never watched nor its viewer report read, saying which earlier render was; a viewer report, manual or shown with render, that listed things with no scene changed since), it answers with those facts instead of ending. After it answers that the video is taken, stop.",
+    "End the work, when the video is ready. Every beat must have a source that builds, since the engine draws only those. When your last render is the video as it stands, the person gets that file; otherwise Open Sourcebook voices and renders it once more after you stop. Once a video, when Open Sourcebook's record shows a step was skipped (never rendered; the render the person would get never watched nor its viewer report read, saying which earlier render was; a viewer report, manual or shown with render, that listed things a viewer would notice or flagged render-blocking craft issues, with no scene changed since; craft warnings alone are not counted), it answers with those facts instead of ending. After it answers that the video is taken, stop.",
   inputSchema: { type: "object", properties: { note: { type: "string", description: "Anything the person should know, in one or two sentences." } } },
   async run(input, ctx) {
     // What Open Sourcebook would hold against the video at the end is said here, while the agent can still fix it.
@@ -1062,8 +1066,13 @@ export function skippedSteps(ctx: ToolContext): string[] {
     else if (!handed) facts.push(`The video has changed since cut ${d.cut.number}, the last render (seen: ${earlier()}): what the person would get is rendered after you stop, and nobody has seen it.`);
   }
   const key = scenesKey(d);
-  if (d.report && d.report.things > 0 && d.report.scenes === key) facts.push(`The viewer report for cut ${d.report.cut} listed ${d.report.things === 1 ? "one thing" : `${d.report.things} things`} a viewer would notice, and no scene has changed since it was read.`);
-  else if (d.renderReport && d.renderReport.things > 0 && d.renderReport.scenes === key) facts.push(`The viewer report shown with cut ${d.renderReport.cut} listed ${d.renderReport.things === 1 ? "one thing" : `${d.renderReport.things} things`} a viewer would notice, and no scene has changed since it rendered.`);
+  // Things a viewer would notice and render-blocking craft issues, each counted as itself; craft warnings are neither.
+  const listed = (r: { things: number; blocking?: number }) => [
+    ...(r.things > 0 ? [`listed ${r.things === 1 ? "one thing" : `${r.things} things`} a viewer would notice`] : []),
+    ...(r.blocking ? [`flagged ${r.blocking === 1 ? "one render-blocking craft issue" : `${r.blocking} render-blocking craft issues`}`] : []),
+  ].join(" and ");
+  if (d.report && listed(d.report) && d.report.scenes === key) facts.push(`The viewer report for cut ${d.report.cut} ${listed(d.report)}, and no scene has changed since it was read.`);
+  else if (d.renderReport && listed(d.renderReport) && d.renderReport.scenes === key) facts.push(`The viewer report shown with cut ${d.renderReport.cut} ${listed(d.renderReport)}, and no scene has changed since it rendered.`);
   return facts;
 }
 
