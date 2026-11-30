@@ -32,6 +32,7 @@ import { speedBook } from "./speed.ts";
 import type { VideoRequest } from "./request.ts";
 import type { Style } from "./styles.ts";
 import type { Toolbox } from "./toolbox/index.ts";
+import { normalizePictures } from "./toolbox/assets.ts";
 import { callTool, emptyDraft, listing, makingOf, renders, styleOf, unfinished, viewerReportOf, type Draft, type ToolAnswer, type ToolContext } from "./tools.ts";
 import { silentVoice, voiceDownOf, voiceNow, type Voice, type VoiceSource, type VoiceTrouble } from "./voice.ts";
 
@@ -430,6 +431,7 @@ export class Jobs {
     let draft: Draft;
     try {
       draft = JSON.parse(readFileSync(join(from, "draft.json"), "utf8")) as Draft;
+      normalizePictures(draft.pictures);
     } catch {
       return { job: old, refused: { code: "draft_gone", message: "This video's draft is no longer on this computer, so one scene of it cannot be made again. Make the whole video again instead." } };
     }
@@ -1306,6 +1308,7 @@ export class Jobs {
     if (!draft) {
       const file = join(this.folder(job.id), "draft.json");
       draft = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Draft) : emptyDraft();
+      normalizePictures(draft.pictures);
       this.drafts.set(job.id, draft);
     }
     return draft;

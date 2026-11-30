@@ -1000,9 +1000,16 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     // Where attached words may go now: inside the view the camera shows, clear of its edges and the captions.
     const roomNow = (): { l: number; r: number; t: number; d: number } => {
       const a = allowedIn(view);
-      // The style's side margins hold on screen however close the camera is, so words never run to the frame's edge.
+      // The style's side and top margins hold on screen wherever the camera pans or zooms, including across a
+      // full-bleed photo or wide board whose scene coordinates extend past [0, ctx.width] or [0, ctx.height].
       const margin = ((ctx.width - safe.w) / 2) * 0.8;
-      return { l: Math.max(a.x - a.w / 2, 0) + margin / view.zoom, r: Math.min(a.x + a.w / 2, ctx.width) - margin / view.zoom, t: Math.max(a.y - a.h / 2, safe.y - safe.h / 2), d: Math.min(a.y + a.h / 2, safe.y + safe.h / 2) };
+      const topMargin = Math.max(0, safe.y - safe.h / 2 - EDGE);
+      return {
+        l: a.x - a.w / 2 + margin / view.zoom,
+        r: a.x + a.w / 2 - margin / view.zoom,
+        t: a.y - a.h / 2 + topMargin / view.zoom,
+        d: a.y + a.h / 2,
+      };
     };
     // Words that would not fit across the view at their size come down to fit it, never below the readable size. What
     // still does not fit is reported with how many characters do.
@@ -1012,6 +1019,13 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       const font = wordFont(attrs);
       const shown = (t: string) => shownText(t, attrs);
       const need = (t: string, k: number) => env.measure(shown(t), k, font) + k * pad;
+      const charsFor = (sample: string, floor: number, lines: number) => {
+        const len = [...sample].length;
+        const usable = Math.max(0, across - floor * pad);
+        const textW = Math.max(1, env.measure(shown(sample), floor, font));
+        const raw = Math.floor((len * usable * lines) / textW) - (lines > 1 ? 2 : 1);
+        return Math.max(1, Math.min(Math.max(1, len - 1), raw));
+      };
       const explicit = text.split(/\r?\n|\\[nN]/);
       if (explicit.length > 1) {
         const floor = minText / view.zoom;
@@ -1020,7 +1034,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         const fit = Math.max(floor, (size * across) / maxAt(size));
         if (maxAt(fit) > across + 1) {
           const longest = explicit.reduce((a, b) => (need(a, floor) >= need(b, floor) ? a : b));
-          const chars = Math.max(4, Math.floor(([...longest].length * across) / need(longest, floor)) - 2);
+          const chars = charsFor(longest, floor, 1);
           report(line, `"${text}" is too long to fit across the frame${view.zoom > 1.01 ? ` with the camera this close (zoom ${view.zoom.toFixed(2)})` : ""}, even at the smallest readable size. Shorten its longest line to ${chars} characters or fewer, or split it into two tags on two places.`);
         }
         return { size: round(fit), rows: explicit };
@@ -1028,8 +1042,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       if (need(text, size) <= across) return { size, rows: [text] };
       // Two lines, balanced, at the size asked for or as close to it as fits; then one line brought down to fit.
       const floor = minText / view.zoom;
+      const words = text.split(/\s+/).filter(Boolean);
       const halves = (k: number) => {
-        const words = text.split(/\s+/).filter(Boolean);
         let best: string[] | undefined;
         for (let i = 1; i < words.length; i++) {
           const pair = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
@@ -1044,8 +1058,10 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       }
       const fit = Math.max(floor, (size * across) / need(text, size));
       if (need(text, fit) > across + 1) {
-        const chars = Math.max(4, Math.floor(([...text].length * across * 2) / need(text, floor)) - 2);
-        report(line, `"${text}" is too long to fit across the frame${view.zoom > 1.01 ? ` with the camera this close (zoom ${view.zoom.toFixed(2)})` : ""}, even on two lines at the smallest readable size. Shorten it to ${chars} characters or fewer, or split it into two tags on two places.`);
+        const canWrap = words.length > 1 && words.every((w) => need(w, floor) <= across);
+        const longestWord = words.reduce((a, b) => (need(a, floor) >= need(b, floor) ? a : b), text);
+        const chars = canWrap ? charsFor(text, floor, 2) : charsFor(longestWord, floor, 1);
+        report(line, `"${text}" is too long to fit across the frame${view.zoom > 1.01 ? ` with the camera this close (zoom ${view.zoom.toFixed(2)})` : ""}, even${canWrap ? " on two lines" : ""} at the smallest readable size. Shorten it to ${chars} characters or fewer, or split it into two tags on two places.`);
       }
       return { size: round(fit), rows: [text] };
     };
@@ -1530,7 +1546,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         for (; k >= 0.35; k -= 0.05) if (!cutBy(clampView({ ...view, zoom: Math.max(1, view.zoom * k) }), [w]).length) break;
         hint = k >= 0.35 && view.zoom * k >= 1 ? ` Give the camera on line ${moved.line} zoom=${(moved.zoomBy * k).toFixed(2)} so the view holds it, or` : ` Use camera zoom=1 at line ${moved.line} (the whole frame), or`;
       }
-      const chars = Math.max(4, Math.floor(([...(w.text ?? "")].length * a.w) / Math.max(1, w.box.w)) - 2);
+      const textLen = [...(w.text ?? "")].length;
+      const chars = Math.max(1, Math.min(Math.max(1, textLen - 1), Math.floor((textLen * a.w) / Math.max(1, w.box.w)) - 2));
       report(w.line, `With the camera where it is at this state${moved ? ` (zoom ${view.zoom.toFixed(2)}, from line ${moved.line})` : ""}, "${w.text}" runs ${where} by ${Math.round(by * view.zoom)} pixels.${hint || ""}${hint ? " shorten" : " Shorten"} it to ${w.box.w > a.w ? `${chars} characters or fewer` : "fewer words"}, or attach it elsewhere (another side=, or at= nearer the middle), or drop it.`);
     }
     // On a board, words are judged by their size on screen at the camera's zoom as they are written. A view of the
