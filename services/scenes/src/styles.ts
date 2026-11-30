@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { styleNames } from "../engine/render/theme.ts";
 import type { StyleFile } from "../schemas/project.ts";
-import { stylePictureKey } from "./preview.ts";
+import { stylePictureKey } from "./preview-key.ts";
 
 export interface Style {
   id: string;
