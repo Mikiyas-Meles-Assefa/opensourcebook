@@ -111,7 +111,7 @@ test("every project card has the same fixed footer (sources and things made) and
   expect(calls.some((c) => c.path === "/v1/outputs")).toBe(false);
 });
 
-test("a card's picture is its project's best thing made, a video over a newer quiz, and a project with nothing made shows its initial", async () => {
+test("a card's picture is its project's best thing made, a video over a newer quiz; one with nothing made shows its first source's name and kind", async () => {
   const made = (id: string, type: string, glimpse: object) => ({ id, type, title: id, schemaVersion: 1, createdAt: now, updatedAt: now, glimpse });
   const calls: URLSearchParams[] = [];
   renderApp("/", {
@@ -125,6 +125,9 @@ test("a card's picture is its project's best thing made, a video over a newer qu
             : [],
       };
     },
+  "GET /v1/projects/:id/sources": ({ params }: { params: Record<string, string> }) => ({
+      sources: params.id === "p1" ? [] : [{ id: "s9", projectId: params.id, kind: "pdf", title: "Moon phases notes", status: "ready", createdAt: now, updatedAt: now }],
+    }),
   });
   const calc = (await screen.findByText("Calculus I")).closest("a")!;
   expect(calc.querySelector(".pface .still video")?.getAttribute("src")).toBe("/api/v1/assets/v1#t=12");
@@ -132,8 +135,10 @@ test("a card's picture is its project's best thing made, a video over a newer qu
   // It looks past the newest one to find that picture.
   expect(Number(calls[0]?.get("limit"))).toBeGreaterThan(1);
   const empty = (await screen.findByText("Untitled")).closest("a")!;
-  // Nothing made and no source pictures: a plain panel, no letter and no words.
-  expect(empty.querySelector(".pface .empty-face")?.textContent).toBe("");
+  // Nothing made and no source pictures: its first source's name, faint, with the mark of its kind.
+  const face = empty.querySelector(".pface .empty-face")!;
+  expect(face.textContent).toBe("Moon phases notes");
+  expect(face.querySelector(".mark")).not.toBeNull();
 });
 
 test("a project with nothing made shows a good picture its sources kept, passing over icons and small charts", async () => {
@@ -458,8 +463,10 @@ describe("opening a folder", () => {
     renderApp("/", withFolder);
     const grid = (await screen.findByText("Calculus I")).closest(".grid")! as HTMLElement;
     expect(within(grid).getAllByRole("button").filter((b) => !b.closest(".pcw"))).toEqual([]);
-    const course = screen.getByText("Course").closest(".pc")! as HTMLElement;
-    expect(within(course).getByText("/Users/me/Course")).toBeInTheDocument();
+    const course = screen.getByRole("heading", { name: "Course" }).closest(".pc")! as HTMLElement;
+    // The folder's name, not its whole path, which shows on hover.
+    expect(within(course).getByTitle("/Users/me/Course")).toHaveTextContent(/^Course/);
+    expect(within(course).queryByText("/Users/me/Course")).toBeNull();
     expect(within(course).getByText("Synced")).toBeInTheDocument();
     expect(within(course).queryByText(/sources?$/)).toBeNull();
     const calculus = screen.getByText("Calculus I").closest(".pc")! as HTMLElement;
