@@ -2,7 +2,7 @@
   "name": "flat",
   "label": "Flat illustrated",
   "offered": true,
-  "description": "A crisp vector stage: bold flat shapes and geometric type on warm studio ivory, deep navy ink and one sculpted vermilion accent, kinetic titles that slam or wipe in with spring snap, whip-pan transitions and captions on a navy strip. Suits processes, systems, comparisons and how everyday things work.",
+  "description": "A crisp vector stage: bold flat shapes and geometric type on warm ivory, deep navy ink and a vermilion accent. Custom drawn mechanisms build in place, parts react, and camera moves reveal how they connect. Suits processes, systems and how everyday things work.",
   "palette": {
     "paper": "#f8f6f0",
     "ink": "#102138",
@@ -57,7 +57,7 @@
       "cutFrames": 6
     },
     "caption": {
-      "kind": "strip",
+      "kind": "plain",
       "size": 58,
       "words": 5
     }
@@ -307,6 +307,25 @@
     },
     "world": {
       "space": "stage",
+      "compose": {
+        "anchor": "offset",
+        "bleed": true,
+        "build": "accrete",
+        "backdrops": [
+          "depth"
+        ],
+        "notes": [
+          "Design the subject for the idea and draw it from shapes as a thing that works: a cut-away of the mechanism, its moving parts, the path something travels. A `program` draws and animates it; give its parts ids so the words can point at them.",
+          "The subject fills a third of the frame or more and may be cropped by an edge; a small thing alone in an empty frame reads as unfinished.",
+          "Words belong to the picture: put a short label at the part it names, or let type become part of the mechanism. Size it for its job in the scene. Never a title on top, a thing in the middle and a sentence under it.",
+          "Parts arrive built, never faded in: they slide, drop or grow into place a beat apart with overshoot (`do staggeredEnter`, `enter=slam`, `do growFrom`), and `do burst` marks a result landing.",
+          "What moves carries on a little after it stops and settles on a spring, and what it drags follows a beat behind.",
+          "Point by reaction: the named part swells, lifts and takes the accent (`do point`), never a ring drawn round it.",
+          "Use the camera to reveal: start close on a detail and pull back to what it belongs to, or travel along the path to where the next thing waits.",
+          "Flat planes of color with bold edges, two or three colors to a part; depth comes from overlap and a flat cast shadow, not from gradients.",
+          "Keep a mechanism spatially consistent across beats. Give moving things stable visual meanings, show where they come from and where they go, and let each action visibly cause the next."
+        ]
+      },
       "transition": {
         "mode": "whip-pan",
         "frames": 12,
@@ -315,10 +334,12 @@
       },
       "transforms": [
         "morph",
+        "growFrom",
         "split",
         "merge",
-        "growFrom",
-        "buildUp"
+        "buildUp",
+        "liftOut",
+        "replaceInPlace"
       ],
       "pointing": {
         "mode": "react",
@@ -333,7 +354,8 @@
         "zoomGapFrames": 42,
         "endPullback": false,
         "maxZoom": 2.1,
-        "moveFrames": 10
+        "moveFrames": 10,
+        "drift": 0.015
       },
       "pacing": {
         "holdFrames": 14,
@@ -369,8 +391,8 @@
           "boldThinRatio": 3.0
         },
         "fullness": {
-          "maxItems": 5,
-          "minEmptyShare": 0.4
+          "maxItems": 7,
+          "minEmptyShare": 0.3
         },
         "pacingMinHoldFrames": 12,
         "titleLabelRatio": 3.2,

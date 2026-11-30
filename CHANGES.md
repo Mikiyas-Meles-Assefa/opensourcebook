@@ -2,6 +2,10 @@
 
 The newest first. `opensourcebook update` prints the lines here that your copy did not have yet, so each line is written for a person using Open Sourcebook: what they can now do or will notice, in a sentence. How to add one is in `CONTRIBUTING.md`.
 
+## 2026-11-30
+
+- Flat illustrated scenes now build around custom drawn mechanisms, with words placed in the picture, subjects that can run past an edge, and an optional moving depth background.
+
 ## 2026-11-28
 
 - Videos now design scenes directly around the idea instead of falling back to one repeated slide layout, carry objects smoothly across scenes instead of starting every scene blank, plan automatic camera moves, rebuild source diagrams and charts as editable drawn parts with the new `osb` inspection tools (`pdf`, `img`, `chart`), check bold stroke and spacing legibility for phones, and give Whiteboard, Blueprint, Flat illustrated, and Documentary distinct motion worlds (also fixing stray `\N` text escapes in uppercase styles).

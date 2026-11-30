@@ -2159,7 +2159,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     steps.unshift({ at: 0, set: { camera: {} } });
   }
 
-  const sceneDoc: SceneDoc = { background: doc.background ?? "paper", steps };
+  const sceneDoc: SceneDoc = { background: doc.background ?? "paper", ...(doc.backdrop ? { backdrop: doc.backdrop as SceneDoc["backdrop"] } : {}), steps };
   if (opts.keywords && featureEnabled("movingType", featureFlags) && world?.text.keywords?.show !== false) {
     const { words: kwWords, lettering, box } = opts.keywords;
     const limit = world?.text.keywords?.maxPerScene;

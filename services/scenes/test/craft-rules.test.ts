@@ -248,3 +248,18 @@ test("the viewer report carries the world's measurements when it is given the th
   assert.ok(!sampleScenes(crowded, { craftRules: true, styleWorlds: true }).craft!.issues.some((i) => i.rule.startsWith("world-")));
   assert.ok(!sampleScenes(crowded, { craftRules: true }).craft!.issues.some((i) => i.rule.startsWith("world-")));
 });
+
+test("world composition reports centred subjects and accepts horizontal or vertical offsets and edge bleed", () => {
+  const offset: StyleWorld = { ...world(), compose: { anchor: "offset", bleed: true } };
+  const centre = scene([box("subject", 400, 300, 200)]);
+  const warning = of(world_(centre, offset), "world-anchor");
+  assert.equal(warning.length, 1);
+  assert.equal(warning[0]!.blocking, false);
+  for (const [x, y] of [[200, 300], [400, 150]]) {
+    assert.equal(of(world_(scene([box("subject", x!, y!, 200)]), offset), "world-anchor").length, 0);
+  }
+  const edge: StyleWorld = { ...world(), compose: { anchor: "edge" } };
+  assert.equal(of(world_(centre, edge), "world-anchor").length, 1);
+  assert.equal(of(world_(scene([box("subject", 20, 300, 200)]), edge), "world-anchor").length, 0);
+  assert.equal(of(world_(centre, offset, { styleWorlds: false }), "world-anchor").length, 0);
+});

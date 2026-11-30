@@ -299,3 +299,25 @@ test("switching worlds off keeps a style's own pointing and drops only what its 
   delete plainFile.design.pointing;
   for (const styleWorlds of [true, false]) assert.equal(pointingOf(themeOf(plainFile), { styleWorlds }), undefined);
 });
+
+test("a world's compose block validates, offers backdrops without laying them down, and becomes a guide section", async () => {
+  const { composeGuide } = await import("./world.ts");
+  const raw = structuredClone(fileOf("flat").design.world);
+  const world = resolveWorld(raw);
+  assert.equal(world.compose?.anchor, "offset");
+  assert.equal(world.backdrop, undefined, "a backdrop the style offers is not one it lays down");
+  for (const bad of [{ anchor: "middle" }, { anchor: "offset", build: "stack" }, { anchor: "offset", backdrops: ["fog"] }, { anchor: "offset", extra: 1 }, { anchor: "offset", notes: Array(11).fill("x") }, { bleed: true }]) {
+    assert.throws(() => resolveWorld({ ...raw, compose: bad }), /design\.world\.compose/);
+  }
+  const theme = { design: { world: resolveWorld({ ...raw, compose: { anchor: "edge", bleed: true, build: "replace", kinds: ["gauge", "nothing"], backdrops: ["depth"], notes: ["Keep it bold."] } }) } } as never;
+  const guide = composeGuide(theme, { styleWorlds: true }, ["gauge"]);
+  assert.match(guide, /against or past an edge/);
+  assert.match(guide, /run off the frame's edge/);
+  assert.match(guide, /replaces the last one whole/);
+  assert.match(guide, /`gauge`/);
+  assert.doesNotMatch(guide, /`nothing`/, "only kinds the writer's engine has");
+  assert.match(guide, /`backdrop depth`/);
+  assert.match(guide, /- Keep it bold\./);
+  assert.equal(composeGuide(theme, { styleWorlds: false }, ["gauge"]), "");
+  assert.equal(cameraStyleOf((theme as { design: { world: StyleWorld } }).design.world)?.bleed, true);
+});

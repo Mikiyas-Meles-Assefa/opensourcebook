@@ -399,6 +399,7 @@ A program can compute real results and show them: a `text` part's `text` can cha
 Pieces are programs already written, each a thing that draws itself in this style and follows the voice: `run NAME id key=value w= h=`, with its settings, and `until=` like any program. Lists are settings split by `|` (or commas); a piece's parts are `id.PART` as for any program. Shipped with Open Sourcebook, and saved to this person's shelf, by name and line:
 {{programs}}
 
+{{world}}
 # Craft
 
 What the language can do is above. This is what tends to make it work on a phone screen, for any kind of video: a lesson, an ad, a story, a post. Weigh it against what the words need.

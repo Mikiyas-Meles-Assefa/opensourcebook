@@ -526,3 +526,13 @@ test("escape newlines render as real line breaks in uppercase styles while LaTeX
   assert.ok(texts.includes("ONE"));
   assert.ok(texts.includes("TWO"));
 });
+
+test("backdrop commands build scene metadata, can silence a world, and reject invalid settings", async () => {
+  const source = '@0\nbox a "A"';
+  assert.deepEqual((await ok(`backdrop depth intensity=0.6 seed=42\n${source}`)).backdrop, { preset: "depth", intensity: 0.6, seed: 42 });
+  assert.equal((await ok(`backdrop none\n${source}`)).backdrop?.intensity, 0);
+  assert.equal((await ok(source)).backdrop, undefined);
+  for (const command of ["backdrop", "backdrop fog", "backdrop depth extra", "backdrop depth intensity=-1", "backdrop depth intensity=NaN", "backdrop depth intensity=2", "backdrop depth seed=1.5", "backdrop depth seed=10000", "backdrop depth seed=-1", "backdrop depth speed=2"]) {
+    assert.ok(parse(`${command}\n${source}`).problems.length, command);
+  }
+});
