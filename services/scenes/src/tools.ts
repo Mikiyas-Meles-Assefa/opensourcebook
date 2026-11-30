@@ -258,7 +258,7 @@ const readSkillTool: Tool = {
 const aboutVideo: Tool = {
   name: "about_video",
   description:
-    "Say what the video is, whenever you know or change your mind: its title, its idea (what the viewer understands by the end), its style when the style is yours to pick, an optional designPlan (concise visual concept, composition, motion and focal beats), and short when it is shorter than asked because the passages say too little. Each field you leave out stays as it was.",
+    "Say what the video is, whenever you know or change your mind: its title, its idea (what the viewer understands by the end), its style when the style is yours to pick, an optional designPlan (its visual inventions, composition, motion and focal beats), and short when it is shorter than asked because the passages say too little. Each field you leave out stays as it was.",
   inputSchema: {
     type: "object",
     properties: {
@@ -266,7 +266,7 @@ const aboutVideo: Tool = {
       idea: { type: "string", description: "One or two sentences: what the viewer understands by the end." },
       style: { type: "string", description: "A style id from the list, when the style is yours to pick." },
       styleWhy: { type: "string", description: "Why that style suits this subject and these viewers, if you want it on record." },
-      designPlan: { type: "string", description: "Optional visual plan before drawing: metaphor or carrying object, per-beat composition, continuity/motion arc, and defaults intentionally avoided. Empty clears it; leaving it out never blocks writing." },
+      designPlan: { type: "string", description: "Optional visual plan before drawing: the inventions that carry the video (mechanisms, things drawn for this idea, cited tables, graphs or equations built on screen), their moving parts and what reacts to what, per-beat composition, continuity and motion arc, and defaults intentionally avoided. Empty clears it; leaving it out never blocks writing." },
       short: { type: "string", description: "Why the video is shorter than asked, when the passages do not say enough for more. The person is told. Empty clears it." },
     },
   },
@@ -304,7 +304,7 @@ const aboutVideo: Tool = {
     const worldLine = !problems.length ? worldText(theme) : "";
     const craftPointer =
       ideaDesign && preBeat
-        ? "Design each beat from the idea first (optional designPlan keeps your visual plan on record). On-demand references via read_skill (make-a-video): references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json (craft advice to weigh). Build custom scenes with primitives and kits; find_piece is an optional toolbox when a mechanism helps."
+        ? "Plan what this video will show before the first beat: read_skill make-a-video references/design-from-idea.md covers planning its visual inventions, drawing mechanisms whose parts move, building cited tables, graphs and equations on screen, and motion design; the optional designPlan keeps your plan on record. Beside it, on demand: references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json (craft advice to weigh). Build custom scenes with programs, primitives and kits; find_piece is an optional toolbox when a mechanism helps."
         : "";
     ctx.save();
     return {
