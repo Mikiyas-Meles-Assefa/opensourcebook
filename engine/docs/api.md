@@ -1006,8 +1006,10 @@ record of spend. A project with a running plan or a reply being written is
 - `glimpse` (Nov 16, 2026), on listed and full outputs when the format has
   one: what a list shows besides the title, as `{ text?, media? }`. `text`
   is a plain line of what it says first (a set's first card, a quiz's first
-  question, a video's idea); `media` is `{ kind: "image" | "video", url }`,
-  for a video its file, so a list can show a frame. Each format writes its
+  question, a video's idea); `media` is `{ kind: "image" | "video", url, atMs? }`,
+  for a video its file, so a list can show a frame. `atMs` (Nov 30, 2026) is
+  the moment of a video to show: the end of its longest inner scene, drawn in
+  full, never its opening or end card. Each format writes its
   own (`FormatDefinition.glimpse`); a client shows what is there.
 - `size` (Nov 23, 2026), on listed and full outputs when the format says
   it: how big the thing made is, `{ count: number, unit: string }`, for a
