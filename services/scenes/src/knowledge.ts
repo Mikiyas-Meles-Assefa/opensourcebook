@@ -25,11 +25,11 @@ import { themeFrom } from "../engine/render/theme.ts";
 import { toolkitText } from "../engine/style/world.ts";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { shelf } from "./shelf.ts";
-import { readSkill, type ForVideo } from "./skills.ts";
+import { DESIGN_FROM_IDEA_PAGE, readSkill, type ForVideo } from "./skills.ts";
 import { allStyles } from "./styles.ts";
 
 /** The page on designing from the idea: too deep to give whole, so pointed to, with its parts, when `ideaDesign` is on. */
-export const DESIGN_FROM_IDEA_PAGE = "make-a-video/references/design-from-idea.md";
+export { DESIGN_FROM_IDEA_PAGE };
 
 /** The pages given whole, by their path in the skills folder, in the order they are given. */
 export const GIVEN = {

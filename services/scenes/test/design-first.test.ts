@@ -25,6 +25,7 @@ import { shelfToolFraming } from "../src/shelf-tools.ts";
 import { readSkill, skillFiles, writeSkills } from "../src/skills.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, type Draft, type ToolContext } from "../src/tools.ts";
+import { openedDraft } from "./fixtures/opened.ts";
 import { silentVoice } from "../src/voice.ts";
 import { passages, script, sources } from "./fixtures/scenes.ts";
 
@@ -49,7 +50,7 @@ function makeContext(style = "auto"): ToolContext {
       passages,
       limits: DEFAULT_LIMITS,
     },
-    draft: emptyDraft(),
+    draft: openedDraft(),
     folder,
     styles: listStyles(),
     voice: silentVoice(),

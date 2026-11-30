@@ -18,6 +18,7 @@ import { readSkill } from "../src/skills.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, type ToolContext } from "../src/tools.ts";
+import { openedDraft } from "./fixtures/opened.ts";
 import { assetsIn, creditLine } from "../src/toolbox/assets.ts";
 import { iaLicense, smithsonianHits } from "../src/toolbox/archives.ts";
 import { cutWith } from "../src/toolbox/cutout.ts";
@@ -69,7 +70,7 @@ const box: Toolbox = { fetch: fakeFetch, web: { resolve, connect: fakeFetch }, e
 
 const ctx: ToolContext = {
   request: { id: "t1", title: "Levers", brief: "how a lever lifts a load", assumes: [], frame: { width: 1080, height: 1920 }, targetSeconds: 12, style: "chalkboard", passages, limits: DEFAULT_LIMITS },
-  draft: emptyDraft(),
+  draft: openedDraft(),
   folder,
   styles: listStyles(),
   voice: silentVoice(),

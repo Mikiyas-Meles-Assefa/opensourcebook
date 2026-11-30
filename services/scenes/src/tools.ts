@@ -16,7 +16,7 @@ import { answerDepiction, emptyToolbox, wantedIn, type Toolbox, type Wanted } fr
 import type { PropSpec } from "../engine/design/depict/spec.ts";
 import { themeFrom } from "../engine/render/theme.ts";
 import { kitKinds } from "../pipeline/stages/scene.ts";
-import { readSkill, skillFiles, skills } from "./skills.ts";
+import { DESIGN_FROM_IDEA_PAGE, readSkill, skillFiles, skills } from "./skills.ts";
 import { forVideo } from "./prompt.ts";
 import { currentCut, cutKey, makeCut, momentOf, phoneSheets, PHONE_TILE, sheetOf, timesOver, type Cut, type CutResult } from "./cut.ts";
 import { VIEWER, clock, craftLines, motionOf, observe, reportText, sampleScenes, silencesOf, type Facts, type Report } from "./report.ts";
@@ -412,6 +412,10 @@ const writeBeat: Tool = {
       ctx.save();
       return { text: `Removed ${was.id}. The beats now: ${script.scenes.map((s) => s.id).join(", ") || "none"}.` };
     }
+    // The one refusal before the first beat (an exception decided by the owner): the page on designing from the idea is
+    // opened once per video, by read_skill or as a file with the agent's own tools, and never asked for again.
+    const unopened = designPageUnopened(ctx);
+    if (unopened) return fail(unopened);
     // The beat as it will be: what was sent over what it was.
     const fields = ["narration", "cites", "visual", "onScreenText", "emphasis"] as const;
     const given = Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]])) as Partial<Record<typeof fields[number], unknown>>;
@@ -539,6 +543,19 @@ const writeBeat: Tool = {
     return { text: [...head, `Its picture is as it was and still builds. ${videoSoFar(ctx)}`].join("\n") };
   },
 };
+
+/**
+ * The one line write_beat answers with before the video's first beat while the page on designing from the idea was never
+ * opened (`MakingLog.designPage`): what to open and how, by read_skill or, in the agent's own folder, as a file. Empty
+ * once the page was opened, once the video has a beat, and with `ideaDesign` off.
+ */
+export function designPageUnopened(ctx: ToolContext): string {
+  if (!featureEnabled("ideaDesign") || ctx.draft.script?.scenes.length || ctx.draft.made?.designPage) return "";
+  const [skill, ...rest] = DESIGN_FROM_IDEA_PAGE.split("/");
+  const file = `skills/${DESIGN_FROM_IDEA_PAGE}`;
+  const inFolder = existsSync(join(ctx.folder, "work", file)) ? `, or read the file ${file} in your folder` : "";
+  return `Before the first beat, open the page on designing from the idea once: read_skill ${skill} ${rest.join("/")}${inFolder}; then send this beat again.`;
+}
 
 /** A build's finding that the picture is only words and plain shapes, or programs that draw only rectangles and circles. */
 const onlyPlain = (w: string) => /^(Only words and plain shapes|Blocks):/.test(w);

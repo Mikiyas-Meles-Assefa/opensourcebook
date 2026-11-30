@@ -105,6 +105,7 @@ const isPolish = (start: any) => /# The viewer's notes/.test(start.prompt);
 async function maker(call: Call): Promise<void> {
   await call("read_passages", { ids: ["p1"] });
   await call("about_video", { title: script.title, idea: script.idea, style: "flat" });
+  await call("read_skill", { skill: "make-a-video", file: "references/design-from-idea.md" });
   for (const [i, id] of (["s1", "s2"] as const).entries()) {
     const built = await call("write_beat", { ...script.scenes[i], source: sources[id] });
     if (built.isError) throw new Error(built.text);
