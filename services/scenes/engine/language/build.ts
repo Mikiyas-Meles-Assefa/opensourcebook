@@ -1,7 +1,9 @@
-import { carry, handoff, worldJoin, type ContinuousScene, type Handoff, type Transition } from "./continuity.ts";
+import { restorePrograms, carry, handoff, worldJoin, type ContinuousScene, type Handoff, type Transition } from "./continuity.ts";
 import type { ClipTransition } from "../motion/transitions.ts";
 // Turns scene language into a scene document, then a scene. Each state is laid out in full, and the difference from the
 // state before becomes the steps: new things enter, things with a known id travel, things no longer listed leave.
+import { RELATIVE } from "../motion/relative.ts";
+import type { Checked } from "./program.ts";
 import { BEHAVIORS } from "../core/behaviors.ts";
 import { compile, when } from "../core/compile.ts";
 import type { CompileContext, Ease, Kit, NodeSpec, Props, Scene, SceneDoc, Step, Track, Value } from "../core/types.ts";
@@ -265,7 +267,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   const notes: string[] = [];
   if (problems.length) return { problems, stats };
 
-  const behaviors = new Set([...Object.keys(BEHAVIORS), ...allKits.flatMap((k) => Object.keys(k.behaviors ?? {}))]);
+  const behaviors = new Set(["act", ...Object.keys(BEHAVIORS), ...allKits.flatMap((k) => Object.keys(k.behaviors ?? {}))]);
   let quiet = false; // while sizes are worked out ahead, problems wait for the real pass
   const report = (line: number, message: string) => !quiet && problems.length < 40 && problems.push({ line, message });
   const colors = new Set(Object.keys(ctx.theme.colors));
@@ -396,6 +398,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   const overrides = new Map<string, Props>();
   const mounted = new Map<string, { parts: Part[]; first: Box; scale: number; ends: Map<string, number> }>();
   const programTracks: Track[] = [];
+  const programActions = new Map<string, Pick<Checked, "actions" | "state">>();
   const motion = new Map<string, Track["keys"]>(); // program motion by target and property, for finding moving parts
   const steps: Step[] = [];
   // The camera: where it lands after each change. At rest it shows the frame as laid out.
@@ -596,6 +599,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       failed.add(slotItem.id);
       return;
     }
+    programActions.set(slotItem.id, checked);
     const parts: Part[] = checked.parts.map((p) => ({ ...p, line: slotItem.line }));
     // Words a program writes on one of its own filled shapes take the style's ink for that fill when their color would
     // not read there, as a label on a shape does: the program names colors, the style decides which of them reads.
@@ -1545,7 +1549,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     };
     // Sends a property to the part that really holds it, so `set a fill=accent` works on a shape with a label.
     const route = (id: string, prop: string): string[] => {
-      if (GROUP_PROP.has(prop)) return [id];
+      if (GROUP_PROP.has(prop) || RELATIVE[prop]) return [id];
       const self = parts.get(id);
       if (self?.kind !== "group") return [id];
       const inner = [...parts.keys()].filter((k) => k.startsWith(`${id}.`));
@@ -1637,6 +1641,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         stepped.add(q);
       }
     };
+    const relativeSets: NonNullable<Step["set"]> = {};
     const play: NonNullable<Step["play"]> = [];
     const emit: NonNullable<Step["emit"]> = [];
     for (const c of s.commands) {
@@ -1672,6 +1677,11 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
             const value = number(raw) ?? raw;
             const list = (parts.has(t) ? [t] : expandTarget(t, c.line)).flatMap((id) => route(id, prop));
             for (const id of list) {
+              if (RELATIVE[prop]) {
+                for (const absolute of RELATIVE[prop]!) if (c.attrs[absolute] !== undefined) report(c.line, `use either ${prop} or ${absolute}`);
+                (relativeSets[id] ??= {})[prop] = value;
+                continue;
+              }
               const end = [...mounted.values()].map((m) => m.ends.get(`${id}\u0000${prop}`)).find((x) => x !== undefined);
               if (end !== undefined && at <= end) report(c.line, `${id}.${prop} is being animated by a program until frame ${end}, so set cannot change it at frame ${at}.`);
               overrides.set(id, { ...overrides.get(id), [prop]: value });
@@ -1688,7 +1698,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         if (typeof args.color === "string" && c.behavior !== "change" && c.behavior !== "act") colorOk(args.color, c.line);
         for (const t of c.targets) {
           const list = parts.has(t) ? [t] : expandTarget(t, c.line).filter((id) => !parts.get(id)?.parent);
-          for (const id of list) play.push({ behavior: c.behavior, target: id, args });
+          for (const id of list) play.push({ behavior: c.behavior === "act" && programActions.has(id) ? `action.${id}` : c.behavior, target: id, args });
         }
       }
       if (c.do === "emit") emit.push({ name: c.name, data: { ...c.attrs } });
@@ -1930,6 +1940,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     // A quick leave drops fast at first, so what is going is mostly gone by the time anything new is in.
     if (remove.length && leave) steps.push({ at, move: { frames: leave, ease: "out" }, remove });
     if (Object.keys(comeBack).length) steps.push({ at: s.cut ? at - 1 : enterAt, ...arriving, set: comeBack });
+    if (Object.keys(relativeSets).length) steps.push({ at: enterAt, ...moved, set: relativeSets });
     const acts: Step = { at: enterAt, ...moved };
     if (play.length || arrivals.length) acts.play = [...arrivals, ...play];
     if (emit.length) acts.emit = emit;
@@ -2149,6 +2160,21 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   }
   for (const [m, tracks] of byMount) kitsMade.behaviors![`program.${m}`] = () => tracks;
 
+  for (const [id, program] of programActions) kitsMade.behaviors![`action.${id}`] = ({ start, args, tools, ctx }) => {
+    const action = program.actions[String(args.verb ?? "")];
+    if (!action) throw new Error(`${id} has no action ${String(args.verb)}; verbs: ${Object.keys(program.actions).join(", ")}`);
+    let end = start;
+    for (const step of action.steps) {
+      const settings: Record<string, Value> = { ...step.args, ...(args.frames !== undefined ? { frames: args.frames } : {}) };
+      for (const key of ["path", "to"]) if (typeof settings[key] === "string" && tools.has(`${id}.${settings[key]}`)) settings[key] = `${id}.${settings[key]}`;
+      const at = start + (step.delay ?? 0);
+      tools.run(step.behavior, step.target, at, settings);
+      end = Math.max(end, at + Number(settings.frames ?? ctx.theme.moveFrames * 2));
+    }
+    for (const [key, value] of Object.entries(action.state ?? {})) tools.write({ target: id, prop: `state${key}`, keys: [{ at: end, value, ease: "step" }] });
+    return [];
+  };
+
   const world = worldOf(ctx.theme, featureFlags);
   const defaultPointMode = pointingOf(ctx.theme, featureFlags)?.mode;
   if (
@@ -2174,6 +2200,15 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     const continuity = featureEnabled("continuity", featureFlags);
     const first = doc.states[0];
     const own: Transition | undefined = continuity ? opts.transition ?? (first?.carry ? { mode: "carry", frames: Number(first.attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
+    for (const step of sceneDoc.steps) for (const node of step.add ?? []) {
+      const program = programActions.get(node.id);
+      if (program) node.props = { ...node.props, mechanism: 1, ...Object.fromEntries(Object.entries(program.state).map(([k, v]) => [`state${k}`, v])) };
+    }
+    const programCarry = continuity && opts.previous && (own?.mode === "carry" || own?.mode === "continuous" || !first?.cut && !own && (world?.transition?.mode === "carry" || world?.transition?.mode === "continuous"));
+    if (programCarry) {
+      const restored = restorePrograms(sceneDoc, opts.previous!);
+      for (const [m, tracks] of byMount) kitsMade.behaviors![`program.${m}`] = () => tracks.filter(t => !restored.has(t.target));
+    }
     const compiledDoc = featureEnabled("autoCamera", featureFlags) ? planAutoCamera(sceneDoc, kitCtx, cameraStyleOf(world)) : sceneDoc;
     const settled = pin(settle(compile(compiledDoc, kitCtx)), pins, ctx);
     const joined = !own && opts.previous && world?.transition && !first?.carry ? worldJoin(world.transition, { previous: opts.previous, scene: settled, carryFrames: ctx.theme.moveFrames * 2 }) : undefined;

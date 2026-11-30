@@ -89,6 +89,7 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
   }
   // Several kits share a behavior (every truth kit plays `steps`): its line is taught once.
   const behaviors = [...new Set([...Object.keys(BEHAVIORS).filter((name) => !/[-_]/.test(name) && (!TRANSFORMS[name] || name === "split" || name === "merge" || featureEnabled("transforms", flags)) && (name !== "point" || featureEnabled("pointing", flags)) && ((name !== "slide" && name !== "scale") || featureEnabled("movingType", flags))).map((name) => docs[name] ?? `\`do ${name} id\``), ...kits.flatMap((k) => Object.keys(k.behaviors ?? {}).map((name) => k.docs?.[name] ?? `\`do ${name} id\``))])];
+  behaviors.push("`set ID dx=20 dy=-40 dr=15 dscale=0.2` (also settle/anticipate): relative to current local pose; scales add. Programs: action(name,[{target,behavior,args,delay}],nextState); state({name:0}); trigger repeatedly with `do act ID verb=name`. `@0 carry` restores program parts and state. `do follow DOT path=LINE drawn=yes frames=90` follows draw-on exactly; program helpers pathAt(points,share), pathFraction(points,index) use polyline arc length.");
   const assets = Object.keys(opts.assets ?? {});
   const fill: Record<string, string> = {
     fps: String(ctx.fps),

@@ -2,7 +2,7 @@
 import { EASES } from "../core/ease.ts";
 import { evaluate, sample } from "../core/evaluate.ts";
 import { featureEnabled, type FeatureFlags } from "../core/features.ts";
-import type { Props, Resolved, Scene, SceneNode, Track } from "../core/types.ts";
+import type { Props, Resolved, Scene, SceneDoc, SceneNode, Track } from "../core/types.ts";
 import { decompose, IDENTITY, invert, local, mul, type Mat } from "../motion/matrix.ts";
 import { anchorShape, TRANSITION_FIELDS, type ClipTransition, type TransitionDirection, type TransitionMode as ClipMode } from "../motion/transitions.ts";
 
@@ -51,7 +51,9 @@ export function carry(scene: Scene, previous: Handoff | undefined, transition: T
   const goals = new Map(handoff(scene, end).elements.map((e) => [e.id, e]));
   const tracks: Track[] = [];
   const replaced = new Set<string>();
+  const mechanisms = initial.elements.filter(e => e.props.mechanism === 1 && old.get(e.id)?.props.mechanism === 1).map(e => e.id);
   for (const node of initial.elements) {
+    if (mechanisms.some(id => node.id.startsWith(`${id}.`))) continue;
     const before = old.get(node.id);
     if (!before || before.kind !== node.kind) continue;
     const parent = node.parent ? old.get(node.parent) ?? next.get(node.parent) : undefined;
@@ -59,6 +61,7 @@ export function carry(scene: Scene, previous: Handoff | undefined, transition: T
     const from = { ...before.props, ...pose, opacity: before.opacity / (parent?.opacity || 1) };
     const goal = goals.get(node.id)!.props;
     for (const [prop, value] of Object.entries(from)) {
+      if (mechanisms.includes(node.id) && prop.startsWith("state")) continue;
       if (goal[prop] === undefined) continue;
       const existing = scene.tracks.find((t) => t.target === node.id && t.prop === prop);
       replaced.add(node.id + "\0" + prop);
@@ -132,4 +135,23 @@ export function worldJoin(world: WorldJoin, o: { previous: Handoff; scene: Scene
     drawn.anchor = anchor;
   }
   return { drawn };
+}
+
+/** Restore local mechanism poses before scene moves compile, so relative moves start where the last beat ended. */
+export function restorePrograms(doc: SceneDoc, previous: Handoff): Set<string> {
+  const old = new Map(previous.elements.map(e => [e.id, e]));
+  const roots = new Set(previous.elements.filter(e => e.props.mechanism === 1).map(e => e.id));
+  const restored = new Set<string>();
+  for (const step of doc.steps) for (const node of step.add ?? []) {
+    const before = old.get(node.id);
+    if (!before || ![...roots].some(id => node.id === id || node.id.startsWith(`${id}.`))) continue;
+    if (roots.has(node.id)) {
+      // Layout owns the program's box; the mechanism owns its state and every local part pose.
+      node.props = { ...node.props, ...Object.fromEntries(Object.entries(before.props).filter(([k]) => k.startsWith("state"))) };
+    } else {
+      node.props = { ...node.props, ...before.props };
+      restored.add(node.id);
+    }
+  }
+  return restored;
 }
