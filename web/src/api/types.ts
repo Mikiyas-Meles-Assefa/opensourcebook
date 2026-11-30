@@ -621,7 +621,8 @@ export interface Measure {
 /** A line of what a made thing says first, and a picture or its video for a frame. */
 export interface Glimpse {
   text?: string;
-  media?: { kind: "image" | "video" | (string & {}); url: string };
+  /** A picture, or a video and the moment of it to show (`atMs`, when its format knows one). */
+  media?: { kind: "image" | "video" | (string & {}); url: string; atMs?: number };
 }
 
 export interface Citation {

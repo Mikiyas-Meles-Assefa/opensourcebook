@@ -14,12 +14,13 @@ import { NewProjectDialog } from "./NewProjectDialog";
 import { ExampleCard, ProjectCardFace, ProjectCardFooter } from "./StartHere";
 import { EXAMPLES } from "./examples";
 import { makingNow } from "./planStatus";
+import { bestMade, FACE_LOOKS_AT } from "./projectFace";
 import "./home.css";
 
 interface ProjectSummary {
   project: Project;
-  /** The newest thing made in it, for its picture. */
-  newest?: OutputSummary;
+  /** The thing made in it whose face stands for it (projectFace.ts). */
+  best?: OutputSummary;
   sourceCount: number;
   madeCount: number;
   plans: PlanView[];
@@ -42,7 +43,7 @@ export function Home() {
     return Promise.all(
       projects.map(async (project) => {
         const [made, counts, planList] = await Promise.all([
-          client.projectOutputs(project.id, { limit: 1 }),
+          client.projectOutputs(project.id, { limit: FACE_LOOKS_AT }),
           client.projectCounts(project.id).catch(() => undefined),
           client.listPlans(project.id).catch(() => []),
         ]);
@@ -58,9 +59,10 @@ export function Home() {
         }
         const relevant = planList.filter((p) => p.status === "running" || (p.status === "done" && p.counts.done < p.counts.total));
         const loadedPlans = await Promise.all(relevant.map((p) => client.getPlan(p.id).catch(() => undefined)));
+        const best = bestMade(made.rows);
         return {
           project,
-          ...(made.rows[0] ? { newest: made.rows[0] } : {}),
+          ...(best ? { best } : {}),
           sourceCount,
           madeCount,
           plans: loadedPlans.filter((p): p is PlanView => p !== undefined),
@@ -152,7 +154,7 @@ export function Home() {
 function ProjectCard({ summary, onChange, onDeleted }: { summary: ProjectSummary; onChange: () => void; onDeleted: (said: string | undefined) => void }) {
   const client = useApi();
   const formats = useFormats();
-  const { project, newest, sourceCount, madeCount, plans } = summary;
+  const { project, best, sourceCount, madeCount, plans } = summary;
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [title, setTitle] = useState(project.title);
@@ -203,7 +205,13 @@ function ProjectCard({ summary, onChange, onDeleted }: { summary: ProjectSummary
   return (
     <div className="pcw">
       <Link className="card pc" to={`/projects/${project.id}`}>
-        <ProjectCardFace {...(newest ? { newest } : {})} formats={formats} example={project.settings.example !== undefined} />
+        <ProjectCardFace
+          {...(best ? { best } : {})}
+          title={project.title}
+          seed={project.id}
+          formats={formats}
+          example={project.settings.example !== undefined}
+        />
         <div className="pbody">
           <h3 title={project.title}>{project.title}</h3>
           <ProjectCardFooter sources={sourceCount} made={madeCount} {...(project.folder ? { folder: project.folder } : {})} />

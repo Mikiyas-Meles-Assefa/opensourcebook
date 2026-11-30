@@ -111,6 +111,30 @@ test("every project card has the same fixed footer (sources and things made) and
   expect(calls.some((c) => c.path === "/v1/outputs")).toBe(false);
 });
 
+test("a card's picture is its project's best thing made, a video over a newer quiz, and a project with nothing made shows its initial", async () => {
+  const made = (id: string, type: string, glimpse: object) => ({ id, type, title: id, schemaVersion: 1, createdAt: now, updatedAt: now, glimpse });
+  const calls: URLSearchParams[] = [];
+  renderApp("/", {
+    ...routes,
+    "GET /v1/projects/:id/outputs": ({ params, query }: { params: Record<string, string>; query: URLSearchParams }) => {
+      calls.push(query);
+      return {
+        outputs:
+          params.id === "p1"
+            ? [made("q1", "quiz", { text: "What is a limit?" }), made("v1", "video", { text: "Limits", media: { kind: "video", url: "/v1/assets/v1", atMs: 12_000 } })]
+            : [],
+      };
+    },
+  });
+  const calc = (await screen.findByText("Calculus I")).closest("a")!;
+  expect(calc.querySelector(".pface .still video")?.getAttribute("src")).toBe("/api/v1/assets/v1#t=12");
+  expect(calc.querySelector('.pface .ftile[data-format="video"]')).not.toBeNull();
+  // It looks past the newest one to find that picture.
+  expect(Number(calls[0]?.get("limit"))).toBeGreaterThan(1);
+  const empty = (await screen.findByText("Untitled")).closest("a")!;
+  expect(empty.querySelector(".pface .empty-face .initial")?.textContent).toBe("U");
+});
+
 test("top-bar search filters projects by title and clears cleanly", async () => {
   renderApp("/", routes);
   await screen.findByText("Calculus I");
