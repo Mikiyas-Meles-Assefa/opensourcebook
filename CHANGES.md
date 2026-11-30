@@ -4,6 +4,8 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
+- Technical callouts now move clear of part outlines and other writing as the drawing and camera move.
+
 - Blueprint drawings now default to shaded parts, hidden edges, mounting details and monospaced callouts, with hatched section views that can be pulled out and enlarged.
 
 ## 2026-11-28

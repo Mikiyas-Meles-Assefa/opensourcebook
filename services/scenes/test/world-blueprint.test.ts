@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { compile } from "../engine/core/compile.ts";
 import { evaluate } from "../engine/core/evaluate.ts";
 import type { CompileContext, NodeSpec, Resolved, SceneDoc } from "../engine/core/types.ts";
+import { bounds, svgPathSubpaths, toPts, type Pt } from "../engine/motion/geometry.ts";
 import { planAutoCamera } from "../engine/motion/auto-camera.ts";
 import { DRAFTING } from "../engine/motion/drafting.ts";
 import { apply, IDENTITY, local, mul, type Mat } from "../engine/motion/matrix.ts";
@@ -23,8 +24,8 @@ const ctx: CompileContext = { width: 1080, height: 1920, fps: 30, frames: 300, t
   kits: [isometricKit], features: { styleWorlds: true, transforms: true, pointing: true, autoCamera: true } };
 const flat = (nodes: Resolved[]): Resolved[] => nodes.flatMap((n) => [n, ...flat(n.children)]);
 const at = (doc: SceneDoc, frame: number, id: string) => flat(evaluate(compile(doc, ctx), frame)).find((n) => n.id === id)!.props;
-const label = (id: string, text: string, x: number, y: number, size = 40, color = "ink"): NodeSpec =>
-  ({ id, kind: "text", props: { text, x, y, size, font: theme.fonts.mono!, color, screen: 1 } });
+const label = (id: string, text: string, x: number, y: number, size = 40, color = "ink", calloutLine?: string): NodeSpec =>
+  ({ id, kind: "text", props: { text, x, y, size, font: theme.fonts.mono!, color, screen: 1, ...(calloutLine ? {calloutLine} : {}) } });
 const line = (id: string, points: number[], color = "highlight", opacity = 0.55): NodeSpec =>
   ({ id, kind: "path", props: { points, stroke: color, strokeWidth: 2, opacity, screen: 1 } });
 function sheet(title: string, view: string): NodeSpec[] {
@@ -62,7 +63,7 @@ function detail(): SceneDoc {
     { at: 0, enter: "none", add: [...sheet("INSIDE THE HOUSING", "02 / SECTION + DETAIL"),
       {id:"plate",kind:"cutaway",props:{x:430,y:1200},data:{w:360,d:260,h:200,p:0.52}},
       leader("wall-note","WALL",260,1000,"tl"),
-      label("detail-caption","DETAIL A / ×1.6",680,460,40,"accent"),
+      label("detail-caption","DETAIL A / ×1.6",680,460,40,"accent","detail-link"),
       line("detail-link",[500,960,500,820,740,820,740,740],"accent"),
       leader("core-note","CORE",590,1150,"br"),
     ] },
@@ -74,13 +75,13 @@ function overview(): SceneDoc {
   return planAutoCamera({ steps: [
     { at: 0, enter: "none", add: [...sheet("SYSTEM OVERVIEW", "03 / ARCHITECTURAL PLAN"),
       {id:"foundation",kind:"iso",props:{x:350,y:760},data:{w:300,d:240,h:100}},
-      label("power-note","INPUT",760,620,40,"highlight"),
+      label("power-note","INPUT",760,620,40,"highlight","power-line"),
       line("power-line",[535,710,610,650,890,650]),
     ] },
     { at: 110, enter: "draw", add: [
       {id:"roof",kind:"cutaway",props:{x:720,y:1180},data:{w:350,d:270,h:210,p:0.55}},
       {id:"signal",kind:"conduit",props:{x:350,y:760},data:{points:[[0,0,0],[230,0,0],[230,400,0],[600,400,0]],p:0.62,stroke:"highlight",pulseColor:"accent"}},
-      label("output-note","OUTPUT",270,1240,40,"highlight"),
+      label("output-note","OUTPUT",270,1240,40,"highlight","output-line"),
       line("output-line",[500,1150,410,1270,150,1270]),
     ] },
     {at:150,play:[{behavior:"signal",target:"signal",args:{frames:220}}]},
@@ -195,6 +196,51 @@ test("assembly motion, pullout and final overview keep paths and text inside the
       };
       evaluate(scene, frame).forEach((n) => visit(n, IDENTITY, 1));
     }
+  }
+});
+test("callout label boxes stay clear of every visible part edge in exploded, pullout and overview scenes", () => {
+  const cross = (a: Pt, b: Pt, c: Pt) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const intersects = (a: Pt,b: Pt,c: Pt,d: Pt) => {
+    if (Math.max(a[0],b[0])<Math.min(c[0],d[0]) || Math.max(c[0],d[0])<Math.min(a[0],b[0]) || Math.max(a[1],b[1])<Math.min(c[1],d[1]) || Math.max(c[1],d[1])<Math.min(a[1],b[1])) return false;
+    return cross(a,b,c)*cross(a,b,d)<=0 && cross(c,d,a)*cross(c,d,b)<=0;
+  };
+  for (const [name,doc] of [["exploded",assembly()],["pullout",detail()],["overview",overview()]] as const) {
+    const scene = compile(doc,ctx);
+    let checked = 0;
+    for (let frame=0; frame<ctx.frames; frame++) {
+      const labels: {id:string; corners:Pt[]}[] = [];
+      const edges: {id:string; a:Pt; b:Pt}[] = [];
+      const visit = (nodes: Resolved[],parent:Mat,opacity:number) => {
+        for (const n of nodes) {
+          const p = n.props;
+          const number = (key:string, fallback=0) => typeof p[key] === "number" ? p[key] as number : fallback;
+          const matrix = mul(parent,local({x:number("x"),y:number("y"),rotate:number("rotate"),skew:number("skew"),scaleX:number("scaleX",1),scaleY:number("scaleY",1)}));
+          const shown = opacity*number("opacity",1);
+          if (shown>0.01 && n.kind === "text" && p.calloutLine) {
+            const w = Math.max(number("tw"),String(p.text).length*number("size",40)*0.65), h=number("size",40)*0.7;
+            const x = p.anchor === "start" ? 0 : p.anchor === "end" ? -w : -w/2;
+            labels.push({id:n.id,corners:([[x,-h],[x+w,-h],[x+w,h],[x,h]] as Pt[]).map(pt => apply(matrix,pt))});
+          }
+          if (shown>0.01 && n.kind === "path" && /^(assembly\.|section\.|plate\.|foundation\.|roof\.|signal\.)/.test(n.id) && number("drawn",1)>0.01 && p.stroke && p.stroke !== "none") {
+            const paths = typeof p.d === "string" ? svgPathSubpaths(p.d) : Array.isArray(p.points) ? [toPts(p.points)] : [];
+            for (const path of paths) {
+              const pts = path.map(pt => apply(matrix,pt));
+              if (p.closed && pts.length) pts.push(pts[0]!);
+              for (let i=1;i<pts.length;i++) edges.push({id:n.id,a:pts[i-1]!,b:pts[i]!});
+            }
+          }
+          visit(n.children,matrix,shown);
+        }
+      };
+      visit(evaluate(scene,frame),IDENTITY,1);
+      for (const label of labels) for (const edge of edges) {
+        checked++;
+        const b = bounds(label.corners);
+        const inside = (pt:Pt) => pt[0]>=b.x0 && pt[0]<=b.x1 && pt[1]>=b.y0 && pt[1]<=b.y1;
+        assert.ok(!inside(edge.a) && !inside(edge.b) && !label.corners.some((c,i) => intersects(edge.a,edge.b,c,label.corners[(i+1)%4]!)), `${name} at ${frame}: ${edge.id} crosses ${label.id}`);
+      }
+    }
+    assert.ok(checked>0, `${name}: checked real labels against part edges`);
   }
 });
 // Opt in while tuning the world; ordinary tests need no browser or image artifacts.
