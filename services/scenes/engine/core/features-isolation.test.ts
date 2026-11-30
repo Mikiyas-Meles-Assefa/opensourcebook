@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bannedDefaultsPromptSection, readBannedDefaults } from "../../src/banned.ts";
 import { measureCraftVideo } from "../../src/craft-rules.ts";
-import { givenPages, shelfIntro } from "../../src/knowledge.ts";
+import { knowledgeText, shelfIntro } from "../../src/knowledge.ts";
 import { toolkit } from "../../src/toolkit/cli.ts";
 import { figureKitWithAssets } from "../kits/figure.ts";
 import { parseKeywords } from "../language/keywords.ts";
@@ -30,7 +30,7 @@ const scene = (x: number): Scene => compile({ steps: [{ at: 0, enter: "none", ad
 // What each feature's own code does, read as a yes or no. None of these is given a flag.
 const probes: Record<MotionFeature, () => boolean | Promise<boolean>> = {
   toolkit: async () => { try { await toolkit(["--help"]); return true; } catch (e) { return !/disabled/.test(String((e as Error).message)); } },
-  ideaDesign: () => givenPages().some((page) => /design/i.test(page) && !givenPages({ ideaDesign: false }).includes(page)),
+  ideaDesign: () => knowledgeText({ language: "" }, { style: "ink", open: false }).includes("## Designing from the idea"),
   bannedDefaults: () => readBannedDefaults().length > 0 && bannedDefaultsPromptSection() !== "",
   buildingBlocks: () => /building block/.test(shelfIntro()),
   transforms: () => { try { TRANSFORMS[TRANSFORM_NAMES.find((n) => n !== "split" && n !== "merge")!]!({ ctx: context(), tools: {} } as never); return true; } catch (e) { return !/needs the transforms feature/.test(String((e as Error).message)); } },
