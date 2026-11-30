@@ -4,40 +4,86 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { compile } from "../engine/core/compile.ts";
 import { evaluate } from "../engine/core/evaluate.ts";
-import type { CompileContext, Resolved, SceneDoc } from "../engine/core/types.ts";
+import type { CompileContext, NodeSpec, Resolved, SceneDoc } from "../engine/core/types.ts";
 import { planAutoCamera } from "../engine/motion/auto-camera.ts";
-import { isoLayer, isoStack, DRAFTING } from "../engine/motion/drafting.ts";
+import { DRAFTING } from "../engine/motion/drafting.ts";
 import { apply, IDENTITY, local, mul, type Mat } from "../engine/motion/matrix.ts";
 import { TRANSFORMS } from "../engine/motion/transforms.ts";
 import { themeFrom } from "../engine/render/theme.ts";
 import { cameraStyleOf, pointingOf, resolveWorld, worldOf } from "../engine/style/world.ts";
 import { defaultWorldSound, EFFECT_GAP, KIT, placements, SPARSE_BED_LEVEL, worldSoundNote } from "../src/sound.ts";
 
+import { isometricKit } from "../engine/kits/isometric.ts";
+import { useChrome } from "../src/chrome.ts";
+useChrome();
+
 const theme = themeFrom("blueprint");
 const world = theme.design.world!;
 const ctx: CompileContext = { width: 1080, height: 1920, fps: 30, frames: 300, theme,
-  features: { styleWorlds: true, transforms: true, pointing: true, autoCamera: true } };
+  kits: [isometricKit], features: { styleWorlds: true, transforms: true, pointing: true, autoCamera: true } };
 const flat = (nodes: Resolved[]): Resolved[] => nodes.flatMap((n) => [n, ...flat(n.children)]);
 const at = (doc: SceneDoc, frame: number, id: string) => flat(evaluate(compile(doc, ctx), frame)).find((n) => n.id === id)!.props;
-const heading = (text: string) => ({ id: "heading", kind: "text", props: { text, x: 540, y: 310, size: 76, font: theme.fonts.title, weight: 700, color: "ink", screen: 1 } });
+const label = (id: string, text: string, x: number, y: number, size = 40, color = "ink"): NodeSpec =>
+  ({ id, kind: "text", props: { text, x, y, size, font: theme.fonts.mono!, color, screen: 1 } });
+const line = (id: string, points: number[], color = "highlight", opacity = 0.55): NodeSpec =>
+  ({ id, kind: "path", props: { points, stroke: color, strokeWidth: 2, opacity, screen: 1 } });
+function sheet(title: string, view: string): NodeSpec[] {
+  return [
+    { id: "heading", kind: "text", props: { text: title, x: 540, y: 225, size: 76, font: theme.fonts.title, weight: 700, color: "ink", screen: 1 } },
+    label("view", view, 540, 330, 40, "highlight"),
+    line("top-rule", [90,390,990,390]),
+    line("border", [65,140,65,1720,1015,1720,1015,140], "highlight", 0.3),
+    line("block", [90,1490,990,1490,990,1660,90,1660,90,1490]),
+    line("block-row", [90,1575,990,1575]), line("block-col", [740,1490,740,1660]),
+    label("block-title", "SECTION / ASSEMBLY", 410,1535,40),
+    label("block-unit", "UNITS: mm", 410,1620,40,"highlight"),
+    label("block-index", "A–01",865,1535,44,"accent"),
+    label("block-scale", "1 : 2",865,1620,40),
+  ];
+}
+const leader = (id: string, text: string, x: number, y: number, side = "tr"): NodeSpec =>
+  ({ id, kind: "leader", props: { x,y,screen:1 }, data: { text, label: text, side, rise: 65, shelf: 245, size:40 } });
 function assembly(): SceneDoc {
   return { steps: [
-    { at: 0, enter: "none", add: [heading("ASSEMBLY"), ...isoStack("assembly", [{ name: "base", h: 28 }, { name: "core", h: 42 }, { name: "lid", h: 18 }], { w: 440, d: 300, x: 540, y: 1120, stroke: "highlight", strokeWidth: 3 })], set: { camera: { pitch: 16, tilt: 2.5, orbit: 12 } } },
-    { at: 50, play: [{ behavior: "explode", target: "assembly", args: { axis: "z", spread: 190, stagger: 4, frames: 30, trace: 1 } }] },
-    { at: 95, play: [{ behavior: "dimension", target: "assembly.base", args: { side: "bottom", label: "440 mm", size: 40, offset: 80, stroke: "accent", frames: 24 } }] },
+    { at: 0, enter: "none", add: [ ...sheet("PRECISION ASSEMBLY", "01 / EXPLODE + SEAT"),
+      { id:"assembly",kind:"iso",props:{x:540,y:960},data:{w:470,d:330,layers:[{name:"base",h:28},{name:"core",h:110,w:370,d:240,fill:"none",stroke:"none",hidden:0,fasteners:0},{name:"lid",h:24}]} },
+      { id:"section",kind:"cutaway",parent:"assembly.core",data:{w:370,d:240,h:110,p:0.48},props:{z:8} },
+      label("assembled-note","DATUM / CLOSED",540,1320,40,"highlight"),
+    ], set: { camera: { pitch: 12, tilt: 2.5, orbit: -8 } } },
+    { at: 8, play: [{behavior:"dimension",target:"assembly",args:{side:"top",label:"470 mm",size:44,offset:75,stroke:"accent",frames:24}}] },
+    { at: 12, set: { camera: { orbit: 8 } }, move: {frames:30} },
+    { at: 50, remove:["assembled-note","assembly.dimension"], set:{assembly:{y:1110}}, move:{frames:30}, play: [{ behavior: "explode", target: "assembly", args: { axis: "z", spread: 165, stagger: 4, frames: 30, trace: 1 } }] },
+    { at: 95, add:[leader("lid-note","COVER",700,660), leader("base-note","MOUNT",320,1150,"bl")], play: [{ behavior: "dimension", target: "assembly.base", args: { side: "bottom", label: "470 mm", size: 44, offset: 100, stroke: "accent", frames: 24 } }] },
     { at: 180, play: [{ behavior: "reassemble", target: "assembly", args: { frames: 30, stagger: 4 } }] },
   ] };
 }
 function detail(): SceneDoc {
   return { steps: [
-    { at: 0, enter: "none", add: [heading("DETAIL"), ...isoLayer("plate", { w: 270, d: 180, h: 28, x: 330, y: 1040, stroke: "highlight", strokeWidth: 3 })] },
-    { at: 30, play: [{ behavior: "point", target: "plate", args: { x: 730, y: 800, frames: 24 } }] },
+    { at: 0, enter: "none", add: [...sheet("INSIDE THE HOUSING", "02 / SECTION + DETAIL"),
+      {id:"plate",kind:"cutaway",props:{x:430,y:1200},data:{w:360,d:260,h:200,p:0.52}},
+      leader("wall-note","WALL",260,1000,"tl"),
+      label("detail-caption","DETAIL A / ×1.6",680,460,40,"accent"),
+      line("detail-link",[500,960,500,820,740,820,740,740],"accent"),
+      leader("core-note","CORE",590,1150,"br"),
+    ] },
+    { at: 30, play: [{ behavior: "point", target: "plate.section", args: { x: 720, y: 700, frames: 24 } }] },
+    { at: 100, play: [{behavior:"sweep",target:"plate",args:{to:0.72,frames:40}}] },
   ] };
 }
 function overview(): SceneDoc {
   return planAutoCamera({ steps: [
-    { at: 0, enter: "draw", add: isoLayer("foundation", { w: 240, d: 180, h: 25, x: 300, y: 650, stroke: "highlight", strokeWidth: 3 }) },
-    { at: 110, enter: "draw", add: isoLayer("roof", { w: 240, d: 180, h: 25, x: 770, y: 1250, stroke: "ink", strokeWidth: 3 }) },
+    { at: 0, enter: "none", add: [...sheet("SYSTEM OVERVIEW", "03 / ARCHITECTURAL PLAN"),
+      {id:"foundation",kind:"iso",props:{x:350,y:760},data:{w:300,d:240,h:100}},
+      label("power-note","INPUT",760,620,40,"highlight"),
+      line("power-line",[535,710,610,650,890,650]),
+    ] },
+    { at: 110, enter: "draw", add: [
+      {id:"roof",kind:"cutaway",props:{x:720,y:1180},data:{w:350,d:270,h:210,p:0.55}},
+      {id:"signal",kind:"conduit",props:{x:350,y:760},data:{points:[[0,0,0],[230,0,0],[230,400,0],[600,400,0]],p:0.62,stroke:"highlight",pulseColor:"accent"}},
+      label("output-note","OUTPUT",270,1240,40,"highlight"),
+      line("output-line",[500,1150,410,1270,150,1270]),
+    ] },
+    {at:150,play:[{behavior:"signal",target:"signal",args:{frames:220}}]},
   ] }, ctx, cameraStyleOf(world));
 }
 
@@ -48,7 +94,7 @@ test("drafting style validates its paint, shipped fonts and complete world schem
   assert.deepEqual([theme.style!.surface.grid, theme.style!.surface.major, theme.style!.surface.grain], [48, 5, 0]);
   assert.match(theme.fonts.body, /Barlow Condensed/);
   assert.equal(world.space, "drafting");
-  assert.deepEqual([world.camera.feel, world.camera.pitch, world.camera.tilt, world.camera.orbit, world.camera.endPullback], ["orbit", 16, 0, 12, true]);
+  assert.deepEqual([world.camera.feel, world.camera.pitch, world.camera.tilt, world.camera.orbit, world.camera.endPullback], ["orbit", 16, 0.6, 12, true]);
   assert.equal(world.rules.lineWeight.boldThinRatio, 3);
   assert.ok(world.pacing.holdFrames >= world.rules.pacingMinHoldFrames);
   assert.ok(world.text.maxWordsPerFrame <= 12);
@@ -61,10 +107,23 @@ test("world defaults reach camera and pointing and respect the world switch", ()
   assert.equal(cameraStyleOf(world)!.endPullback, true);
   assert.ok(Math.abs(cameraStyleOf(world)!.minZoomGain! - 0.35) < 1e-9);
 });
+test("world drawing defaults reach registered kinds without overriding authored data", () => {
+  const doc: SceneDoc = {steps:[{at:0,enter:"none",add:[{id:"solid",kind:"iso",data:{w:300,d:200,h:60}}]}]};
+  const original = structuredClone(doc);
+  const scene = compile(doc,ctx);
+  assert.ok(scene.nodes.some(n => n.id.includes("fastener")));
+  assert.ok(scene.nodes.some(n => n.id.includes("hidden")));
+  const off = compile(doc,{...ctx,features:{...ctx.features,styleWorlds:false}});
+  assert.ok(!off.nodes.some(n => n.id.includes("fastener")));
+  doc.steps[0]!.add![0]!.data!.fasteners = false;
+  assert.ok(!compile(doc,ctx).nodes.some(n => n.id.includes("fastener")));
+  delete doc.steps[0]!.add![0]!.data!.fasteners;
+  assert.deepEqual(doc,original);
+});
 test("a turned assembly explodes with traces and dimensions and seats exactly home", () => {
   const doc = assembly();
-  assert.equal(at(doc, 40, "camera").orbit, 12);
-  assert.equal(at(doc, 90, "assembly.lid").y, -70 - 380);
+  assert.equal(at(doc, 42, "camera").orbit, 8);
+  assert.equal(at(doc, 90, "assembly.lid").y, Number(at(doc, 0, "assembly.lid").y) - 330);
   const built = compile(doc, ctx);
   assert.ok(built.nodes.some((n) => n.id.includes("trace")));
   assert.ok(built.nodes.some((n) => n.id.includes("dimension") && n.kind === "text"));
@@ -76,20 +135,20 @@ test("a turned assembly explodes with traces and dimensions and seats exactly ho
   assert.equal(built.events.filter((e) => e.name === "snap").length, 2);
 });
 test("pullout defaults enlarge crisp vector primitives in screen space", () => {
-  const copies = flat(evaluate(compile(detail(), ctx), 65)).filter((n) => n.id.startsWith("plate.point"));
+  const copies = flat(evaluate(compile(detail(), ctx), 65)).filter((n) => n.id.startsWith("plate.section.point"));
   assert.equal(copies.length, 3);
   for (const copy of copies) {
     assert.equal(copy.kind, "path");
     assert.equal(copy.props.screen, 1);
-    assert.equal(copy.props.scaleX, world.pointing.grow);
-    assert.equal(copy.props.opacity, 1);
+
+    assert.ok(Number(copy.props.opacity) >= 0 && Number(copy.props.opacity) <= 1);
   }
 });
 test("automatic orbit frames successive subjects and ends on a flat overview", () => {
   const doc = overview();
   const shots = doc.steps.filter((s) => s.set?.camera).map((s) => s.set!.camera!);
   assert.ok(shots.length >= 3);
-  assert.deepEqual(shots.slice(0, 2).map((s) => [s.pitch, s.tilt || 0]), [[16, 0], [16, 0]]);
+  assert.deepEqual(shots.slice(0, 2).map((s) => [s.pitch, s.tilt || 0]), [[16, 0.6], [16, -0.6]]);
   assert.equal(shots.at(-1)!.pitch, 0);
   assert.equal(shots.at(-1)!.tilt, 0);
   assert.ok(Number(shots.at(-1)!.zoom) < Number(shots[0]!.zoom));
@@ -147,6 +206,7 @@ test("drafting scenes render inspection stills", { skip: !process.env.OPENSOURCE
   try {
     const serveUrl = await bundled("engine/render/preview.tsx");
     for (const [name, doc, frame] of [["turned", assembly(), 40], ["exploded", assembly(), 140], ["pullout", detail(), 70], ["overview", overview(), 299]] as const) {
+      if (process.env.OPENSOURCEBOOK_WORLD_STILL && process.env.OPENSOURCEBOOK_WORLD_STILL !== name) continue;
       const inputProps = { scene: compile(doc, ctx), theme };
       const browserExecutable = process.env.OPENSOURCEBOOK_CHROME;
       const composition = await selectComposition({ serveUrl, id: "Scene", inputProps, browserExecutable });

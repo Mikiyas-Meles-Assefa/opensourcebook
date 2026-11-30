@@ -1,5 +1,6 @@
 // Turns a scene document into a scene: resolves spoken moments, expands kits into primitives, and writes the tracks.
 // How overlapping changes combine is decided in engine/motion/compose.ts.
+import { worldOf } from "../style/world.ts";
 import { featuresFromEnv } from "./features.ts";
 import { parseBackdrop } from "../render/shaders.ts";
 import { Timeline } from "../motion/compose.ts";
@@ -42,7 +43,8 @@ export function compile(doc: SceneDoc, ctx: CompileContext): Scene {
     if (PRIMITIVES.has(n.kind)) return [n];
     const make = kinds[n.kind];
     if (!make) throw new Error(`unknown kind ${n.kind} on ${n.id}`);
-    return make(n, ctx).flatMap(expand);
+    const defaults = worldOf(ctx.theme, ctx.features)?.kindDefaults?.[n.kind];
+    return make(defaults ? { ...n, data: { ...defaults, ...n.data } } : n, ctx).flatMap(expand);
   };
 
   // A camera exists only if the document uses one. Everything then hangs from it, except nodes marked `screen`.

@@ -2,7 +2,7 @@
   "name": "blueprint",
   "label": "Blueprint",
   "offered": true,
-  "description": "A technical drawing in motion: razor-sharp white and cyan linework on a Prussian blue grid, cobalt depth, amber dimensions and enlarged detail views. Parts lift apart on witness lines, seat with quiet clicks, and turn under a measured camera before a final architectural overview. Condensed headings and monospaced labels keep the sheet precise. Suits machines, structures, physics, circuits, computing and how systems fit together.",
+  "description": "A technical drawing in motion: razor-sharp white and cyan linework on a Prussian blue grid, cobalt depth, amber dimensions and enlarged detail views. Parts lift apart on witness lines, seat with quiet clicks, and turn under a measured camera before a final architectural overview. Condensed headings and monospaced technical annotations keep the sheet precise. Suits machines, structures, physics, circuits, computing and how systems fit together.",
   "palette": {
     "paper": "#0b2d50",
     "ink": "#eef8ff",
@@ -331,7 +331,7 @@
         "maxZoom": 2.6,
         "moveFrames": 24,
         "pitch": 16,
-        "tilt": 0,
+        "tilt": 0.6,
         "orbit": 12
       },
       "pacing": {
@@ -371,6 +371,30 @@
         "pacingMinHoldFrames": 20,
         "titleLabelRatio": 3.1,
         "maxAccentShare": 0.15
+      },
+      "kindDefaults": {
+        "iso": {
+          "fill": "#245b86",
+          "stroke": "ink",
+          "strokeWidth": 3,
+          "hidden": true,
+          "fasteners": true,
+          "labelOn": "screen"
+        },
+        "cutaway": {
+          "fill": "#245b86",
+          "coreFill": "#6baac5",
+          "sectionFill": "#183f60",
+          "hatchColor": "highlight",
+          "stroke": "ink",
+          "strokeWidth": 3,
+          "hatchSpacing": 11
+        },
+        "leader": {
+          "size": 40,
+          "stroke": "highlight",
+          "font": "mono"
+        }
       }
     }
   }
