@@ -271,6 +271,16 @@ describe("a Dropbox link", () => {
     expect(await fileText(bucket, envelope.files![0]!.url)).toBe(notes);
   });
 
+  it("reads a shared file a source reader knows by that reader, as an uploaded one is", async () => {
+    const url = "https://www.dropbox.com/scl/fi/abc123xyz/fit.py?rlkey=K&dl=0";
+    const { fetchImpl } = site({
+      "https://www.dropbox.com/scl/fi/abc123xyz/fit.py?rlkey=K&dl=1": () => new Response("a, b = 2, 1\nprint(a * 3 + b)\n", { headers: { "content-type": "application/binary" } }),
+    });
+    const envelope = await readLink(url, fetchImpl);
+    expect(envelope.text).toContain("```python\na, b = 2, 1");
+    expect(envelope.metadata.dropbox).toBe("file");
+  });
+
   it("says plainly when the link is not shared, or is a folder", async () => {
     const url = "https://www.dropbox.com/scl/fi/abc123xyz/private.pdf?rlkey=K&dl=0";
     const signIn = site({ "https://www.dropbox.com/scl/fi/abc123xyz/private.pdf?rlkey=K&dl=1": html("<html>Sign in to Dropbox</html>") });

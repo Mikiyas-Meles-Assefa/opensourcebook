@@ -65,14 +65,7 @@ export class SourceExtractor {
     const assetStore = request.assetStore ?? this.assetStore;
 
     if (request.uploadBytes) {
-      const file = request.uploadBytes;
-      // A file a reader knows (a notebook, a code file, a BibTeX file) is read by it; anything else by its type.
-      const reader = fileReader(file.contentType.split(";")[0].trim().toLowerCase(), file.filename);
-      if (reader?.readFile) {
-        const read = await reader.readFile({ ...this.readInput(ctx, request, sourceText, kind, assetStore, now, 0), file }).catch(() => undefined);
-        if (read) return read;
-      }
-      return extractUpload(ctx, sourceText, kind, file, request.provider, assetStore, now);
+      return this.readFile(ctx, request, sourceText, kind, assetStore, now, 0, request.uploadBytes);
     }
 
     if (!sourceURL) {
@@ -112,7 +105,9 @@ export class SourceExtractor {
     // A link that shares one file (Drive, Docs, Slides, Sheets, Dropbox) is read as that file, never as its viewer page.
     const shared = sharedFileLink(sourceURL);
     if (shared) {
-      return extractSharedFile(ctx, sourceText, sourceURL, shared, kind, request.provider, request.fetchImpl, assetStore, now);
+      return extractSharedFile(ctx, sourceText, sourceURL, shared, kind, request.provider, request.fetchImpl, assetStore, now, (fileKind, file) =>
+        this.readFile(ctx, request, sourceText, fileKind, assetStore, now, depth, file),
+      );
     }
 
     if (kind === "youtube") {
@@ -130,6 +125,25 @@ export class SourceExtractor {
       return extractPDF(ctx, sourceText, sourceURL, request.fetchImpl, assetStore, now);
     }
     return extractWeb(ctx, sourceText, sourceURL, kind, request.provider, request.fetchImpl, assetStore, now, readers);
+  }
+
+  /** A file, uploaded or downloaded from a shared link: a reader that knows it (a notebook, a code file, a BibTeX file) reads it; anything else is read by its type. */
+  private async readFile(
+    ctx: LadderContext,
+    request: ExtractionRequest,
+    sourceText: string,
+    kind: SourceKind,
+    assetStore: AssetStore | undefined,
+    now: () => string,
+    depth: number,
+    file: { bytes: ArrayBuffer; contentType: string; filename?: string },
+  ): Promise<SourceEnvelope> {
+    const reader = fileReader(file.contentType.split(";")[0].trim().toLowerCase(), file.filename);
+    if (reader?.readFile) {
+      const read = await reader.readFile({ ...this.readInput(ctx, request, sourceText, kind, assetStore, now, depth), file }).catch(() => undefined);
+      if (read) return read;
+    }
+    return extractUpload(ctx, sourceText, kind, file, request.provider, assetStore, now);
   }
 
   /** What a reader is handed: the request's own fetch (every address checked), and the way to read further links. */
