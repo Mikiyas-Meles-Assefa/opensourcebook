@@ -12,18 +12,20 @@ import { useChrome } from "../src/chrome.ts";
 import { closeRenderer } from "../pipeline/stages/scene.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { allStyles, listStyles } from "../src/styles.ts";
-import { callTool, emptyDraft, makingOf, scenesKey, stepNumber, unfinished, type ToolContext } from "../src/tools.ts";
+import { callTool as answer, emptyDraft, makingOf, scenesKey, stepNumber, unfinished, type ToolContext } from "../src/tools.ts";
 import { emptyMaking } from "../src/making.ts";
 import { finalBuild, renderVideo, voiceAll } from "../src/produce.ts";
 import { currentCut, cutKey } from "../src/cut.ts";
 import { silentVoice } from "../src/voice.ts";
 import { elevenVoice } from "../src/eleven.ts";
 import { fakeTts } from "./fixtures/voice.ts";
-import { passages, script, sources } from "./fixtures/scenes.ts";
+import { passages, script, seen, sources } from "./fixtures/scenes.ts";
 import { shelf as shelfPieces } from "../src/shelf.ts";
 import { shelfToolFraming } from "../src/shelf-tools.ts";
 
 useChrome();
+/** Calls a tool as an agent that says, with each write_beat, what it saw in the last beat's frames (src/beat-frames.ts). */
+const callTool: typeof answer = (name, input, ctx) => answer(name, name === "write_beat" ? { seen, ...(input as object) } : input, ctx);
 const folder = mkdtempSync(join(tmpdir(), "opensourcebook-scenes-tools-"));
 after(async () => {
   await closeRenderer();

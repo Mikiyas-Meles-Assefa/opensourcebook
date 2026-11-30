@@ -26,7 +26,7 @@ import { DEFAULT_LIMITS } from "../src/script.ts";
 import { callTool, emptyDraft, type ToolAnswer, type ToolContext } from "../src/tools.ts";
 import { BAD_KEY_400, elevenAnswers, fakeTts } from "./fixtures/voice.ts";
 import { NO_KEY_NOTE } from "../src/voice-choice.ts";
-import { passages, script, sources } from "./fixtures/scenes.ts";
+import { passages, script, seen, sources } from "./fixtures/scenes.ts";
 
 useChrome();
 const TOKEN = "scenes-token-0123456789";
@@ -78,7 +78,8 @@ async function fakeConnector(play: Play, o: { running?: (turnId: string) => bool
     live.add(start.turnId);
     response.writeHead(202, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, agent: "fake" }));
     const headers = { authorization: `Bearer ${start.callback.token}`, "content-type": "application/json" };
-    const call: Call = async (name, args) => (await fetch(`${start.callback.url}/tools`, { method: "POST", headers, body: JSON.stringify({ name, arguments: args }) })).json();
+    // The agent says what it saw in the last beat's frames with each write_beat (src/beat-frames.ts).
+    const call: Call = async (name, args) => (await fetch(`${start.callback.url}/tools`, { method: "POST", headers, body: JSON.stringify({ name, arguments: name === "write_beat" ? { seen, ...(args as object) } : args }) })).json();
     let outcome = { outcome: "done", text: "made it", model: "small-1" } as Record<string, unknown>;
     try {
       outcome = (await play(call, start)) ?? outcome;
@@ -464,7 +465,7 @@ async function leftOnDisk(dir: string, id: string, state: string, voice: Voice, 
   const draft = emptyDraft();
   const ctx: ToolContext = { request: request(id), draft, folder, styles: listStyles(), voice, step: () => undefined, save: () => writeFileSync(join(folder, "draft.json"), JSON.stringify(draft)) };
   await play(async (name, args) => {
-    const answer = await callTool(name, args, ctx);
+    const answer = await callTool(name, name === "write_beat" ? { seen, ...(args as object) } : args, ctx);
     if (answer.isError) throw new Error(answer.text);
     return answer;
   });

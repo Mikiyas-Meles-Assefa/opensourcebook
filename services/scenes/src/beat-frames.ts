@@ -1,12 +1,17 @@
 /**
- * A beat's frames come back with it.
+ * A beat's frames come back with it, and the agent says what it saw in them before the next beat is taken.
  *
  * When write_beat takes a beat whose picture builds, its answer carries phone-size stills of that beat at its own
  * moments: how it opens, each moment something new appears or changes noticeably on screen, and how it ends (two to
  * six, read from the beat, never an even spread). Beside each: its time, the words said then, and one line of what the
  * engine measured in that frame. Then one question: does each frame show what is said, does it look good, does it
- * follow from the beat before. A real documentary run wrote twenty scene versions without once looking at one, and only
- * the finished video showed what was wrong. It is behind the `beatFrames` switch.
+ * follow from the beat before.
+ *
+ * Before another beat is added or changed, the agent says in `seen` what each of those frames showed against what was
+ * said, and what it will change, or that it fits and why. Rewriting the same beat is acting on what was seen, so it
+ * needs none. The owner decided this as a narrow exception to "no gates on the agent": a real documentary run wrote
+ * twenty scene versions without once looking at one, and only the finished video showed what was wrong. Both parts are
+ * behind the `beatFrames` switch; what was said is kept in the draft for a later turn or the viewer.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +24,7 @@ import { measureCraftFrame } from "./craft-rules.ts";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { forStills, jpegBase64, sceneJob, type Built, type SceneContext } from "./scene.ts";
 
-/** The frames of a beat shown with write_beat, kept in the draft. */
+/** The frames of a beat shown with write_beat, kept in the draft until the agent says what it saw in them. */
 export interface FramesShown {
   beat: string;
   /** The beat's write count when they were shown: a later write of it shows new ones. */
@@ -29,6 +34,24 @@ export interface FramesShown {
   polish?: boolean;
   /** How long the frames took to make, in milliseconds. */
   ms?: number;
+}
+
+/** What the agent said, in `seen`, a beat's frames showed. */
+export interface Judgment {
+  beat: string;
+  writes: number;
+  /** One line a frame, as said. */
+  lines: string[];
+  frames: number;
+  polish?: boolean;
+  at: string;
+}
+
+/** What this module keeps in the job's draft. */
+export interface FramesDraft {
+  framesShown?: FramesShown;
+  judgments?: Judgment[];
+  review?: { state?: string };
 }
 
 export const beatFramesOn = (flags?: Partial<FeatureFlags>, env?: FeatureEnv) => featureEnabled("beatFrames", flags, env);
@@ -274,7 +297,7 @@ export interface BeatFrames {
   /** The lines of the answer's section on the frames. */
   lines: string[];
   images: { mimeType: string; dataBase64: string }[];
-  /** What to keep in the draft; none when no frames could be shown. */
+  /** What to keep as waiting for `seen`; none when no frames could be shown. */
   shown?: FramesShown;
   ms: number;
 }
@@ -338,7 +361,7 @@ export async function beatFrames(c: SceneContext, source: string, built: Built &
     : `The frames of ${beat} could not be made this time (${trouble || "no reason given"}), so none are below; here is what was said and measured at its own moments. look shows it as the viewer will.`;
   const slow = files && ms > SLOW_FRAMES_MS ? [`These frames took ${(ms / 1000).toFixed(1)} s to make, slower than usual.`] : [];
   const ask = files
-    ? `Does each frame show what is being said at that moment, does it look good, and does it ${follows}?`
+    ? `Does each frame show what is being said at that moment, does it look good, and does it ${follows}? Before another beat is taken, say in seen one line a frame: what it shows against what is said, and what you will change, or that it fits and why. Rewriting ${beat} needs none.`
     : `Does each moment show what is being said, does it look good, and does it ${follows}?`;
   const images = files ? files.filter((f) => existsSync(f)).map((f) => ({ mimeType: "image/jpeg", dataBase64: jpegBase64(f) })) : [];
   return {
@@ -350,23 +373,83 @@ export async function beatFrames(c: SceneContext, source: string, built: Built &
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// What is kept, and what the tool says of it, while the switch is on.
+// What the agent saw, before the next beat.
 
-/** Keeps the frames a write_beat just showed, or clears what was kept for that beat when none were shown. */
-export function keepShown(draft: { framesShown?: FramesShown }, beat: string, shown: FramesShown | undefined): void {
+/** The lines of `seen`, as an array or as one string a line each. */
+export function seenLines(seen: unknown): string[] {
+  const raw = Array.isArray(seen) ? seen.map(String) : typeof seen === "string" ? seen.split(/\n+/) : [];
+  return raw.map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+}
+
+/** The frames still waiting for the agent's word, when they gate a write: none in the polish turn for frames shown before it. */
+function waiting(draft: FramesDraft, beats: string[]): FramesShown | undefined {
+  const shown = draft.framesShown;
+  if (!shown || !beats.includes(shown.beat)) return undefined;
+  if (draft.review?.state === "polishing" && !shown.polish) return undefined;
+  return shown;
+}
+
+/**
+ * Before write_beat adds a beat or changes another: the refusal when the last beat's frames are not yet judged in
+ * `seen`, or undefined when the write may go on (with the judgment kept). `target` is the beat being changed (none for a
+ * new one); a call naming only a beat reads it and is never held. Writing the beat whose frames wait clears them.
+ */
+export function judgeBefore(draft: FramesDraft, input: Record<string, unknown>, target: string | undefined, beats: string[], o: { flags?: Partial<FeatureFlags>; env?: FeatureEnv } = {}): { refuse: string; images: { mimeType: string; dataBase64: string }[] } | undefined {
+  if (!beatFramesOn(o.flags, o.env)) return undefined;
+  const shown = waiting(draft, beats);
+  if (!shown) {
+    if (draft.framesShown && !beats.includes(draft.framesShown.beat)) delete draft.framesShown;
+    return undefined;
+  }
+  const writes = ["narration", "cites", "visual", "onScreenText", "emphasis", "source", "depictions", "after", "remove", "seen"].some((k) => input[k] !== undefined);
+  if (!writes) return undefined;
+  const lines = seenLines(input.seen);
+  if (lines.length) {
+    const n = shown.frames.length;
+    if (lines.length < n && target !== shown.beat) {
+      return { refuse: `seen has ${lines.length} line${lines.length === 1 ? "" : "s"} for ${shown.beat}'s ${n} frames: say one line a frame (${shown.frames.map((f) => `${f.t.toFixed(1)} s`).join(", ")}), what it showed against what was said and what you'll change, or that it fits and why.`, images: [] };
+    }
+    (draft.judgments ??= []).push({ beat: shown.beat, writes: shown.writes, lines, frames: n, ...(shown.polish ? { polish: true } : {}), at: new Date().toISOString() });
+    delete draft.framesShown;
+    return undefined;
+  }
+  // Rewriting the beat whose frames wait is acting on what was seen; removing it leaves nothing to judge.
+  if (target === shown.beat || input.remove === true) {
+    if (target === shown.beat && input.remove === true) delete draft.framesShown;
+    return undefined;
+  }
+  const images = shown.frames.flatMap((f) => (f.file && existsSync(f.file) ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(f.file) }] : []));
+  const again = images.length ? ` Its frames are below again, at ${shown.frames.map((f) => `${f.t.toFixed(1)} s`).join(", ")}.` : "";
+  return { refuse: `First say, in seen, what each frame of ${shown.beat} showed and what you'll change.${again}`, images };
+}
+
+/** Keeps the frames a write_beat just showed as waiting for `seen`, or clears what waited for that beat when none were shown. */
+export function keepShown(draft: FramesDraft, beat: string, shown: FramesShown | undefined): void {
   if (shown) draft.framesShown = shown;
   else if (draft.framesShown?.beat === beat) delete draft.framesShown;
 }
 
-/** write_beat's description, with what comes back, while the switch is on. */
-export const BEAT_FRAMES_TOOL = " A beat whose picture builds comes back as phone-size frames at its own moments, each with the words said then and what was measured.";
+// ---------------------------------------------------------------------------------------------------------------------
+// What the tool says of it, while the switch is on.
+
+/** write_beat's description, with what comes back and what is asked, while the switch is on. */
+export const BEAT_FRAMES_TOOL =
+  " A beat whose picture builds comes back as phone-size frames at its own moments, each with the words said then and what was measured; before another beat is added or changed, say in seen what each showed and what you'll change.";
+
+/** write_beat's `seen` field. */
+export const SEEN_FIELD = {
+  type: "string",
+  description: "What the last beat's frames showed: one line a frame, what it shows against what is said, and what you will change, or that it fits and why. Needed before another beat is added or changed; rewriting that beat needs none.",
+} as const;
 
 /**
- * Makes a tool's description say what comes back while the switch is on, and read as before while it is off: it is
- * read each time the tools are listed.
+ * Makes a tool's description and input schema say what comes back and what is asked while the switch is on, and read
+ * as before while it is off: both are read each time the tools are listed.
  */
 export function describeBeatFrames(tool: { description: string; inputSchema: Record<string, unknown> }): void {
   const description = tool.description;
+  const schema = tool.inputSchema as { properties?: Record<string, unknown> };
   // Read when listed, never at import: this module and the tools' import each other.
   Object.defineProperty(tool, "description", { get: () => `${description}${beatFramesOn() ? BEAT_FRAMES_TOOL : ""}`, enumerable: true, configurable: true });
+  Object.defineProperty(tool, "inputSchema", { get: () => (beatFramesOn() ? { ...schema, properties: { ...schema.properties, seen: SEEN_FIELD } } : schema), enumerable: true, configurable: true });
 }

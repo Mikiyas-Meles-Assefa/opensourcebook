@@ -43,7 +43,7 @@ import { SHELF_TOOLS, nearestPieceLines, sheetImage, shelfForIdea, shelfToolFram
 import { shelf } from "./shelf.ts";
 import { FACTS_HEAD, emptyMaking, noteCall, piecesIn, reviewSummary, seenByCut, withDefaults, type Making, type MakingLog, type Seen } from "./making.ts";
 import type { ReviewRecord } from "./review.ts";
-import { beatFrames, beatFramesOn, describeBeatFrames, keepShown, type FramesShown } from "./beat-frames.ts";
+import { beatFrames, beatFramesOn, describeBeatFrames, judgeBefore, keepShown, type FramesShown, type Judgment } from "./beat-frames.ts";
 
 export interface SceneDraft {
   source?: string;
@@ -113,8 +113,10 @@ export interface Draft {
    * beat makes it unknown again.
    */
   sceneCount?: number;
-  /** The last taken beat's frames, shown with write_beat (src/beat-frames.ts). */
+  /** The last taken beat's frames, shown with write_beat and waiting for the agent's `seen` (src/beat-frames.ts). */
   framesShown?: FramesShown;
+  /** What the agent said, in `seen`, each beat's frames showed, in the order it said it. */
+  judgments?: Judgment[];
 }
 
 export const emptyDraft = (): Draft => ({ scenes: {}, timings: {}, toolCalls: 0 });
@@ -405,6 +407,9 @@ const writeBeat: Tool = {
     const id = typeof input.beat === "string" ? input.beat.trim() : "";
     const was = id ? script.scenes.find((s) => s.id === id) : undefined;
     if (id && !was) return fail(`There is no beat "${id}"${script.scenes.length ? ` (there are ${script.scenes.map((s) => s.id).join(", ")})` : ""}. Leave beat out to add a new one.`);
+    // The last beat's frames are said to be seen before another beat is added or changed (src/beat-frames.ts).
+    const unjudged = judgeBefore(ctx.draft, input, was?.id, script.scenes.map((s) => s.id));
+    if (unjudged) return { ...fail(unjudged.refuse), ...(unjudged.images.length ? { images: unjudged.images } : {}) };
     if (input.remove === true) {
       if (!was) return fail("Name the beat to remove.");
       script.scenes = script.scenes.filter((s) => s !== was);
@@ -546,7 +551,7 @@ const writeBeat: Tool = {
   },
 };
 
-// What write_beat says of the frames it answers with, while that switch is on (src/beat-frames.ts).
+// What write_beat says of the frames it answers with and of seen, while that switch is on (src/beat-frames.ts).
 describeBeatFrames(writeBeat);
 
 /** A build's finding that the picture is only words and plain shapes, or programs that draw only rectangles and circles. */

@@ -1,21 +1,22 @@
 /**
- * A beat's frames come back with it (src/beat-frames.ts): the frames are the beat's own moments with the words said
- * then and what was measured, and the switch turns them off.
+ * A beat's frames come back with it, and the agent says what it saw in them before the next beat (src/beat-frames.ts):
+ * the frames are the beat's own moments with the words said then and what was measured; a next beat waits for `seen`,
+ * the same beat never does; it holds across a restart and in the polish turn; and the switch turns both off.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { closeRenderer } from "../pipeline/stages/scene.ts";
-import { keyMoments } from "../src/beat-frames.ts";
+import { judgeBefore, keyMoments } from "../src/beat-frames.ts";
 import { useChrome } from "../src/chrome.ts";
 import { buildScene } from "../src/scene.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, sceneContext, type Draft, type ToolContext } from "../src/tools.ts";
 import { silentVoice } from "../src/voice.ts";
-import { passages, script, sources } from "./fixtures/scenes.ts";
+import { passages, script, seen, sources } from "./fixtures/scenes.ts";
 
 useChrome();
 const folder = mkdtempSync(join(tmpdir(), "opensourcebook-beat-frames-"));
@@ -31,6 +32,7 @@ function context(name: string, draft: Draft = emptyDraft()): ToolContext {
   return ctx;
 }
 const beat = (i: number, extra: Record<string, unknown> = {}) => ({ ...script.scenes[i]!, ...extra });
+const REFUSED = /^First say, in seen, what each frame of s1 showed and what you'll change\./;
 
 /** With the switch set as given in the environment, for the length of `run`. */
 async function switched<T>(off: boolean, run: () => Promise<T>): Promise<T> {
@@ -90,16 +92,89 @@ test("key moments follow what a scene does, a state the writer made among them, 
   assert.ok(moments.some((m) => m.came.includes("answer")), JSON.stringify(moments));
 });
 
-test("the switch turns them off: the strip comes back as before, and the tool says nothing of them", async () => {
+test("a next beat without seen is refused with one plain line and the frames again, and taken with it", async () => {
+  const ctx = context("gate");
+  await callTool("write_beat", beat(0, { source: sources.s1 }), ctx);
+  const n = ctx.draft.framesShown!.frames.length;
+  const refused = await callTool("write_beat", beat(1, { source: sources.s2 }), ctx);
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, REFUSED);
+  assert.equal(refused.text.split("\n").length, 1, "one plain line");
+  assert.equal(refused.images?.length, n, "its frames, again");
+  assert.equal(ctx.draft.script!.scenes.length, 1, "nothing was added");
+  // A call that only reads a beat back is never held.
+  const read = await callTool("write_beat", { beat: "s1" }, ctx);
+  assert.equal(read.isError, undefined, read.text);
+  // Fewer lines than frames: asked for one a frame.
+  const short = await callTool("write_beat", beat(1, { source: sources.s2, seen: "fits" }), ctx);
+  assert.equal(short.isError, true);
+  assert.match(short.text, new RegExp(`^seen has 1 line for s1's ${n} frames: say one line a frame`));
+  const lines = Array.from({ length: n }, (_, i) => `${i + 1}: the bar and the fulcrum show as they are named; fits`);
+  const taken = await callTool("write_beat", beat(1, { source: sources.s2, seen: lines.join("\n") }), ctx);
+  assert.equal(taken.isError, undefined, taken.text);
+  assert.equal(ctx.draft.script!.scenes.length, 2);
+  assert.deepEqual(ctx.draft.judgments!.map((j) => [j.beat, j.lines]), [["s1", lines]]);
+  assert.equal(ctx.draft.framesShown!.beat, "s2", "now s2's frames wait");
+  assert.match(taken.text, /does it follow from s1\?/);
+});
+
+test("rewriting the same beat needs no seen, and shows its new frames", async () => {
+  const ctx = context("same");
+  await callTool("write_beat", beat(0, { source: sources.s1 }), ctx);
+  const again = await callTool("write_beat", { beat: "s1", source: sources.s1.replace('"The lever"', '"How a lever turns"') }, ctx);
+  assert.equal(again.isError, undefined, again.text);
+  assert.equal(ctx.draft.framesShown!.writes, 2, "the new write's frames wait");
+  assert.equal(ctx.draft.judgments, undefined);
+  // Its words alone, built again on new times, are the same beat too.
+  const words = await callTool("write_beat", { beat: "s1", narration: "A lever is a stiff bar that turns on one fixed point, called the fulcrum." }, ctx);
+  assert.equal(words.isError, undefined, words.text);
+  assert.match((await callTool("write_beat", beat(1, { source: sources.s2 }), ctx)).text, REFUSED);
+});
+
+test("what waits for seen survives a restart, and is answered after it", async () => {
+  const ctx = context("restart");
+  await callTool("write_beat", beat(0, { source: sources.s1 }), ctx);
+  const saved = JSON.parse(readFileSync(join(folder, "restart.json"), "utf8")) as Draft;
+  assert.equal(saved.framesShown?.beat, "s1");
+  const after = context("restart", saved);
+  const refused = await callTool("write_beat", beat(1, { source: sources.s2 }), after);
+  assert.match(refused.text, REFUSED);
+  assert.ok(refused.images?.length, "the frames come from disk again");
+  const taken = await callTool("write_beat", beat(1, { source: sources.s2, seen }), after);
+  assert.equal(taken.isError, undefined, taken.text);
+  assert.equal(JSON.parse(readFileSync(join(folder, "restart.json"), "utf8")).judgments[0].beat, "s1", "the judgment is kept in the draft");
+});
+
+test("in the polish turn, frames shown before it wait for nothing, and a beat changed in it waits for seen", async () => {
+  const ctx = context("polish");
+  await callTool("write_beat", beat(0, { source: sources.s1 }), ctx);
+  await callTool("write_beat", beat(1, { source: sources.s2, seen }), ctx);
+  ctx.draft.review = { state: "polishing" } as never;
+  const first = await callTool("write_beat", { beat: "s1", source: sources.s1.replace('"The lever"', '"Levers"') }, ctx);
+  assert.equal(first.isError, undefined, first.text);
+  assert.equal(ctx.draft.framesShown!.polish, true);
+  const next = await callTool("write_beat", { beat: "s2", source: sources.s2.replace('"the load rises"', '"up it goes"') }, ctx);
+  assert.match(next.text, REFUSED);
+  const taken = await callTool("write_beat", { beat: "s2", source: sources.s2.replace('"the load rises"', '"up it goes"'), seen }, ctx);
+  assert.equal(taken.isError, undefined, taken.text);
+  assert.equal(ctx.draft.judgments!.at(-1)!.polish, true);
+});
+
+test("the switch turns both off: the strip comes back as before, nothing waits for seen, and the tool says nothing of it", async () => {
   await switched(true, async () => {
     const ctx = context("off");
     const first = await callTool("write_beat", beat(0, { source: sources.s1 }), ctx);
     assert.match(first.text, /What it draws over its \d+\.\d s is in the \d+ small frames below/);
     assert.equal(first.images?.length, 1, "the strip");
     assert.equal(ctx.draft.framesShown, undefined);
+    const next = await callTool("write_beat", beat(1, { source: sources.s2 }), ctx);
+    assert.equal(next.isError, undefined, next.text);
     const tool = listing().find((t) => t.name === "write_beat")!;
-    assert.doesNotMatch(tool.description, /phone-size frames/);
+    assert.ok(!("seen" in (tool.inputSchema.properties as object)));
+    assert.doesNotMatch(tool.description, /\bseen\b/);
+    assert.equal(judgeBefore({ framesShown: { beat: "s1", writes: 1, frames: [{ t: 0.4, words: "" }] } }, { narration: "x" }, undefined, ["s1"]), undefined);
   });
   const tool = listing().find((t) => t.name === "write_beat")!;
-  assert.match(tool.description, /comes back as phone-size frames at its own moments/);
+  assert.ok("seen" in (tool.inputSchema.properties as object));
+  assert.match(tool.description, /say in seen what each showed/);
 });
