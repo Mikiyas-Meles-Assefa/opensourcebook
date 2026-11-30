@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { evaluate } from "../core/evaluate.ts";
 import type { CompileContext, Resolved, Scene } from "../core/types.ts";
@@ -267,4 +268,14 @@ do merge d e into=de frames=30`,
   // What was erased or merged away is off the board for the next scene; what was written over on purpose is not reported.
   for (const id of ["a", "d", "e"]) assert.ok(!ids(run[1]!).has(id), `${id} has left the board`);
   assert.ok(!run[1]!.notes?.some((n) => /written on top of a,/.test(n)), "writing over a drawing the scene erases is the plan");
+});
+
+test("the guide's one-board example builds clean on a board an earlier scene drew", async () => {
+  const guide = readFileSync(new URL("../../prompts/engine-language.md", import.meta.url), "utf8");
+  const section = guide.slice(guide.indexOf("# One board for the whole video"), guide.indexOf("[[/oneBoard]]"));
+  const block = section.slice(section.lastIndexOf("    @0"));
+  const src = block.split("\n").filter((l) => l.startsWith("    ")).map((l) => l.slice(4)).join("\n");
+  const run = await video([LED[0]!, src], ctxOf(240, 24));
+  assert.ok(Number(camera(run[1]!.scene!, 239).zoom) < 1, "it ends on a view of both screens");
+  assert.ok(meta(run[1]!).kept.includes("rain"));
 });
