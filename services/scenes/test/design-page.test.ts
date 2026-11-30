@@ -211,3 +211,46 @@ test("a page read with the agent's own tools, passed on by the connector, opens 
   assert.equal(said.removed.isError, undefined, said.removed.text);
   assert.equal(said.restarted.isError, undefined, said.restarted.text);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The words: designing from the idea, the style's toolkit and the mechanism controls read as how a video is made here.
+
+const OPTIONAL = /\b(optional(ly)?|on[- ]demand|suggestions?, not rules|craft advice|to weigh|reorder or revisit|if you want|never blocks?|usual order)\b/i;
+
+test("the always-given words on designing, the style's toolkit and the steps, and about_video's answer, read as how a video is made, never as optional", async () => {
+  const { knowledgeText } = await import("../src/knowledge.ts");
+  const { forVideo } = await import("../src/prompt.ts");
+  const { readSkill } = await import("../src/skills.ts");
+  const video = forVideo(request, "flat");
+  const text = knowledgeText(video, { style: "flat", open: false, features: { ideaDesign: true } });
+  const design = text.slice(text.indexOf("## Designing from the idea"), text.indexOf("## Making an Open Sourcebook video"));
+  const toolkit = text.slice(text.indexOf("## Your style's toolkit"));
+  assert.ok(design.length > 200 && toolkit.length > 200);
+  assert.doesNotMatch(design, OPTIONAL);
+  assert.doesNotMatch(toolkit.split("\n")[2]!, OPTIONAL);
+  assert.match(design, /How a video is made here: you invent its pictures/);
+  assert.match(design, /write_beat takes no beat until it is opened once/);
+  assert.match(design, /toolkit \(last here\) draws, use that move/);
+  assert.match(toolkit, /and how its videos are drawn: where a beat shows what a move draws, copy its snippet/);
+
+  // The make-a-video page's steps and its line on about_video.
+  const making = readSkill("make-a-video", undefined, video)!;
+  const steps = making.slice(making.indexOf("## How a video is made"), making.indexOf("## What Open Sourcebook needs from a video"));
+  assert.ok(steps.includes("How an Open Sourcebook video is made, and why each step is there."));
+  assert.doesNotMatch(steps, OPTIONAL);
+  assert.doesNotMatch(making.split("\n").find((l) => l.startsWith("- **`about_video`**"))!, OPTIONAL);
+
+  // about_video's answer before the first beat, its description and its designPlan.
+  const answer = await callTool("about_video", { title: script.title, idea: script.idea }, context());
+  const pointer = answer.text.slice(answer.text.indexOf("Plan what this video will show"));
+  assert.ok(pointer.length > 200, answer.text);
+  assert.doesNotMatch(pointer, OPTIONAL);
+  assert.match(pointer, /write_beat takes no beat until it is opened once/);
+  const { TOOLS } = await import("../src/tools.ts");
+  const about = TOOLS.find((t) => t.name === "about_video")!;
+  assert.doesNotMatch(about.description, OPTIONAL);
+  assert.doesNotMatch((about.inputSchema as any).properties.designPlan.description, OPTIONAL);
+  // Once the page is opened, the answer does not ask for it again.
+  const opened = context({ ...emptyDraft(), made: { ...emptyMaking(), designPage: "read_skill" } });
+  assert.doesNotMatch((await callTool("about_video", { idea: script.idea }, opened)).text, /takes no beat until/);
+});

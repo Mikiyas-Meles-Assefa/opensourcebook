@@ -92,7 +92,7 @@ test("about_video with ideaDesign ON does not dump shelfForIdea before Beat 1 an
   assert.equal(answer.images, undefined, "no shelf contact sheet pre-attached before Beat 1");
   assert.equal(ctx.draft.shelfShown, undefined, "shelfShown stays unset");
   assert.ok(answer.text.includes(worldText(themeFrom("flat"))), answer.text);
-  assert.match(answer.text, /Plan what this video will show before the first beat: read_skill make-a-video references\/design-from-idea\.md/);
+  assert.match(answer.text, /Plan what this video will show before the first beat\. Open read_skill make-a-video references\/design-from-idea\.md/);
   assert.match(answer.text, /references\/visual-composition\.md/);
   assert.match(answer.text, /references\/banned-defaults\.json/);
   assert.match(answer.text, /find_piece/);

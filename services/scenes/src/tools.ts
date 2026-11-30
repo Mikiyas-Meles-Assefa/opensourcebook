@@ -63,7 +63,7 @@ export interface SceneDraft {
 export interface Draft {
   script?: Script;
   style?: string;
-  /** Optional visual design plan recorded via about_video (never required or gating). */
+  /** The visual design plan written with about_video before the first beat (kept on record; write_beat does not wait for it). */
   designPlan?: string;
   scenes: Record<string, SceneDraft>;
   /** Word times per scene, from the voice when it is quick, else estimated; keyed by the narration they time. */
@@ -265,7 +265,7 @@ const readSkillTool: Tool = {
 const aboutVideo: Tool = {
   name: "about_video",
   description:
-    "Say what the video is, whenever you know or change your mind: its title, its idea (what the viewer understands by the end), its style when the style is yours to pick, an optional designPlan (its visual inventions, composition, motion and focal beats), and short when it is shorter than asked because the passages say too little. Each field you leave out stays as it was.",
+    "Say what the video is, whenever you know or change your mind: its title, its idea (what the viewer understands by the end), its style when the style is yours to pick, its designPlan (the visual inventions it shows, written before the first beat), and short when it is shorter than asked because the passages say too little. Each field you leave out stays as it was.",
   inputSchema: {
     type: "object",
     properties: {
@@ -273,7 +273,7 @@ const aboutVideo: Tool = {
       idea: { type: "string", description: "One or two sentences: what the viewer understands by the end." },
       style: { type: "string", description: "A style id from the list, when the style is yours to pick." },
       styleWhy: { type: "string", description: "Why that style suits this subject and these viewers, if you want it on record." },
-      designPlan: { type: "string", description: "Optional visual plan before drawing: the inventions that carry the video (mechanisms, things drawn for this idea, cited tables, graphs or equations built on screen), their moving parts and what reacts to what, per-beat composition, continuity and motion arc, and defaults intentionally avoided. Empty clears it; leaving it out never blocks writing." },
+      designPlan: { type: "string", description: "What the video will show, written before the first beat: the inventions that carry it (mechanisms, things drawn for this idea, cited tables, graphs or equations built on screen), their moving parts and what reacts to what, which moves of the style's toolkit draw them, per-beat composition, continuity and motion arc. Empty clears it." },
       short: { type: "string", description: "Why the video is shorter than asked, when the passages do not say enough for more. The person is told. Empty clears it." },
     },
   },
@@ -315,7 +315,10 @@ const aboutVideo: Tool = {
     const toolkit = !problems.length && (preBeat || picked) ? toolkitText(theme) : "";
     const craftPointer =
       ideaDesign && preBeat
-        ? "Plan what this video will show before the first beat: read_skill make-a-video references/design-from-idea.md covers planning its visual inventions, drawing mechanisms whose parts move, building cited tables, graphs and equations on screen, and motion design; the optional designPlan keeps your plan on record. Beside it, on demand: references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json (craft advice to weigh). Build custom scenes with programs, primitives and kits; find_piece is an optional toolbox when a mechanism helps."
+        ? [
+            `Plan what this video will show before the first beat. Open read_skill make-a-video references/design-from-idea.md${ctx.draft.made?.designPage ? "" : " now (write_beat takes no beat until it is opened once)"}: planning its visual inventions, drawing mechanisms whose parts move, building cited tables, graphs and equations on screen, and motion design. Write the plan in designPlan: the inventions, their moving parts${toolkit ? ", and the moves of the toolkit above that draw them" : ""}.`,
+            `Draw each beat with ${toolkit ? "the toolkit's moves wherever a beat shows what one of them draws, " : ""}a program whose actions play on the words for a mechanism, and programs, primitives and kits for the rest. references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json go deeper on composition, the style's world and the defaults to avoid; find_piece holds building blocks for when one fits a mechanism.`,
+          ].join(" ")
         : "";
     ctx.save();
     return {
