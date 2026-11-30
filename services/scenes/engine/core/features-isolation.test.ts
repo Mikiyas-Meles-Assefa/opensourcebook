@@ -1,4 +1,4 @@
-// Each of the twelve switches, alone and switched off, with nothing else moving with it.
+// Each of the motion switches, alone and switched off, with nothing else moving with it.
 //
 // A switch is read from the environment when no explicit flag is given. These tests set the environment the way a
 // person would (`SCENES_ONLY`, `SCENES_DISABLE`) and then ask each feature's own code whether it is active, not just
@@ -11,6 +11,7 @@ import { givenPages, shelfIntro } from "../../src/knowledge.ts";
 import { toolkit } from "../../src/toolkit/cli.ts";
 import { figureKitWithAssets } from "../kits/figure.ts";
 import { parseKeywords } from "../language/keywords.ts";
+import { build } from "../language/build.ts";
 import { carry, handoff } from "../language/continuity.ts";
 import { POINTING } from "../language/pointing.ts";
 import { planAutoCamera } from "../motion/auto-camera.ts";
@@ -40,6 +41,7 @@ const probes: Record<MotionFeature, () => boolean | Promise<boolean>> = {
   },
   styleWorlds: () => worldOf({ design: { world: { space: "canvas" } } } as never) !== undefined,
   movingType: () => parseKeywords("a *b* c").keywords.length === 1,
+  autoTransitions: async () => (await build('@0\ntext new "New"', { ctx: { ...context(), words: [{ start: 0 }] }, previous: handoff(scene(100)) })).transition !== undefined,
   autoCamera: () => {
     const doc: SceneDoc = { steps: [{ at: 0, enter: "none", add: [image("left", 200)] }, { at: 100, enter: "none", add: [image("right", 800)] }] };
     return planAutoCamera(doc, { ...context(), width: 1000 }).steps.some((s) => s.set?.camera);
