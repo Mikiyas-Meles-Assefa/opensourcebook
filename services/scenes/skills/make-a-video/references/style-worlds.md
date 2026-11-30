@@ -20,6 +20,8 @@ Each style file can declare a `design.world` block. Code reads it generically â€
 
 - **Drawing defaults (`kindDefaults`, optional)**: a map from registered kind to scalar data settings. These are applied before kit expansion when style worlds are enabled; explicit scene data wins, including `false` and `0`. They choose the world's normal materials, stroke, hidden edges and technical lettering without fixing a composition.
 
+- **Toolkit (`toolkit`, optional)**: what the world is built to draw and move, as a few entries, each a `does` (one line on what the move does) and a `write` (a snippet of the scene language that builds as written; one with no `@` state of its own builds on the snippet above it). The video agent is given the whole toolkit of its video's style in its instructions and in about_video's answer, so it lists the moves that matter, in at most 1,400 bytes.
+
 - **Preferred transforms (`transforms`)**: which visual changes belong in this world instead of fading out and back in â€” for example drawing on and erasing/redrawing on a board (`drawOn`, `eraseAndRedraw`, `liftOut`), assembling and exploding parts on a drafting sheet (`buildUp`, `takeApart`, `unfold`, `growFrom`), reshaping flat vectors (`morph`, `split`, `merge`), or pulling out details and updating annotations in place (`liftOut`, `replaceInPlace`).
 
 - **Pointing (`pointing`)**: how the world directs the viewer's eye when the narration names a part (`do point`):
