@@ -35,7 +35,7 @@ const toolkitOf = (style: string): Entry[] => themeFrom(style).design?.world?.to
 const withToolkit = allStyles().map((s) => s.id).filter((id) => toolkitOf(id).length);
 
 // A picture for snippets that show one, kept as the agent keeps one with save_image.
-const fixtures = new URL("./fixtures/", import.meta.url).pathname;
+const fixtures = join(import.meta.dirname, "fixtures");
 const assets = { root: fixtures, files: { photo: "documentary-map.png" } };
 
 const request = (style: string) =>

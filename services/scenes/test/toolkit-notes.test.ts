@@ -23,7 +23,7 @@ import { passages, seen } from "./fixtures/scenes.ts";
 
 useChrome();
 const folder = mkdtempSync(join(tmpdir(), "opensourcebook-toolkit-notes-"));
-copyFileSync(new URL("./fixtures/documentary-map.png", import.meta.url).pathname, join(folder, "photo.png"));
+copyFileSync(join(import.meta.dirname, "fixtures", "documentary-map.png"), join(folder, "photo.png"));
 after(async () => {
   await closeRenderer();
   rmSync(folder, { recursive: true, force: true });
