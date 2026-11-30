@@ -4,7 +4,10 @@
  */
 import type { SourceKind } from "../../types";
 import { bibtexReader } from "./bibtex";
+import { codeReader } from "./code";
 import type { Reader } from "./reader";
+import { githubReader } from "./github";
+import { notebookReader } from "./notebook";
 import { arxivReader, doiReader } from "./paper";
 import { zoteroReader } from "./zotero";
 
@@ -14,7 +17,10 @@ export const READERS: readonly Reader[] = [
   zoteroReader,
   doiReader,
   arxivReader,
+  githubReader,
   bibtexReader,
+  notebookReader,
+  codeReader,
 ];
 
 function parsed(url: string): URL | undefined {

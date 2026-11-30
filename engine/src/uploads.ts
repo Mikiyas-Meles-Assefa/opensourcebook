@@ -1,4 +1,5 @@
 import type { R2BucketLike } from "./types";
+import { CODE_LANGUAGES } from "./extract/readers/code";
 
 const UPLOAD_KEY_PREFIX = "uploads/";
 const DEFAULT_CONTENT_TYPE = "application/octet-stream";
@@ -33,6 +34,9 @@ export const UPLOAD_TYPES: readonly UploadType[] = [
   { contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", extensions: ["xlsx"], group: "spreadsheets" },
   { contentType: "application/vnd.ms-excel", extensions: ["xls"], group: "spreadsheets" },
   { contentType: "application/x-bibtex", extensions: ["bib"], group: "papers" },
+  { contentType: "application/x-ipynb+json", extensions: ["ipynb"], group: "code" },
+  // A folder of code would be hundreds of sources, so code files are added one by one, not from a linked folder.
+  { contentType: "text/*", extensions: Object.keys(CODE_LANGUAGES), group: "code", inFolder: false },
   { contentType: "image/*", extensions: ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif"], group: "images" },
   { contentType: "audio/*", extensions: ["mp3", "m4a", "wav", "aac", "ogg", "flac"], group: "audio", inFolder: false },
   { contentType: "video/*", extensions: ["mp4", "mov", "m4v", "webm"], group: "video", inFolder: false },
@@ -73,8 +77,9 @@ export function folderContentType(filename: string): string | undefined {
   return contentTypeForName(filename) ?? (type.contentType.endsWith("/*") ? undefined : type.contentType);
 }
 
-/** Exact types for the endings listed under a wildcard type. */
+/** Exact types for the endings listed under a wildcard type. Code files are text, whatever their language. */
 const NAMED_TYPES: Record<string, string> = {
+  ...Object.fromEntries(Object.keys(CODE_LANGUAGES).map((ending) => [ending, "text/plain"])),
   txt: "text/plain",
   md: "text/markdown",
   markdown: "text/markdown",
