@@ -16,6 +16,8 @@ import { looksLikeMarkdown } from "../sources/mdBlocks";
 import { SourceViews } from "../sources/viewers/SourceViews";
 import { EmailHeaderCard, parseEmailHeaders } from "../sources/viewers/EmailHeaderCard";
 import { MathSourceText, hasRichMarkup } from "../sources/viewers/MathSourceText";
+import { SavedFilesBar } from "../sources/viewers/SavedFilesBar";
+import { savedFiles } from "../sources/viewers/savedFiles";
 
 /**
  * A source opened beside the chat: its text, with which items read it one
@@ -60,6 +62,8 @@ export function SourceReader({ sourceId, views, onClose, spot, onRenamed, source
   const title = source.title;
   const removed = source.removedAt !== undefined;
   const partly = readMark({ status: extraction.status, accessLevel: extraction.accessLevel });
+  // The real files kept for a source read from a link, and a podcast episode's audio.
+  const kept = savedFiles(extraction, title);
   // Where it came from: its link, or the file it was uploaded as, kept by the engine.
   const file = source.url ?? (source.uploadId ? client.sourceFileUrl(source.id) : undefined);
   // The engine sends an uploaded file as a download unless it is a picture, sound, video or PDF.
@@ -148,6 +152,7 @@ export function SourceReader({ sourceId, views, onClose, spot, onRenamed, source
             ))}
           </div>
         )}
+        {kept.length > 0 && <SavedFilesBar files={kept} {...(source.url ? { originalUrl: source.url } : {})} />}
         <SourceViews
           ctx={{ source, extraction, text, ...(source.uploadId ? { fileUrl: client.sourceFileUrl(source.id) } : {}), ...(spot?.page ? { page: spot.page } : {}), ...(spot?.startMs !== undefined ? { startMs: spot.startMs } : {}) }}
           cited={marked?.join("-") ?? ""}

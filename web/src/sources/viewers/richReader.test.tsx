@@ -110,3 +110,61 @@ describe("maths and links between notes", () => {
     expect(container.querySelector(".katex")).toBeNull();
   });
 });
+
+describe("the files kept for a source", () => {
+  const withKept = (source: Partial<Source>, extraction: Record<string, unknown>) => {
+    const d = detail(source, "A limit describes where a function heads.");
+    return { ...d, extraction: { ...d.extraction, ...extraction } };
+  };
+  const bar = async () => within(await reader()).findByRole("region", { name: "Saved files" });
+
+  test("a web page lists its page and its text as Markdown, each through the app, with its link", async () => {
+    openReader(withKept({ kind: "web", url: "https://example.org/limits" }, {
+      files: [
+        { name: "Week 3.html", url: "/v1/assets/f1", contentType: "text/html; charset=utf-8", byteLength: 2048, role: "page" },
+        { name: "Week 3.md", url: "/v1/assets/f2", contentType: "text/markdown; charset=utf-8", byteLength: 512, role: "text" },
+      ],
+    }));
+    const files = await bar();
+    expect(within(files).getByRole("link", { name: "Open original" })).toHaveAttribute("href", "https://example.org/limits");
+    expect(within(files).getByRole("link", { name: "Open Week 3.html" })).toHaveAttribute("href", "/api/v1/assets/f1");
+    expect(within(files).getByRole("link", { name: "Download Week 3.md" })).toHaveAttribute("href", "/api/v1/assets/f2");
+    expect(within(files).getByText("2.0 KB")).toBeInTheDocument();
+  });
+
+  test("a shared file lists the file itself beside its text", async () => {
+    openReader(withKept({ kind: "pdf", url: "https://drive.google.com/file/d/x/view" }, {
+      files: [
+        { name: "Week 3.pdf", url: "/v1/assets/f3", contentType: "application/pdf", byteLength: 1024 * 1024, role: "original" },
+        { name: "Week 3.md", url: "/v1/assets/f4", contentType: "text/markdown; charset=utf-8", byteLength: 100, role: "text" },
+      ],
+    }));
+    const files = await bar();
+    expect(within(files).getByRole("link", { name: "Download Week 3.pdf" })).toHaveAttribute("download", "Week 3.pdf");
+    expect(within(files).getByText("1.0 MB")).toBeInTheDocument();
+  });
+
+  test("a podcast episode's kept audio plays in the bar; audio the engine did not keep is named, not loaded", async () => {
+    const { container } = openReader(withKept({ kind: "podcast", title: "Episode 12", url: "https://example.org/feed.xml" }, {
+      assets: [
+        { id: "a1", kind: "audio", url: "/v1/assets/a1", contentType: "audio/mpeg" },
+        { id: "a2", kind: "audio", url: "https://cdn.example.org/ep12.mp3", caption: "Elsewhere" },
+        { id: "i1", kind: "image", url: "/v1/assets/i1", contentType: "image/png" },
+      ],
+    }));
+    const files = await bar();
+    expect(within(files).getByText("Episode 12, audio")).toBeInTheDocument();
+    expect(container.querySelector("audio")).toHaveAttribute("src", "/api/v1/assets/a1");
+    expect(container.querySelectorAll("audio")).toHaveLength(1);
+    expect(within(files).getByText("Elsewhere")).toBeInTheDocument();
+    expect(within(files).queryByRole("link", { name: "Open Elsewhere" })).not.toBeInTheDocument();
+    expect(within(files).queryByText(/i1|png/)).not.toBeInTheDocument();
+  });
+
+  test("an engine that keeps no files shows no bar", async () => {
+    openReader(detail({ kind: "web", url: "https://example.org/limits" }, "A limit describes where a function heads."));
+    const r = await reader();
+    expect(await within(r).findByText(/A limit describes/)).toBeInTheDocument();
+    expect(within(r).queryByRole("region", { name: "Saved files" })).not.toBeInTheDocument();
+  });
+});
