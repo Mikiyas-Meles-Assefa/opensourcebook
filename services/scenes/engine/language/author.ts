@@ -133,12 +133,12 @@ export function worldGuide(theme: CompileContext["theme"], features: CompileCont
   return guide ? `\n# How this style composes a frame\n\nThe style of this video is a world of its own. These are its tendencies, to weigh against what the words need:\n\n${guide}\n` : "";
 }
 
-// The style's motion leanings, as suggestions the writer weighs against what the words need (engine/style/design.ts).
+// The style's motion leanings, how it draws, used wherever they serve the words (engine/style/design.ts).
 export function leansText(theme: CompileContext["theme"]): string {
   const leans = theme.design?.moves?.leans ?? [];
   if (!leans.length) return "";
   const word: Record<string, string> = { travel: "a thing keeps its id and glides (move= and ease= on a state)", cut: "`@N cut`", fade: "enter=fade", spring: "ease=spring, or `do spring`", drop: "enter=slam, or `do fall`", morph: "`do morph`", arc: "`do arc`", hop: "`do hop`", follow: "`do follow`", orbit: "`do orbit`", squash: "`do squash`", jiggle: "`do jiggle`", wiggle: "`do wiggle`" };
-  return `\nThis style leans toward these moves. They are suggestions, not rules: use one where it serves the words, and anything else where it does not.\n${leans.map((l) => `- ${l.move}${word[l.move] ? ` (${word[l.move]})` : ""}: ${l.why}`).join("\n")}\n`;
+  return `\nThis style leans toward these moves, and they are how it draws: use one wherever it serves the words, and another move where none does.\n${leans.map((l) => `- ${l.move}${word[l.move] ? ` (${word[l.move]})` : ""}: ${l.why}`).join("\n")}\n`;
 }
 
 // Kinds whose kit plays computed steps: the things that work a process out for real.

@@ -115,6 +115,8 @@ export interface Built {
   /** What code sees in a scene that builds, for the agent to weigh. */
   notes: string[];
   seconds: number;
+  /** Share of the usable frame its biggest thing covers on settled frames (the fill instrument's `largest`), once built. */
+  largest?: number;
   /** Depicted things the scene asks for that are not drawn yet: the agent answers for them as the depicter. */
   undepicted?: Wanted[];
 }
@@ -199,7 +201,7 @@ export async function buildScene(c: SceneContext, written: string, folder: strin
   const found = measured(job, scene, source);
   serious.push(...found.filter((x) => SERIOUS.has(x.kind)).map((x) => x.text));
   const rest = [...checked.warnings, ...found.filter((x) => !SERIOUS.has(x.kind)).map((x) => x.text), ...crafted.filter((w) => !serious.includes(w))];
-  return { ok: true, scene, handoff: result.handoff, transition: result.transition, theme, problems: [], warnings: [...serious, ...rest], serious, notes, seconds };
+  return { ok: true, scene, handoff: result.handoff, transition: result.transition, theme, problems: [], warnings: [...serious, ...rest], serious, notes, seconds, ...(fill.largest !== undefined ? { largest: Number(fill.largest) } : {}) };
 }
 
 /** What the depicter is asked for a thing, as the agent answers it: the depicter's own request, unchanged. */

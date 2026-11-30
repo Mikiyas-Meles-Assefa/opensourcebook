@@ -25,11 +25,11 @@ import { themeFrom } from "../engine/render/theme.ts";
 import { toolkitText } from "../engine/style/world.ts";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { shelf } from "./shelf.ts";
-import { readSkill, type ForVideo } from "./skills.ts";
+import { DESIGN_FROM_IDEA_PAGE, readSkill, type ForVideo } from "./skills.ts";
 import { allStyles } from "./styles.ts";
 
 /** The page on designing from the idea: too deep to give whole, so pointed to, with its parts, when `ideaDesign` is on. */
-export const DESIGN_FROM_IDEA_PAGE = "make-a-video/references/design-from-idea.md";
+export { DESIGN_FROM_IDEA_PAGE };
 
 /** The pages given whole, by their path in the skills folder, in the order they are given. */
 export const GIVEN = {
@@ -155,13 +155,13 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
           "",
           "## Designing from the idea",
           "",
-          "Design each video's pictures for its own idea, never a layout with new labels:",
-          "- Before the first beat, plan in about_video's designPlan the one to three inventions that carry the video: their named parts, which move, what the viewer notices.",
-          "- Draw a mechanism whose parts really move (a `program`, a kit, `depict`), never a named box, an icon or a relabelled shelf piece.",
+          "How a video is made here: you invent its pictures for its idea, never a layout with new labels, plan them, and draw them with your style's tools.",
+          `- Open its page before the first beat, and again for a beat that shows a mechanism or something the sources cite (${opening(DESIGN_FROM_IDEA_PAGE)}); write_beat takes no beat until it is opened once. Its parts: ${sectionsOf(page(DESIGN_FROM_IDEA_PAGE, video)).join("; ")}.`,
+          "- Before the first beat, write in about_video's designPlan the one to three inventions that carry the video: their named parts, which move, what the viewer notices.",
+          "- Draw a mechanism whose parts really move (a `program` with `action`s played by `do act`, a kit, `depict`), never a named box, an icon or a relabelled shelf piece.",
           "- Rebuild what the sources cite (a table, graph, equation, figure) from its own numbers, built on screen as it is said.",
           `- Cause, then effect: what acts moves first, what reacts follows; one thing moves at a time, then hold while the voice lands. What comes back keeps its id and place${on("continuity") ? " (`@0 carry`)" : ""}.`,
-          "",
-          `Its page, with the thinking worked through and the craft of motion, is a file to open (${opening(DESIGN_FROM_IDEA_PAGE)}). Open it while planning, before about_video and the first beat, and for any beat that shows a mechanism or something the sources cite. Its parts: ${sectionsOf(page(DESIGN_FROM_IDEA_PAGE, video)).join("; ")}.`,
+          ...(toolkit ? ["- Where a beat shows what a move of your style's toolkit (last here) draws, use that move."] : []),
         ]
       : []),
     "",
@@ -192,7 +192,7 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
           "",
           "## Your style's toolkit",
           "",
-          `What ${k.open ? `the style ${k.style}, the first one as none is picked yet, is built to draw and move (about_video answers with the toolkit of the style you pick)` : `this video's style, ${k.style}, is built to draw and move`}: each snippet builds as written, ready to copy into a beat and bend to the idea. A snippet with no \`@\` state of its own goes in a later keep state of the drawing above it.`,
+          `What ${k.open ? `the style ${k.style}, the first one as none is picked yet, is built to draw and move (about_video answers with the toolkit of the style you pick)` : `this video's style, ${k.style}, is built to draw and move`}, and how its videos are drawn: where a beat shows what a move draws, copy its snippet and bend it to the idea. Each builds as written; one with no \`@\` state of its own goes in a later keep state of the drawing above it.`,
           "",
           toolkit,
         ]

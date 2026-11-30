@@ -149,7 +149,7 @@ test("knowledge.ts points to design-from-idea.md, with its parts and when to ope
   const pointer = textOn.slice(textOn.indexOf("## Designing from the idea"), textOn.indexOf("## Making an Open Sourcebook video"));
   assert.ok(pointer.startsWith("## Designing from the idea"));
   assert.match(pointer, /read_skill make-a-video references\/design-from-idea\.md/);
-  assert.match(pointer, /Open it while planning, before about_video and the first beat/);
+  assert.match(pointer, /Open its page before the first beat, and again for a beat that shows a mechanism or something the sources cite \(read_skill make-a-video references\/design-from-idea\.md.*\); write_beat takes no beat until it is opened once\./);
   // The essentials an agent acts on without opening the page.
   assert.match(pointer, /designPlan/);
   assert.match(pointer, /parts really move/);

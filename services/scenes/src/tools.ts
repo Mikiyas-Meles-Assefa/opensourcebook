@@ -16,7 +16,7 @@ import { answerDepiction, emptyToolbox, wantedIn, type Toolbox, type Wanted } fr
 import type { PropSpec } from "../engine/design/depict/spec.ts";
 import { themeFrom } from "../engine/render/theme.ts";
 import { kitKinds } from "../pipeline/stages/scene.ts";
-import { readSkill, skillFiles, skills } from "./skills.ts";
+import { DESIGN_FROM_IDEA_PAGE, readSkill, skillFiles, skills } from "./skills.ts";
 import { forVideo } from "./prompt.ts";
 import { currentCut, cutKey, makeCut, momentOf, phoneSheets, PHONE_TILE, sheetOf, timesOver, type Cut, type CutResult } from "./cut.ts";
 import { VIEWER, clock, craftLines, motionOf, observe, reportText, sampleScenes, silencesOf, type Facts, type Report } from "./report.ts";
@@ -32,6 +32,7 @@ import type { Style } from "./styles.ts";
 import { estimate, voiceDownOf, type Segment, type Voice, type VoiceDown, type VoiceTrouble } from "./voice.ts";
 import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, worldSoundNote, type SoundPlan } from "./sound.ts";
 import { toolkitText, worldOf, worldText } from "../engine/style/world.ts";
+import { carriedMechanismText, toolkitNotes } from "./toolkit-notes.ts";
 import type { Toolbox as PictureToolbox } from "./toolbox/index.ts";
 import type { Pictures } from "./toolbox/assets.ts";
 import { parseKeywords } from "../engine/language/keywords.ts";
@@ -63,7 +64,7 @@ export interface SceneDraft {
 export interface Draft {
   script?: Script;
   style?: string;
-  /** Optional visual design plan recorded via about_video (never required or gating). */
+  /** The visual design plan written with about_video before the first beat (kept on record; write_beat does not wait for it). */
   designPlan?: string;
   scenes: Record<string, SceneDraft>;
   /** Word times per scene, from the voice when it is quick, else estimated; keyed by the narration they time. */
@@ -265,7 +266,7 @@ const readSkillTool: Tool = {
 const aboutVideo: Tool = {
   name: "about_video",
   description:
-    "Say what the video is, whenever you know or change your mind: its title, its idea (what the viewer understands by the end), its style when the style is yours to pick, an optional designPlan (its visual inventions, composition, motion and focal beats), and short when it is shorter than asked because the passages say too little. Each field you leave out stays as it was.",
+    "Say what the video is, whenever you know or change your mind: its title, its idea (what the viewer understands by the end), its style when the style is yours to pick, its designPlan (the visual inventions it shows, written before the first beat), and short when it is shorter than asked because the passages say too little. Each field you leave out stays as it was.",
   inputSchema: {
     type: "object",
     properties: {
@@ -273,7 +274,7 @@ const aboutVideo: Tool = {
       idea: { type: "string", description: "One or two sentences: what the viewer understands by the end." },
       style: { type: "string", description: "A style id from the list, when the style is yours to pick." },
       styleWhy: { type: "string", description: "Why that style suits this subject and these viewers, if you want it on record." },
-      designPlan: { type: "string", description: "Optional visual plan before drawing: the inventions that carry the video (mechanisms, things drawn for this idea, cited tables, graphs or equations built on screen), their moving parts and what reacts to what, per-beat composition, continuity and motion arc, and defaults intentionally avoided. Empty clears it; leaving it out never blocks writing." },
+      designPlan: { type: "string", description: "What the video will show, written before the first beat: the inventions that carry it (mechanisms, things drawn for this idea, cited tables, graphs or equations built on screen), their moving parts and what reacts to what, which moves of the style's toolkit draw them, per-beat composition, continuity and motion arc. Empty clears it." },
       short: { type: "string", description: "Why the video is shorter than asked, when the passages do not say enough for more. The person is told. Empty clears it." },
     },
   },
@@ -315,7 +316,10 @@ const aboutVideo: Tool = {
     const toolkit = !problems.length && (preBeat || picked) ? toolkitText(theme) : "";
     const craftPointer =
       ideaDesign && preBeat
-        ? "Plan what this video will show before the first beat: read_skill make-a-video references/design-from-idea.md covers planning its visual inventions, drawing mechanisms whose parts move, building cited tables, graphs and equations on screen, and motion design; the optional designPlan keeps your plan on record. Beside it, on demand: references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json (craft advice to weigh). Build custom scenes with programs, primitives and kits; find_piece is an optional toolbox when a mechanism helps."
+        ? [
+            `Plan what this video will show before the first beat. Open read_skill make-a-video references/design-from-idea.md${ctx.draft.made?.designPage ? "" : " now (write_beat takes no beat until it is opened once)"}: planning its visual inventions, drawing mechanisms whose parts move, building cited tables, graphs and equations on screen, and motion design. Write the plan in designPlan: the inventions, their moving parts${toolkit ? ", and the moves of the toolkit above that draw them" : ""}.`,
+            `Draw each beat with ${toolkit ? "the toolkit's moves wherever a beat shows what one of them draws, " : ""}a program whose actions play on the words for a mechanism, and programs, primitives and kits for the rest. references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json go deeper on composition, the style's world and the defaults to avoid; find_piece holds building blocks for when one fits a mechanism.`,
+          ].join(" ")
         : "";
     ctx.save();
     return {
@@ -331,6 +335,8 @@ const aboutVideo: Tool = {
         ...(ctx.draft.designPlan ? [`Design plan: ${ctx.draft.designPlan}`] : []),
         ...(ctx.draft.short ? [`Shorter because: ${ctx.draft.short}`] : []),
         ...(craftPointer ? [craftPointer] : []),
+        // How a program's actions and carry read when written, once, while the video is planned.
+        ...(craftPointer && featureEnabled("continuity") ? [carriedMechanismText()] : []),
         ...(shelfView ? [shelfView.text] : []),
       ].join("\n"),
     };
@@ -412,6 +418,10 @@ const writeBeat: Tool = {
       ctx.save();
       return { text: `Removed ${was.id}. The beats now: ${script.scenes.map((s) => s.id).join(", ") || "none"}.` };
     }
+    // The one refusal before the first beat (an exception decided by the owner): the page on designing from the idea is
+    // opened once per video, by read_skill or as a file with the agent's own tools, and never asked for again.
+    const unopened = designPageUnopened(ctx);
+    if (unopened) return fail(unopened);
     // The beat as it will be: what was sent over what it was.
     const fields = ["narration", "cites", "visual", "onScreenText", "emphasis"] as const;
     const given = Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]])) as Partial<Record<typeof fields[number], unknown>>;
@@ -514,6 +524,16 @@ const writeBeat: Tool = {
       const strip = built.scene ? await stripOf(sceneContext(ctx, beatId)!, { ...built, scene: built.scene }, 0, built.scene.frames / built.scene.fps, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-strip`)).catch(() => undefined) : undefined;
       const beside = built.warnings.some(onlyPlain) ? await shelfBeside(ctx, beatId, Boolean(strip), beat.visual) : undefined;
       const bannedHits = detectBannedDefaults([{ id: beatId, source }]);
+      // The moves of the style's toolkit that fit what this beat shows and that it leaves unused, in a line or two.
+      const pos = script.scenes.findIndex((s) => s.id === beatId);
+      const before = pos > 0 ? ctx.draft.scenes[script.scenes[pos - 1]!.id]?.source : undefined;
+      const fitting = toolkitNotes(worldOf(built.theme)?.toolkit, {
+        source,
+        ...(before ? { previous: before } : {}),
+        carried: !featureEnabled("continuity") || built.transition?.mode === "carry" || built.transition?.mode === "continuous",
+        quotes: beat.cites.map((c) => c.quote),
+        ...(built.largest !== undefined ? { largest: built.largest } : {}),
+      });
       if (beside?.image) ctx.save();
       const images = [...(strip ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(strip.file) }] : []), ...(beside?.image ? [beside.image] : [])];
       return {
@@ -530,6 +550,7 @@ const writeBeat: Tool = {
           ...built.notes,
           ...handoffNotes,
           ...(bannedHits.length ? ["Cheap defaults spotted (to weigh against the idea):", formatBannedFindings(bannedHits)] : []),
+          ...fitting,
           ...(beside ? [beside.text] : []),
           `look shows it as the viewer will. ${videoSoFar(ctx)}`,
         ].filter(Boolean).join("\n"),
@@ -539,6 +560,19 @@ const writeBeat: Tool = {
     return { text: [...head, `Its picture is as it was and still builds. ${videoSoFar(ctx)}`].join("\n") };
   },
 };
+
+/**
+ * The one line write_beat answers with before the video's first beat while the page on designing from the idea was never
+ * opened (`MakingLog.designPage`): what to open and how, by read_skill or, in the agent's own folder, as a file. Empty
+ * once the page was opened, once the video has a beat, and with `ideaDesign` off.
+ */
+export function designPageUnopened(ctx: ToolContext): string {
+  if (!featureEnabled("ideaDesign") || ctx.draft.script?.scenes.length || ctx.draft.made?.designPage) return "";
+  const [skill, ...rest] = DESIGN_FROM_IDEA_PAGE.split("/");
+  const file = `skills/${DESIGN_FROM_IDEA_PAGE}`;
+  const inFolder = existsSync(join(ctx.folder, "work", file)) ? `, or read the file ${file} in your folder` : "";
+  return `Before the first beat, open the page on designing from the idea once: read_skill ${skill} ${rest.join("/")}${inFolder}; then send this beat again.`;
+}
 
 /** A build's finding that the picture is only words and plain shapes, or programs that draw only rectangles and circles. */
 const onlyPlain = (w: string) => /^(Only words and plain shapes|Blocks):/.test(w);

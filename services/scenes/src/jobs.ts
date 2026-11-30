@@ -24,7 +24,7 @@ import { finalBuild, renderVideo, voiceAll } from "./produce.ts";
 import { forVideo, instructionsFor, systemPrompt, turnPrompt } from "./prompt.ts";
 import { writeSkills } from "./skills.ts";
 import { tokens } from "./knowledge.ts";
-import { makingText, type Making } from "./making.ts";
+import { emptyMaking, makingText, noteOwnTool, type Making } from "./making.ts";
 import { currentCut, makeCut, type Cut } from "./cut.ts";
 import { changedBeats, keepBeforePolish, keepCut, polishText, readBeforePolish, restoreCut, reviewLines, VIEWER_INSTRUCTIONS, VIEWER_MINUTES, VIEWER_SYSTEM, viewerCall, viewerListing, viewerPrompt, reviewFromText, type Review, type ViewerSession } from "./review.ts";
 import { clock, reportText } from "./report.ts";
@@ -562,6 +562,24 @@ export class Jobs {
     return answer;
   }
 
+  /**
+   * A call the agent made to its own tools in its folder, as the connector passed it on: kept in the record of how the
+   * video is made when it opened the page on designing from the idea (`noteOwnTool`). Nothing else is kept.
+   */
+  ownTool(turnId: string, authorization: string | undefined, body: unknown): boolean {
+    const turn = this.authorized(turnId, authorization);
+    if (!turn) return false;
+    const job = this.jobs.get(turn.jobId);
+    const what = typeof body === "object" && body !== null && typeof (body as { what?: unknown }).what === "string" ? (body as { what: string }).what : "";
+    if (!job || turn.view || job.state !== "writing" || !what) return true;
+    const draft = this.draft(job);
+    if (noteOwnTool((draft.made ??= emptyMaking()), what)) {
+      this.saveDraft(job.id, draft);
+      this.log(`job ${job.id}: opened the design page with its own tools: ${what.slice(0, 160)}`);
+    }
+    return true;
+  }
+
   turnEnded(turnId: string, authorization: string | undefined, body: unknown): boolean {
     const turn = this.authorized(turnId, authorization);
     if (!turn) return false;
@@ -731,6 +749,8 @@ export class Jobs {
       ...(job.request.effort ? { effort: job.request.effort } : {}),
       target: { type: "video", id: job.id },
       ...(work ? { workspace: { path: work, ...(beside ? { read: beside } : {}) } } : {}),
+      // What it opens with its own tools there, so a page it read as a file counts as read.
+      ...(work ? { ownTools: true } : {}),
     });
     if (!started.ok) {
       this.turns.delete(turnId);
