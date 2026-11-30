@@ -26,19 +26,12 @@ import {
 } from "../engine/kits/board.ts";
 import { KITS } from "../engine/kits/index.ts";
 import { build } from "../engine/language/build.ts";
-import {
-  BOARD_CONNECTOR_PREFIX,
-  BOARD_REGION_PREFIX,
-  CONTINUOUS_EXIT,
-  carry,
-  handoff,
-} from "../engine/language/continuity.ts";
+import { boardOf, finishBoard, onBoard, type BoardState } from "../engine/language/one-board.ts";
 import { inventory } from "../pipeline/lib/look.ts";
 import { measureCraftFrame } from "../src/craft-rules.ts";
-import { planAutoCamera } from "../engine/motion/auto-camera.ts";
 import { bundled } from "../engine/render/bundle.ts";
 import { themeFrom } from "../engine/render/theme.ts";
-import { cameraStyleOf, pointingOf, worldOf, worldText } from "../engine/style/world.ts";
+import { pointingOf, worldOf, worldText } from "../engine/style/world.ts";
 import { useChrome } from "../src/chrome.ts";
 import { PROMPT_BYTES } from "../src/knowledge.ts";
 import { forVideo, systemPrompt } from "../src/prompt.ts";
@@ -349,14 +342,29 @@ test("eraser directions advance along their own axis under a transformed parent"
 
 // ---------------------------------------------------------------------------------------------------------------------
 // 3. Multi-scene (4 scenes) whole-video whiteboard compilation + real Remotion still renders
+//
+// The whole video is one board. The test plays the writer: it puts each scene's drawing where it chooses on the board
+// (`placed`) and moves the camera there (`look`); the engine only keeps what is drawn and pulls back at the very end.
+
+// Moves a scene's drawing to a place on the board the writer chose: its top-level things, by dx and dy.
+const placed = (doc: SceneDoc, dx: number, dy: number): SceneDoc => ({
+  ...doc,
+  steps: doc.steps.map((st) => (st.add ? { ...st, add: st.add.map((n) => (n.parent ? n : { ...n, props: { ...n.props, x: Number(n.props?.x ?? 0) + dx, y: Number(n.props?.y ?? 0) + dy } })) } : st)),
+});
+// The writer's camera: to the screen whose top left is (dx, dy), over `frames`.
+const look = (dx: number, dy: number, frames = 24, at = 0, zoom = 1) => ({ at, move: { frames, ease: "smooth" as const }, set: { camera: { panX: 640 + dx, panY: 360 + dy, zoom } } });
 
 function buildFourSceneWhiteboard() {
   const theme = themeFrom("whiteboard");
   const world = worldOf(theme, FEATURES)!;
-  const connectorColor = theme.colors.pencil ?? theme.colors.ink;
   const ctx = wbContext({ width: 1280, height: 720, fps: 30, frames: 150, theme });
+  // Each scene goes on the board under the last, and leaves the board for the next.
+  const next = (doc: SceneDoc, board: BoardState | undefined, c: CompileContext, final = false) => {
+    const on = onBoard(doc, board);
+    return finishBoard(compile(on.doc, c), { kept: on.kept, final, moveFrames: 34, holdFrames: 42 });
+  };
 
-  // Scene 1 (Region 0, top-left): Hand-drawn sketch with inkDraw entrance + red-marker label pointing.
+  // Scene 1, on the board's first screen: hand-drawn sketch with inkDraw entrance + red-marker label pointing.
   const doc1: SceneDoc = {
     steps: [
       {
@@ -393,9 +401,9 @@ function buildFourSceneWhiteboard() {
       { at: 58, play: [{ behavior: "point", target: "s1.coil", args: { mode: "label", text: "Heat leaves here", color: "red", frames: 16 } }] },
     ],
   };
-  const scene1 = compile(doc1, ctx);
+  const scene1 = next(doc1, undefined, ctx);
 
-  // Scene 2 (Region 1, top-right): Continuous board travel right + chisel highlighter sweep + organic connector + eraser smear.
+  // Scene 2, on empty board to the right: the camera travels there + chisel highlighter sweep + organic connector + eraser smear.
   const doc2: SceneDoc = {
     steps: [
       {
@@ -428,15 +436,10 @@ function buildFourSceneWhiteboard() {
       { at: 72, play: [{ behavior: "eraseSmear", target: "s2.myth", args: { frames: 28, angle: 0, ghost: 0.16, linger: 0.65 } }] },
     ],
   };
-  const rawScene2 = compile(doc2, ctx);
-  const scene2 = carry(
-    rawScene2,
-    handoff(scene1),
-    { mode: "continuous", frames: world.transition.frames, direction: world.transition.direction, board: { connectorColor } },
-    FEATURES,
-  );
+  const on2 = placed(doc2, 1500, 0);
+  const scene2 = next({ ...on2, steps: [look(1500, 0, world.transition.frames), ...on2.steps] }, scene1.board.state, ctx);
 
-  // Scene 3 (Region 2, bottom-right): Continuous travel down + sketched exponential cooling curve.
+  // Scene 3, on empty board below scene 2: the camera travels down + sketched exponential cooling curve.
   const doc3: SceneDoc = {
     steps: [
       {
@@ -466,15 +469,10 @@ function buildFourSceneWhiteboard() {
       { at: 26, play: [{ behavior: "inkDraw", target: "s3.curve", args: { frames: 42 } }] },
     ],
   };
-  const rawScene3 = compile(doc3, ctx);
-  const scene3 = carry(
-    rawScene3,
-    handoff(scene2),
-    { mode: "continuous", frames: world.transition.frames, direction: world.transition.direction, board: { connectorColor } },
-    FEATURES,
-  );
+  const on3 = placed(doc3, 1500, 900);
+  const scene3 = next({ ...on3, steps: [look(1500, 900, world.transition.frames), ...on3.steps] }, scene2.board.state, ctx);
 
-  // Scene 4 (Region 3, bottom-left): Continuous travel left + equilibrium synthesis (twin circular gauges + balance bridge) with auto-camera + WHOLE-BOARD endPullback!
+  // Scene 4, below scene 1: equilibrium synthesis (twin circular gauges + balance bridge), then the whole-board pullback.
   const circlePts = (r: number) =>
     Array.from({ length: 25 }, (_, i) => [
       Math.round(Math.cos((i / 24) * Math.PI * 2) * r * 10) / 10,
@@ -524,29 +522,14 @@ function buildFourSceneWhiteboard() {
       },
     ],
   };
-  const doc4Planned = planAutoCamera(doc4Raw, ctx4, cameraStyleOf(world));
-  const rawScene4 = compile(doc4Planned, ctx4);
-  const scene4 = carry(
-    rawScene4,
-    handoff(scene3),
-    {
-      mode: "continuous",
-      frames: world.transition.frames,
-      direction: world.transition.direction,
-      board: {
-        endPullback: world.camera.endPullback,
-        pullbackMoveFrames: 34,
-        pullbackHoldFrames: 42,
-        connectorColor,
-      },
-    },
-    FEATURES,
-  );
+  // Back to the first scene's drawing to set the last one beside it, under it on the board.
+  const on4 = placed(doc4Raw, 0, 900);
+  const scene4 = next({ ...on4, steps: [look(0, 0, world.transition.frames), look(0, 900, 30, 40), ...on4.steps] }, scene3.board.state, ctx4, true);
 
-  return { theme, world, scene1, scene2, scene3, scene4, doc4Planned };
+  return { theme, world, scene1, scene2, scene3, scene4 };
 }
 
-test("4-scene whole-video whiteboard accumulates all regions, travels seamlessly, and shows every scene inside the final pullback frame", () => {
+test("4-scene whiteboard is one board: every drawing stays where its scene put it, the camera goes on from where it was, and the end fits everything", () => {
   const { theme, scene1, scene2, scene3, scene4 } = buildFourSceneWhiteboard();
 
   // Scene 1: inkDraw draws mid-stroke and label pointing spawns text + leader.
@@ -559,43 +542,33 @@ test("4-scene whole-video whiteboard accumulates all regions, travels seamlessly
   assert.equal(labelNode.props.color, theme.colors.red, "pointing label uses red marker");
   assert.ok(scene1.nodes.some((n) => n.id.startsWith("s1.coil.leader")), "pointing leader stem spawned");
 
-  // Scene 2: continuous camera travel pans right from Region 0 to Region 1 while Region 0 softly dims.
-  assert.equal(scene2.transition?.mode, "continuous");
-  assert.equal(scene2.transition?.direction, "right");
-  assert.ok(scene2.nodes.some((n) => n.id === CONTINUOUS_EXIT), "carried board history sits under camera");
-  const cam2Start = findNode(evaluate(scene2, 0), "camera")!;
-  const cam2Mid = findNode(evaluate(scene2, 12), "camera")!;
-  const cam2Settled = findNode(evaluate(scene2, 30), "camera")!;
-  assert.ok(Number(cam2Start.props.panX) < 0 && Number(cam2Mid.props.panX) > Number(cam2Start.props.panX) && Number(cam2Mid.props.panX) < 640);
-  assert.equal(Math.round(Number(cam2Settled.props.panX)), 640);
-  const r0Mid = findNode(evaluate(scene2, 12), `${BOARD_REGION_PREFIX}0`)!;
-  assert.ok(Number(r0Mid.props.opacity) > 0.6 && Number(r0Mid.props.opacity) < 0.99, `Region 0 gently dimmed mid-travel (${r0Mid.props.opacity})`);
+  // Scene 2 starts with scene 1's drawing under it, by its own ids, at exactly the same place, and nothing dimmed.
+  for (const id of ["s1.heading", "s1.vessel", "s1.vessel.box", "s1.coil.cap"]) assert.ok(scene2.board.kept.includes(id), `${id} is on the board in scene 2`);
+  const was = findNode(evaluate(scene1, 149), "s1.vessel")!;
+  const still = findNode(evaluate(scene2, 0), "s1.vessel")!;
+  assert.deepEqual([still.props.x, still.props.y, still.props.opacity], [was.props.x, was.props.y, was.props.opacity]);
+  // The camera goes on from scene 1's view to where scene 2 draws, and nothing else decides where that is.
+  const cam = (scene: Scene, f: number) => findNode(evaluate(scene, f), "camera")!.props;
+  assert.equal(cam(scene2, 0).panX, cam(scene1, 149).panX);
+  assert.ok(Number(cam(scene2, 12).panX) > 640 && Number(cam(scene2, 12).panX) < 2140, `mid-travel ${cam(scene2, 12).panX}`);
+  assert.equal(Math.round(Number(cam(scene2, 30).panX)), 2140);
+  assert.ok(!scene2.nodes.some((n) => n.id.startsWith("__")), "no engine-made regions or links");
 
-  // Scene 3: camera travels down from Region 1 to Region 2, keeping both Region 0 and Region 1 on the board.
-  const cam3Start = findNode(evaluate(scene3, 0), "camera")!;
-  const cam3Mid = findNode(evaluate(scene3, 12), "camera")!;
-  assert.ok(Number(cam3Start.props.panY) < 0 && Number(cam3Mid.props.panY) > Number(cam3Start.props.panY) && Number(cam3Mid.props.panY) < 360);
-  assert.ok(scene3.nodes.some((n) => n.id === `${BOARD_REGION_PREFIX}0`) && scene3.nodes.some((n) => n.id === `${BOARD_REGION_PREFIX}1`));
+  // Scene 3 and 4 keep everything; scene 4 looks back at scene 1's drawing before it draws below it.
+  for (const id of ["s1.vessel", "s2.left", "s2.key"]) assert.ok(scene3.board.kept.includes(id) && scene4.board.kept.includes(id), `${id} kept`);
+  assert.equal(Math.round(Number(cam(scene4, 30).panX)), 640);
+  assert.equal(Math.round(Number(cam(scene4, 30).panY)), 360);
 
-  // Scene 4: final pullback zooms out over ALL 4 regions so every scene's content sits cleanly inside [0..1280, 0..720].
-  assert.equal(scene4.transition?.mode, "continuous");
-  for (const idx of [0, 1, 2]) assert.ok(scene4.nodes.some((n) => n.id === `${BOARD_REGION_PREFIX}${idx}`), `region ${idx} kept`);
-  for (const link of [1, 2, 3]) assert.ok(scene4.nodes.some((n) => n.id === `${BOARD_CONNECTOR_PREFIX}.${link}`), `journey connector ${link} kept`);
-  const camEarly = findNode(evaluate(scene4, 50), "camera")!;
-  const camFinal = findNode(evaluate(scene4, 295), "camera")!;
-  assert.ok(Number(camEarly.props.zoom) >= 1, `scene 4 plays at full/zoomed detail first (${camEarly.props.zoom})`);
-  assert.ok(Number(camFinal.props.zoom) < 0.6 && Number(camFinal.props.zoom) > 0.3, `whole-board pullback zoom=${camFinal.props.zoom}`);
-
-  // Every single one of the 4 scenes' titles and key content is visible and wholly inside the final overview frame.
-  const finalThings = inventory(scene4, 295);
-  const visibleTexts = finalThings.filter((t) => t.kind === "text" && t.opacity >= 0.8);
+  // The end of the video fits everything on the board inside the frame.
+  const camFinal = cam(scene4, 295);
+  assert.ok(Number(camFinal.zoom) < 0.6 && Number(camFinal.zoom) > 0.3, `whole-board pullback zoom=${camFinal.zoom}`);
+  const visibleTexts = inventory(scene4, 295).filter((t) => t.kind === "text" && t.opacity >= 0.8);
   for (const title of ["1. Heat Moves", "2. Equal Flow", "3. Cooling Curve", "4. Equilibrium"]) {
     const hit = visibleTexts.find((t) => t.text === title);
     assert.ok(hit, `final overview includes "${title}"`);
     assert.ok(hit.box.x0 >= 15 && hit.box.x1 <= 1265, `"${title}" horizontally inside frame: [${hit.box.x0}, ${hit.box.x1}]`);
     assert.ok(hit.box.y0 >= 15 && hit.box.y1 <= 705, `"${title}" vertically inside frame: [${hit.box.y0}, ${hit.box.y1}]`);
   }
-  // Zero overlapping text boxes and zero label crossings on the final overview.
   const craftEnd = measureCraftFrame(scene4, 295, "scene4", 295 / 30, theme, FEATURES);
   assert.equal(craftEnd.metrics.labelCrossings, 0, `no label crossings on final overview: ${craftEnd.issues.map((i) => i.text).join("; ")}`);
   assert.equal(craftEnd.issues.filter((i) => i.blocking).length, 0, `no blocking craft errors on final overview: ${craftEnd.issues.filter((i) => i.blocking).map((i) => i.text).join("; ")}`);
@@ -610,7 +583,7 @@ after(async () => {
   if (!keepDir) rmSync(stillDir, { recursive: true, force: true });
 });
 
-test("renders paused studio whiteboard PNG stills across draw, highlight, erase smear, travel, and whole-board pullback", async () => {
+test("renders paused studio whiteboard PNG stills across draw, highlight, erase smear, travel, a look back, and whole-board pullback", async () => {
   const { theme, scene1, scene2, scene3, scene4 } = buildFourSceneWhiteboard();
   const { openBrowser, renderStill, selectComposition } = await import("@remotion/renderer");
   const serveUrl = await bundled(join(import.meta.dirname, "../engine/render/preview.tsx"));
@@ -626,6 +599,7 @@ test("renders paused studio whiteboard PNG stills across draw, highlight, erase 
     { name: "03-mid-eraser-smudge.png", scene: scene2, frame: 86 },
     { name: "04-mid-travel-horizontal.png", scene: scene2, frame: 12 },
     { name: "04b-mid-travel-vertical.png", scene: scene3, frame: 12 },
+    { name: "04c-back-at-scene-1.png", scene: scene4, frame: 30 },
     { name: "05-end-pullback.png", scene: scene4, frame: 295 },
   ];
 

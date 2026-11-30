@@ -1,5 +1,4 @@
 import { handoff, type ContinuousScene, type Handoff, type Transition } from "../engine/language/continuity.ts";
-import { evaluate } from "../engine/core/evaluate.ts";
 import type { ClipTransition } from "../engine/motion/transitions.ts";
 /**
  * One scene of an Open Sourcebook video, built and read the way the scene stage builds and reads a section: each scene of
@@ -52,7 +51,7 @@ export interface Hold {
 export interface SceneContext {
   previous?: Handoff;
   transition?: Transition | ClipTransition;
-  /** Whether this is the final scene of the video (triggers whole-board overview pullback on continuous canvas worlds). */
+  /** Whether this is the last scene of the video, so a one-board world ends on a view that fits everything on its board. */
   final?: boolean;
   title: string;
   idea: string;
@@ -239,6 +238,15 @@ export function moments(job: Job, scene: Scene, source: string): { frame: number
   return lookFrames(starts, 0, scene.frames - 1, scene.fps, 12);
 }
 
+/**
+ * When a scene on one board is between its own moments: the camera travelling on from where the last scene left it (to
+ * `travelEnd`), and the last scene's view of the whole board (from `overview`), whose words are small on purpose.
+ */
+function boardTimes(scene: Scene): { travelEnd: number; overview: number } {
+  const cont = scene as ContinuousScene;
+  return { travelEnd: cont.transition?.mode === "continuous" ? (cont.transition.frames ?? 0) : -1, overview: cont.board?.overviewFrom ?? Infinity };
+}
+
 /** What the compiled scene shows at its settled moments that is measurably wrong: overlaps, cut words, small words, empty frames. */
 function measured(job: Job, scene: Scene, source: string): { kind: string; text: string }[] {
   const read = readOf(job.opts.ctx.theme);
@@ -246,14 +254,11 @@ function measured(job: Job, scene: Scene, source: string): { kind: string; text:
   const fps = scene.fps;
   const { doc } = parse(plainMoments(source, job.opts), kitKinds());
   const starts = doc.states.map((s) => Math.max(0, when(s.at, job.opts.ctx)));
-  const cont = scene as ContinuousScene;
-  const travelEnd = cont.transition?.mode === "continuous" ? (cont.transition.frames ?? 0) : 0;
-  const hasBoard = Boolean(cont.board?.previous.length);
+  const { travelEnd, overview } = boardTimes(scene);
   // Every half second; a frame within two thirds of a second of a state's start is caught while things arrive and leave.
   for (let f = Math.round(fps / 2); f < scene.frames; f += Math.round(fps / 2)) {
-    const inTravel = travelEnd > 0 && f <= travelEnd;
-    const camZoom = hasBoard ? Number(evaluate(scene, f).find((n) => n.id === "camera")?.props.zoom ?? 1) : 1;
-    const inOverview = hasBoard && camZoom < 0.95;
+    const inTravel = f <= travelEnd;
+    const inOverview = f >= overview;
     const changing = inTravel || starts.some((s) => f >= s && f - s < Math.round(fps * 0.67));
     const findings = measureLayout(inventory(scene, f), scene.width, scene.height, read, changing, keptAt(scene, f))
       .filter((x: Finding) => x.severity >= 3)
@@ -279,12 +284,9 @@ function craft(job: Job, source: string, scene: Scene, fill: { largest: number; 
   const picked = moments(job, scene, source).filter((m) => m.why === "settled");
   const crowded: string[] = [];
   const shown = new Map<string, { text: string; from: number; to: number }>();
-  const cont = scene as ContinuousScene;
-  const travelEnd = cont.transition?.mode === "continuous" ? (cont.transition.frames ?? 0) : 0;
-  const hasBoard = Boolean(cont.board?.previous.length);
+  const { travelEnd, overview } = boardTimes(scene);
   for (const m of picked) {
-    if (travelEnd > 0 && m.frame <= travelEnd) continue;
-    if (hasBoard && Number(evaluate(scene, m.frame).find((n) => n.id === "camera")?.props.zoom ?? 1) < 0.95) continue;
+    if (m.frame <= travelEnd || m.frame >= overview) continue;
     const things = inventory(scene, m.frame).filter((t) => t.opacity > 0.3);
     const words = wordsOnScreen(things);
     const count = words.join(" ").split(/\s+/).filter(Boolean).length;
