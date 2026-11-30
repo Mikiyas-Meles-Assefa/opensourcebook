@@ -4,6 +4,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
+- A guide figure's source link opens the source at the figure's page.
 - A source's saved files and kept podcast audio now appear in its reader.
 - Add a paper by its DOI, arXiv id, BibTeX file or Zotero link, a GitHub repo or file, a code file, a Jupyter notebook, an RSS or Atom feed, or a podcast link as a source; code in a source is shown with syntax colours.
 - A web page you add is kept as the page and its text as Markdown, and a Google Docs, Slides, Sheets, Drive or Dropbox link shared with anyone who has it is read and kept as the file itself.
