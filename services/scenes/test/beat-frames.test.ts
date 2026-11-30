@@ -9,11 +9,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { closeRenderer } from "../pipeline/stages/scene.ts";
-import { judgeBefore, keyMoments } from "../src/beat-frames.ts";
+import { judgeBefore, keyMoments, LOOK_STEP_OFF, LOOK_STEP_ON } from "../src/beat-frames.ts";
 import { useChrome } from "../src/chrome.ts";
+import { PROMPT_BYTES } from "../src/knowledge.ts";
+import { forVideo, systemPrompt } from "../src/prompt.ts";
 import { buildScene } from "../src/scene.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
-import { listStyles } from "../src/styles.ts";
+import { allStyles, listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, sceneContext, type Draft, type ToolContext } from "../src/tools.ts";
 import { silentVoice } from "../src/voice.ts";
 import { passages, script, seen, sources } from "./fixtures/scenes.ts";
@@ -160,7 +162,7 @@ test("in the polish turn, frames shown before it wait for nothing, and a beat ch
   assert.equal(ctx.draft.judgments!.at(-1)!.polish, true);
 });
 
-test("the switch turns both off: the strip comes back as before, nothing waits for seen, and the tool says nothing of it", async () => {
+test("the switch turns both off: the strip comes back as before, nothing waits for seen, and the tool and pages say nothing of it", async () => {
   await switched(true, async () => {
     const ctx = context("off");
     const first = await callTool("write_beat", beat(0, { source: sources.s1 }), ctx);
@@ -173,8 +175,26 @@ test("the switch turns both off: the strip comes back as before, nothing waits f
     assert.ok(!("seen" in (tool.inputSchema.properties as object)));
     assert.doesNotMatch(tool.description, /\bseen\b/);
     assert.equal(judgeBefore({ framesShown: { beat: "s1", writes: 1, frames: [{ t: 0.4, words: "" }] } }, { narration: "x" }, undefined, ["s1"]), undefined);
+    const prompt = systemPrompt("files", [], { video: forVideo(request as never, "flat"), style: "flat", open: false });
+    assert.ok(prompt.includes(LOOK_STEP_OFF) && !prompt.includes(LOOK_STEP_ON));
   });
   const tool = listing().find((t) => t.name === "write_beat")!;
   assert.ok("seen" in (tool.inputSchema.properties as object));
   assert.match(tool.description, /say in seen what each showed/);
+});
+
+test("the pages say frames come back and seen is expected, and every style's system prompt stays within the budget", async () => {
+  const page = readFileSync(new URL("../skills/make-a-video/SKILL.md", import.meta.url), "utf8");
+  assert.ok(page.includes(LOOK_STEP_ON));
+  for (const off of [false, true]) {
+    await switched(off, async () => {
+      for (const { id: style } of allStyles()) {
+        for (const [access, beside] of [[undefined, false], ["files", false], ["full", false], ["full", true]] as const) {
+          const prompt = systemPrompt(access, [], { video: forVideo({ ...request, style } as never, style), style, open: false }, beside);
+          assert.ok(Buffer.byteLength(prompt) <= PROMPT_BYTES, `${style}/${access}/${beside}: ${Buffer.byteLength(prompt)} bytes`);
+          assert.ok(prompt.includes(off ? LOOK_STEP_OFF : LOOK_STEP_ON), `${style}: the step on seeing each beat`);
+        }
+      }
+    });
+  }
 });

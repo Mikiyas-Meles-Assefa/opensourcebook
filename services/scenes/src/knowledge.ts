@@ -23,6 +23,7 @@
 import type { LibraryEntry } from "../engine/language/library.ts";
 import { themeFrom } from "../engine/render/theme.ts";
 import { toolkitText } from "../engine/style/world.ts";
+import { withLookStep } from "./beat-frames.ts";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { shelf } from "./shelf.ts";
 import { readSkill, type ForVideo } from "./skills.ts";
@@ -125,7 +126,7 @@ const opening = (path: string) => {
 /** The pages given whole, put together for the system prompt, in order, and the pointers to the files left to open. */
 export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntry[] = shelf()): string {
   const ideaDesign = featureEnabled("ideaDesign", k.features, k.env);
-  const making = replaceSection(page("make-a-video/SKILL.md", video), "What Open Sourcebook needs from a video", "## What Open Sourcebook needs from a video\n\nAs under What Open Sourcebook needs at the top of these instructions.");
+  const making = replaceSection(withLookStep(page("make-a-video/SKILL.md", video), k.features, k.env), "What Open Sourcebook needs from a video", "## What Open Sourcebook needs from a video\n\nAs under What Open Sourcebook needs at the top of these instructions.");
   const [teaching, ...taught] = OPENED.explaining;
   const [language] = OPENED.reference;
   const guide = page(language, video);
