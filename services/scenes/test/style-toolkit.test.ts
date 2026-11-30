@@ -64,18 +64,55 @@ test("a toolkit that is not a list of one-line entries with snippets is refused"
   refused(Array.from({ length: 4 }, () => ({ does: "x".repeat(200), write: "y".repeat(400) })), /keep the whole toolkit/);
 });
 
+// What a snippet introduces (the things it draws or the board it writes on) and what it uses, so a snippet that does
+// not stand alone can be built on the earliest example that carries what it names.
+const ID = /^[A-Za-z][\w-]*(?:\.[\w-]+)*$/;
+const baseId = (id: string) => id.split(".")[0]!;
+const idBearing = new Set(["from", "to", "into", "on", "anchor", "target"]);
+function snippetIds(write: string): { defines: Set<string>; names: Set<string> } {
+  const defines = new Set<string>();
+  const names = new Set<string>();
+  for (const raw of write.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("@") || line === "keep") continue;
+    const words = line.split(/\s+/);
+    const first = words[0]!;
+    if (first === "do") {
+      for (const word of words.slice(2)) {
+        const split = word.indexOf("=");
+        if (split > 0) {
+          const value = word.slice(split + 1);
+          if (idBearing.has(word.slice(0, split)) && ID.test(value)) names.add(baseId(value));
+        } else if (ID.test(word)) names.add(baseId(word));
+      }
+      continue;
+    }
+    const id = words[1];
+    if (!id || !ID.test(id)) continue;
+    if (first === "camera" || first === "drop" || first === "set") names.add(baseId(id));
+    else defines.add(baseId(id));
+  }
+  for (const id of defines) names.delete(id);
+  return { defines, names };
+}
+
 // Each snippet builds as the agent would write it: one that stands alone as a scene, one that does not as a later keep
-// state of the last one that did. The narration is long enough for every spoken moment the snippets name.
+// state on the earliest example that carries the things it names (or the last one that stands alone when none does).
+// A style may give a second, separate example in between, which is no ground for a snippet about the first. The
+// narration is long enough for every spoken moment the snippets name.
 const narration = "First we look at the whole thing, then we take it apart piece by piece, measure the part that matters, and finally put every piece back where it belongs so you can see it working again from the start.";
 for (const style of withToolkit) {
   test(`every snippet of the ${style} toolkit builds in its style`, async () => {
-    let ground = "";
-    for (const [i, e] of toolkitOf(style).entries()) {
+    const snippets = toolkitOf(style);
+    for (const [i, e] of snippets.entries()) {
       let source = e.write;
-      if (toolkitStandsAlone(e.write)) ground = e.write;
-      else {
-        const last = Math.max(...[...ground.matchAll(/^@(\d+)/gm)].map((m) => Number(m[1])));
-        source = `${ground}\n@${last + 2} keep\n${e.write}`;
+      if (!toolkitStandsAlone(e.write)) {
+        const { names } = snippetIds(e.write);
+        const alone = snippets.slice(0, i).filter((s) => toolkitStandsAlone(s.write));
+        const ground = alone.find((s) => names.size > 0 && [...names].every((id) => snippetIds(s.write).defines.has(id))) ?? alone.at(-1);
+        assert.ok(ground, `${style} toolkit ${i} (${e.does}): a snippet that does not stand alone needs one that does`);
+        const last = Math.max(...[...ground.write.matchAll(/^@(\d+)/gm)].map((m) => Number(m[1])));
+        source = `${ground.write}\n@${last + 2} keep\n${e.write}`;
       }
       for (const m of source.matchAll(/@(\d+)/g)) assert.ok(Number(m[1]) < narration.split(" ").length);
       const scene = { id: "s1", narration, onScreenText: [], visual: e.does, cites: [] };
