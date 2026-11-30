@@ -33,6 +33,14 @@ test("the policy loads scripts, pictures and media only from the app, and the ap
   expect(policy.get("script-src")).not.toContain("unsafe-inline");
 });
 
+test("only a source's own file, framed by the app, allows a same-origin plugin (Chrome's PDF view); nothing else changes", () => {
+  const own = directives(contentSecurityPolicy({ framedBy: "self" }));
+  const app = directives(contentSecurityPolicy());
+  expect(own.get("object-src")).toBe("'self'");
+  expect(own.get("frame-ancestors")).toBe("'self'");
+  for (const [name, value] of app) if (name !== "object-src" && name !== "frame-ancestors") expect(own.get(name), name).toBe(value);
+});
+
 test("the hash it allows is the one inline script in index.html, exactly as written", async () => {
   const inline = [...indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]!);
   expect(inline).toHaveLength(1);

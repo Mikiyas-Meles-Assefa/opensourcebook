@@ -23,11 +23,14 @@ test("a source's own file may be framed by the app itself (the reader's PDF), an
   expect(file.headers.get("content-security-policy")).toBe(contentSecurityPolicy({ framedBy: "self" }));
   expect(file.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
   expect(file.headers.get("content-security-policy")).toContain("script-src 'self'");
+  // Chrome draws a PDF in a frame as a plugin of the PDF's own page, which the file's own policy has to allow.
+  expect(file.headers.get("content-security-policy")).toContain("object-src 'self'");
 
   for (const path of ["/api/v1/sources/s1", "/api/v1/sources/s1/file/x", "/api/v1/assets/a1", "/api/v1/sources/s1/retry"]) {
     expect(framedBy(path), path).toBe("none");
     const other = await worker.fetch(new Request(`https://web.test${path}`), env);
     expect(other.headers.get("content-security-policy"), path).toContain("frame-ancestors 'none'");
+    expect(other.headers.get("content-security-policy"), path).toContain("object-src 'none'");
   }
 });
 

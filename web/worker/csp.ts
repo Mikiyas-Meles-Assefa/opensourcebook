@@ -11,7 +11,9 @@
  * the page load something from another server (engine/src/cards/pictures.ts).
  * The one other server the app shows is the privacy-enhanced YouTube player
  * in a frame; the only other frame is the app's own (a source's PDF in the
- * reader, src/sources/viewers/). Styles allow inline because KaTeX draws
+ * reader, src/sources/viewers/). That file's own response allows a
+ * same-origin plugin (`object-src 'self'`), which is how Chrome draws a PDF
+ * in a frame; every other response allows none. Styles allow inline because KaTeX draws
  * maths with style attributes; fonts (Inter, KaTeX's) are the app's own files.
  */
 
@@ -46,7 +48,7 @@ export function contentSecurityPolicy(options: { nonce?: string; framedBy?: "sel
     "connect-src 'self'",
     `frame-src 'self' ${YOUTUBE_PLAYER}`,
     "worker-src 'none'",
-    "object-src 'none'",
+    `object-src ${options.framedBy === "self" ? "'self'" : "'none'"}`,
     "base-uri 'none'",
     "form-action 'self'",
     `frame-ancestors '${options.framedBy ?? "none"}'`,
