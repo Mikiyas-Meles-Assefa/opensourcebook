@@ -191,7 +191,7 @@ function ProjectView({ id }: { id: string }) {
       </div>
       <main className={`app3 tab-${tab}${reading ? " reading" : ""}${playing && !panel.view ? " playing" : ""}${panel.view ? " rv-open" : ""}`}>
         {reading ? (
-          <SourceReader sourceId={reading} views={plans.views ?? []} onClose={() => setParam("source", null)} onRenamed={() => void sources.reload()} {...(spot ? { spot } : {})} />
+          <SourceReader sourceId={reading} views={plans.views ?? []} onClose={() => setParam("source", null)} onRenamed={() => void sources.reload()} sources={list} onOpenSource={(sid) => setParam("source", sid)} {...(spot ? { spot } : {})} />
         ) : (
           <SourcesPanel
             project={p}

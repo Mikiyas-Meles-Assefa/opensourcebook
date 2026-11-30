@@ -9,7 +9,7 @@ export { hasRichMarkup } from "./richMarkup";
 
 export interface MathSourceTextProps {
   text: string;
-  sources?: Array<{ id: string; title: string }>;
+  sources?: ReadonlyArray<{ id: string; title: string }>;
   onOpenSource?: (id: string) => void;
 }
 

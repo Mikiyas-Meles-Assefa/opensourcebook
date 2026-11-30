@@ -7,6 +7,7 @@ import { findTimes } from "./timestamps";
 import type { SourcePlayer, ViewerContext } from "./types";
 import { useFileType } from "./useFileType";
 import "./viewers.css";
+import "./rich-viewers.css";
 
 /** Draws the text from `from` to `to`: the reader's text hands each piece it draws to one. */
 type Decorate = (from: number, to: number) => ReactNode;

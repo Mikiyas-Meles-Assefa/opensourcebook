@@ -5,6 +5,8 @@
  * entry that matches a source shows it, so a narrower match goes first.
  * `SourceViews.tsx` draws the one picked around the text.
  */
+import { ChatViewer } from "./ChatViewer";
+import { looksLikeChatTranscript } from "./chatTranscript";
 import { ImageViewer } from "./ImageViewer";
 import { MediaViewer } from "./MediaViewer";
 import { PdfViewer } from "./PdfViewer";
@@ -55,6 +57,14 @@ export const SOURCE_VIEWERS: readonly SourceViewer[] = [
     seeks: true,
     matches: (c) => c.fileUrl !== undefined && /^(audio|video)\//.test(c.fileType ?? ""),
     View: MediaViewer,
+  },
+  {
+    id: "chat",
+    mode: "tabs",
+    label: "Conversation",
+    // An uploaded file is a chat only once it is known not to be a recording, whose times would look like turns.
+    matches: (c) => (c.fileUrl === undefined || c.fileType !== undefined) && looksLikeChatTranscript(c.source.title, c.source.kind, c.text),
+    View: ChatViewer,
   },
 ];
 

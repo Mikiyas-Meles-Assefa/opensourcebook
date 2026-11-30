@@ -1263,6 +1263,18 @@ test("an old cite link that names a page opens the source in its project, on its
   expect(within(cited).getByTitle("Week 3, PDF")).toHaveAttribute("src", "/api/v1/sources/s1/file#page=4");
 });
 
+test("a note's [[link]] to another source of the project opens that source in the reader", async () => {
+  const other = { ...source, id: "s2", kind: "text", title: "Week 4" };
+  const note = (id: string) =>
+    id === "s2"
+      ? { source: other, extraction: { contentHash: "h2", kind: "text", status: "ready", text: "One-sided limits.", createdAt: now, updatedAt: now }, chunkCount: 1 }
+      : { source: { ...source, kind: "text" }, extraction: { contentHash: "h", kind: "text", status: "ready", text: "More in [[Week 4]].", createdAt: now, updatedAt: now }, chunkCount: 1 };
+  renderApp("/projects/p1?source=s1", routes(planView(), { "GET /v1/projects/:id/sources": { sources: [source, other] }, "GET /v1/sources/:id": (req: FakeRequest) => note(req.params.id!) }));
+  const reader = await screen.findByRole("region", { name: "Source" });
+  await userEvent.click(await within(reader).findByRole("button", { name: "Week 4" }));
+  expect(await within(await screen.findByRole("region", { name: "Source" })).findByText("One-sided limits.")).toBeInTheDocument();
+});
+
 test("the reader's title renames the source", async () => {
   const { calls } = renderApp("/projects/p1?source=s1", routes(planView(), { "PATCH /v1/sources/:id": { source: { ...source, title: "Week 3, limits" } } }));
   const reader = await screen.findByRole("region", { name: "Source" });

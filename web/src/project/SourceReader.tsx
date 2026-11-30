@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 import type { PlanView } from "../api/types";
 import { useApi, useFormats } from "../app/context";
@@ -14,14 +14,29 @@ import { Markdown } from "../sources/MarkdownText";
 import { PaperText } from "../sources/PaperText";
 import { looksLikeMarkdown } from "../sources/mdBlocks";
 import { SourceViews } from "../sources/viewers/SourceViews";
+import { EmailHeaderCard, parseEmailHeaders } from "../sources/viewers/EmailHeaderCard";
+import { MathSourceText, hasRichMarkup } from "../sources/viewers/MathSourceText";
 
 /**
  * A source opened beside the chat: its text, with which items read it one
  * tap away, and the viewer that shows the source itself (its PDF, picture,
- * player or table; `sources/viewers/`). A cited spot is marked and scrolled
- * into view; within it, the quoted words when they are found.
+ * player, table or conversation; `sources/viewers/`). A cited spot is marked
+ * and scrolled into view; within it, the quoted words when they are found.
+ * An email's headers sit in a card above its body; maths is drawn as maths,
+ * and a note's `[[link]]` to another source of the project opens it.
  */
-export function SourceReader({ sourceId, views, onClose, spot, onRenamed }: { sourceId: string; views: PlanView[]; onClose?: () => void; spot?: Spot; /** The source's name changed here, so lists showing it read it again. */ onRenamed?: () => void }) {
+export function SourceReader({ sourceId, views, onClose, spot, onRenamed, sources, onOpenSource }: {
+  sourceId: string;
+  views: PlanView[];
+  onClose?: () => void;
+  spot?: Spot;
+  /** The source's name changed here, so lists showing it read it again. */
+  onRenamed?: () => void;
+  /** The project's sources, which a note's `[[link]]` is matched against by title. */
+  sources?: ReadonlyArray<{ id: string; title: string }>;
+  /** Opens another source of the project (a `[[link]]` to it). */
+  onOpenSource?: (id: string) => void;
+}) {
   const client = useApi();
   const mark = useRef<HTMLElement>(null);
   const [showUsed, setShowUsed] = useState(false);
@@ -144,12 +159,20 @@ export function SourceReader({ sourceId, views, onClose, spot, onRenamed }: { so
                 {partly && <span> · {partly}</span>}
               </div>
               <h3>{title}</h3>
-              {text && looksLikeMarkdown(source.title ?? title, source.kind, text) ? (
-                <Markdown text={text} {...(marked ? { marked } : {})} mark={mark} {...(spot?.n !== undefined ? { cite: spot.n } : {})} />
-              ) : !text ? (
-                <p className="body">No text was extracted from this source.</p>
+              {text ? (
+                <SourceText
+                  text={text}
+                  title={title}
+                  kind={source.kind}
+                  marked={marked}
+                  mark={mark}
+                  {...(spot?.n !== undefined ? { cite: spot.n } : {})}
+                  {...(decorate ? { decorate } : {})}
+                  {...(sources ? { sources } : {})}
+                  {...(onOpenSource ? { onOpenSource } : {})}
+                />
               ) : (
-                <PaperText text={text} marked={marked} mark={mark} title={title} {...(spot?.n !== undefined ? { cite: spot.n } : {})} {...(decorate ? { decorate } : {})} />
+                <p className="body">No text was extracted from this source.</p>
               )}
               <ScrollTo target={mark} when={marked?.join("-")} />
             </div>
@@ -158,6 +181,47 @@ export function SourceReader({ sourceId, views, onClose, spot, onRenamed }: { so
       </div>
     </section>
   );
+}
+
+interface SourceTextProps {
+  text: string;
+  title: string;
+  kind: string;
+  marked: [number, number] | undefined;
+  mark: Ref<HTMLElement>;
+  cite?: number;
+  decorate?: (from: number, to: number) => ReactNode;
+  sources?: ReadonlyArray<{ id: string; title: string }>;
+  onOpenSource?: (id: string) => void;
+}
+
+/**
+ * A source's text as the reader draws it. An email's leading headers go in a
+ * card above its body, the cited spot moved with the body (a spot in the
+ * headers keeps the whole text). Maths and `[[links]]` are drawn while no
+ * spot is marked, since marking works on the plain text; else Markdown, else
+ * the text as paper.
+ */
+function SourceText(props: SourceTextProps) {
+  const { text, marked, decorate } = props;
+  // A player's times in the text are placed by where they are in the whole text, so its headers stay put.
+  const email = decorate ? null : parseEmailHeaders(text);
+  const from = email && text.endsWith(email.body) ? text.length - email.body.length : undefined;
+  if (email && from !== undefined && (!marked || marked[0] >= from))
+    return (
+      <>
+        <EmailHeaderCard headers={email.headers} />
+        <TextBody {...props} text={email.body} marked={marked && [marked[0] - from, marked[1] - from]} />
+      </>
+    );
+  return <TextBody {...props} />;
+}
+
+function TextBody({ text, title, kind, marked, mark, cite, decorate, sources, onOpenSource }: SourceTextProps) {
+  if (!text) return <p className="body">No text was extracted from this source.</p>;
+  if (!marked && !decorate && hasRichMarkup(title, kind, text)) return <MathSourceText text={text} {...(sources ? { sources } : {})} {...(onOpenSource ? { onOpenSource } : {})} />;
+  if (looksLikeMarkdown(title, kind, text)) return <Markdown text={text} {...(marked ? { marked } : {})} mark={mark} {...(cite !== undefined ? { cite } : {})} />;
+  return <PaperText text={text} marked={marked} mark={mark} title={title} {...(cite !== undefined ? { cite } : {})} {...(decorate ? { decorate } : {})} />;
 }
 
 /**
