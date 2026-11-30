@@ -64,6 +64,7 @@ Audio was the first shape added after the registry was built, and these are the 
 
 | You want to | Touch |
 | --- | --- |
+| Add a notes or chat export reader | `engine/src/sources/formats/`, one reader and an entry in `registry.ts`; upload types are described there too |
 | Change what the app looks like | `web/src/design/`, `web/src/screens/` |
 | Change how a chat turn or a plan is written | `engine/src/chat/` |
 | Change how flashcards or a quiz are made or checked | `engine/src/engines/flashcards/`, `engine/src/engines/quiz/`, `engine/src/cards/` |

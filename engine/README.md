@@ -774,3 +774,39 @@ model providers, the connector, the scenes service and engines live in
 
 `.github/workflows/engine.yml` runs typecheck and tests on every push that
 touches `engine/`.
+
+## Notes and chat exports
+
+Add an export through the ordinary upload and source routes. Readers in
+`src/sources/formats/registry.ts` expand supported collections before adding
+sources: notes become Markdown, databases keep CSV, and conversations become
+one Markdown file each. No provider or extra service is needed to read them.
+The source response keeps its ordinary first source and includes
+`importedSources`, an array of the same source views for the whole import.
+
+Supported exports are Notion Markdown/CSV ZIPs, Obsidian Markdown and vault
+ZIPs, Kindle clippings and Readwise separator-based or CSV highlights, Keep
+Takeout JSON/ZIPs, Bear and Logseq Markdown, ChatGPT and Claude conversation
+JSON/ZIPs, WhatsApp text/ZIPs, and Telegram JSON/ZIPs. YAML front matter and
+literal code are preserved; note links, nested tags and block properties
+are made readable in ordinary Markdown. Conversation turns retain senders,
+timestamps and reply context where the export supplies them.
+
+A ZIP is read as an export when, besides its notes or chats, it holds only
+pictures, sound, video and files no source is read from. A ZIP that also holds
+a document (a PDF, a text file a chat format does not read, a slide deck) is an
+ordinary archive: each supported file in it becomes a source of its own.
+
+When the launcher is connected, files and bundled media are saved under the
+library's `<project id>/sources/<export content hash>/` directory (`inbox`
+without a project). Existing different files are refused. Uploaded sources
+also keep downloadable files in the engine's store. On a deployed engine
+without the launcher, files stay in that store. Linked vaults remain read only;
+the ordinary Markdown extractor handles their note syntax too.
+
+ZIPs accept stored or deflated entries and reject traversal, links, encryption,
+unsupported compression, bad checksums and truncated archives. Limits are
+2,000 entries, 25 MB per file and 100 MB expanded per archive. An export is
+validated before any file or source is written; storage failures can leave
+already saved files, which an unchanged retry reuses. Evernote, Anki, Slack
+and Teams exports are outside this release's scope.
