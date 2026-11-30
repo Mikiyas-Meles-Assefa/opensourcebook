@@ -1,6 +1,7 @@
 // Turns a scene document into a scene: resolves spoken moments, expands kits into primitives, and writes the tracks.
 // How overlapping changes combine is decided in engine/motion/compose.ts.
 import { clearCallouts } from "../layout/callouts.ts";
+import { relativeProps } from "../motion/relative.ts";
 import { worldOf } from "../style/world.ts";
 import { featuresFromEnv } from "./features.ts";
 import { parseBackdrop } from "../render/shaders.ts";
@@ -147,7 +148,7 @@ export function compile(doc: SceneDoc, ctx: CompileContext): Scene {
     for (const [pattern, props] of Object.entries(s.set ?? {})) {
       for (const target of select(pattern)) {
         const begin = at + gap * turn++;
-        const painted = paint(props);
+        const painted = paint(relativeProps(props, (prop) => timeline.value(target, prop, begin)));
         // Words cannot blend, and switched at the end of a move the old words ride the move into the new place, color
         // and size beside the new lines that arrive: for a moment both read at once. So words that change dip out,
         // change while unseen at the middle of the move, and come back with the rest of it.
