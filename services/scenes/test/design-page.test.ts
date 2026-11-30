@@ -250,6 +250,13 @@ test("the always-given words on designing, the style's toolkit and the steps, an
   const about = TOOLS.find((t) => t.name === "about_video")!;
   assert.doesNotMatch(about.description, OPTIONAL);
   assert.doesNotMatch((about.inputSchema as any).properties.designPlan.description, OPTIONAL);
+  // The style's leanings, said with about_video and the scene language.
+  const { leansText } = await import("../engine/language/author.ts");
+  const { themeFrom } = await import("../engine/render/theme.ts");
+  const leans = leansText(themeFrom("blueprint"));
+  assert.match(leans, /they are how it draws/);
+  assert.doesNotMatch(leans, OPTIONAL);
+  assert.doesNotMatch(leans, /suggestions/);
   // Once the page is opened, the answer does not ask for it again.
   const opened = context({ ...emptyDraft(), made: { ...emptyMaking(), designPage: "read_skill" } });
   assert.doesNotMatch((await callTool("about_video", { idea: script.idea }, opened)).text, /takes no beat until/);
