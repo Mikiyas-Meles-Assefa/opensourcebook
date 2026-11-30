@@ -9,11 +9,8 @@
  * worked session, simulation, whiteboard, worked maths. SCENES_AGENT_KNOWLEDGE=index gives the index alone, as before,
  * to compare.
  *
- * Why only these: the whole prompt travels as one command-line argument for Codex, and the shortest limit on that is
- * Windows's, 32,767 characters for the whole command line (`CreateProcess`). Codex has no file for its developer
- * instructions (its `model_instructions_file` replaces Codex's own base instructions instead of adding to them), so
- * the prompt is held to PROMPT_BYTES, which leaves room for the rest of the command line and for the escaping the
- * instructions get as a setting. What does not fit is opened with read_skill or in skills/, and the prompt says where.
+ * The given pages stay compact to leave attention for the work. Prompts travel on stdin or in files for every
+ * agent; command-line limits no longer set the amount of guidance a video can receive.
  *
  * What is edited while the pages are put together, and only that: each page's front matter goes, and a part that
  * says again what sits just above or below (what Open Sourcebook needs) becomes a line saying where it is. The pages'
@@ -40,11 +37,7 @@ export const OPENED = {
   reference: ["make-a-video/references/scene-language.md"],
 } as const;
 
-/**
- * The most the system prompt may be, in bytes. Codex takes it as one argument of its command line, and the shortest
- * limit on that is Windows's 32,767 characters for the whole line; this leaves room for the rest of the line and for
- * the escaping of the instructions as a setting (a newline is two characters there).
- */
+/** A compactness target for the bundled guidance, not a transport limit. Variable guidance may exceed it. */
 export const PROMPT_BYTES = 28_000;
 
 /** The pages given whole for the active feature switches (gates `design-from-idea.md` on `ideaDesign`). */
