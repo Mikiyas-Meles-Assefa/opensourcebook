@@ -401,7 +401,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   let attached: Command[] = [];
   const live = new Map<string, Live>();
   const overrides = new Map<string, Props>();
-  const mounted = new Map<string, { parts: Part[]; first: Box; scale: number; ends: Map<string, number> }>();
+  const mounted = new Map<string, { parts: Part[]; first: Box; scale: number; ends: Map<string, number>; program: string; source: string }>();
   const programTracks: Track[] = [];
   const programActions = new Map<string, Pick<Checked, "actions" | "state">>();
   const motion = new Map<string, Track["keys"]>(); // program motion by target and property, for finding moving parts
@@ -548,6 +548,12 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     }
   };
 
+  // A short fingerprint of a program's text, whitespace aside: the same text under another name is the same program.
+  const fingerprint = (source: string) => {
+    let h = 2166136261;
+    for (const c of source.replace(/\s+/g, " ").trim()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    return h.toString(36);
+  };
   // Runs a program the first time it appears. Its parts then stay addressable, and it is never run again.
   const mount = async (slotItem: Item, box: Box, s: number, at: number, laid: Laid) => {
     const def = programs.get(slotItem.program!);
@@ -634,7 +640,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         t.props = { ...t.props, tw: Math.round((opts.measure ?? estimate)(t.props.text, t.props.size, font) * 10) / 10 };
       }
     });
-    mounted.set(slotItem.id, { parts, first: area, scale: s, ends: new Map(checked.tracks.map((t) => [`${t.target}\u0000${t.prop}`, t.keys.at(-1)!.at])) });
+    mounted.set(slotItem.id, { parts, first: area, scale: s, ends: new Map(checked.tracks.map((t) => [`${t.target}\u0000${t.prop}`, t.keys.at(-1)!.at])), program: slotItem.program!, source: fingerprint(def.source) });
     programTracks.push(...checked.tracks);
     for (const t of checked.tracks) motion.set(`${t.target}\u0000${t.prop}`, t.keys);
     for (const e of checked.events) steps.push({ at: e.at, emit: [{ name: e.name, ...(e.data ? { data: e.data } : {}) }] });
@@ -757,7 +763,9 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         if (!m) continue;
         const k = scale / m.scale;
         const area = box.w === 0 ? m.first : box;
-        parts.set(item.id, { id: item.id, kind: "group", line: item.line, props: { x: round(area.x - area.w / 2), y: round(area.y - area.h / 2), scaleX: k, scaleY: k } });
+        // The program it runs and that program's text go with it, so the next beat's editor knows the same subject
+        // continues when a beat declares the program again under a new id.
+        parts.set(item.id, { id: item.id, kind: "group", line: item.line, props: { x: round(area.x - area.w / 2), y: round(area.y - area.h / 2), scaleX: k, scaleY: k, program: m.program, programSource: m.source } });
         for (const p of m.parts) parts.set(p.id, readable(p, k));
         continue;
       }
