@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bannedDefaultsPromptSection, readBannedDefaults } from "../../src/banned.ts";
+import { describeBeatFrames } from "../../src/beat-frames.ts";
 import { measureCraftVideo } from "../../src/craft-rules.ts";
 import { knowledgeText, shelfIntro } from "../../src/knowledge.ts";
 import { toolkit } from "../../src/toolkit/cli.ts";
@@ -48,6 +49,7 @@ const probes: Record<MotionFeature, () => boolean | Promise<boolean>> = {
   },
   rebuiltFigures: () => { try { figureKitWithAssets().kinds!.figure!({ id: "f", kind: "figure", data: { spec: {} } }, context()); return true; } catch (e) { return !/rebuiltFigures feature is disabled/.test(String((e as Error).message)); } },
   craftRules: () => measureCraftVideo([]) !== undefined,
+  beatFrames: () => { const tool = { description: "Write one beat.", inputSchema: {} }; describeBeatFrames(tool); return tool.description !== "Write one beat."; },
 };
 assert.deepEqual(Object.keys(probes).sort(), [...MOTION_FEATURE_NAMES].sort(), "every switch has a probe");
 
