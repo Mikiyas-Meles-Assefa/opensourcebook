@@ -19,7 +19,7 @@ import { emptyPictures } from "../src/toolbox/assets.ts";
 import { callTool, type ToolContext } from "../src/tools.ts";
 import { silentVoice } from "../src/voice.ts";
 import { openedDraft } from "./fixtures/opened.ts";
-import { passages } from "./fixtures/scenes.ts";
+import { passages, seen } from "./fixtures/scenes.ts";
 
 useChrome();
 const folder = mkdtempSync(join(tmpdir(), "opensourcebook-toolkit-notes-"));
@@ -51,7 +51,7 @@ function context(style: string): ToolContext {
 const toolkitLines = (text: string) => text.split("\n").filter((l) => /your style's toolkit has|`@0 carry`|play each with `do act`/.test(l));
 
 async function written(ctx: ToolContext, source: string, id?: string) {
-  const answer = await callTool("write_beat", { ...(id ? { beat: id } : {}), ...beat(source) }, ctx);
+  const answer = await callTool("write_beat", { ...(id ? { beat: id } : {}), ...beat(source), seen }, ctx);
   assert.equal(answer.isError, undefined, answer.text);
   return toolkitLines(answer.text);
 }

@@ -16,8 +16,9 @@ import { forVideo, systemPrompt } from "../src/prompt.ts";
 import { buildScene } from "../src/scene.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { allStyles, listStyles } from "../src/styles.ts";
-import { callTool, emptyDraft, listing, sceneContext, type Draft, type ToolContext } from "../src/tools.ts";
+import { callTool, listing, sceneContext, type Draft, type ToolContext } from "../src/tools.ts";
 import { silentVoice } from "../src/voice.ts";
+import { openedDraft } from "./fixtures/opened.ts";
 import { passages, script, seen, sources } from "./fixtures/scenes.ts";
 
 useChrome();
@@ -28,7 +29,7 @@ after(async () => {
 });
 
 const request = { id: "bf", title: "Levers", brief: "how a lever lifts a load", assumes: [], frame: { width: 1080, height: 1920 }, targetSeconds: 12, style: "flat", passages, limits: DEFAULT_LIMITS };
-function context(name: string, draft: Draft = emptyDraft()): ToolContext {
+function context(name: string, draft: Draft = openedDraft()): ToolContext {
   const dir = join(folder, name);
   const ctx: ToolContext = { request, draft, folder: dir, styles: listStyles(), voice: silentVoice(), step: () => undefined, save: () => writeFileSync(join(folder, `${name}.json`), JSON.stringify(ctx.draft)) };
   return ctx;
