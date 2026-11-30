@@ -14,6 +14,7 @@
  * few or recent, never while being made. When the fresh viewer is on, a finished video is watched once by a blind viewer
  * turn and its maker gets one more turn with the viewer's notes (src/review.ts), never more than once a video.
  */
+import { pagePrompts } from "./prompt-pages.ts";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -691,12 +692,11 @@ export class Jobs {
     // A remake's ask goes with every writing turn of it (a carry-on too), never with a polish, a repair or a revise.
     const remake = job.remake && !polish && !repair && !revise ? { beat: job.remake.beat, ...(job.remake.note ? { note: job.remake.note } : {}), draft } : undefined;
     const prompt = turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake, !!beside);
-    this.log(`job ${job.id}: turn ${turnId} gives the agent a system prompt of about ${tokens(system)} tokens (${system.length} characters${this.o.knowledge !== false ? ", the skills' pages given whole" : ", the index of skills only"}) and a first message of about ${tokens(prompt)} tokens (${prompt.length} characters)`);
+    this.log(`job ${job.id}: turn ${turnId} assembles a system prompt of about ${tokens(system)} tokens (${system.length} characters${this.o.knowledge !== false ? ", the skills' pages given whole" : ", the index of skills only"}) and a first message of about ${tokens(prompt)} tokens (${prompt.length} characters)`);
     const keepAgentPrompt = this.o.keepAgentPrompt ?? !status.replacesWorkPrompt;
     const started = await this.o.connector.start({
       turnId,
-      systemPrompt: system,
-      prompt,
+      ...pagePrompts(this.folder(job.id), { systemPrompt: system, prompt }),
       // An agent that reads the job folder itself reads the sources with its own reader, not read_passages.
       tools: listing(this.o.toolbox, !!beside),
       callback: { url: `${this.o.callbackBase()}/turns/${encodeURIComponent(turnId)}`, token },

@@ -5,6 +5,7 @@
  * pictures, for look and watch). What they say back is measured, never a verdict: how the video is made is the
  * agent's call. The draft is the job's state; it is saved after every change, so a revise round starts from it.
  */
+import { readPromptPage } from "./prompt-pages.ts";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -249,6 +250,8 @@ const readSkillTool: Tool = {
   async run(input, ctx) {
     const skill = String(input.skill ?? "");
     const file = typeof input.file === "string" && input.file.trim() ? input.file : undefined;
+    const overflow = readPromptPage(ctx.folder, skill, file);
+    if (overflow !== undefined) return { text: overflow };
     const video = forVideo(ctx.request, styleOf(ctx));
     const text = readSkill(skill, file, video);
     if (text === undefined) return fail(`There is no ${file ? `file "${file}" in the skill "${skill}"` : `skill "${skill}"`}. There are:\n${skillFiles(video).map((f) => `- ${f}`).join("\n")}`);
