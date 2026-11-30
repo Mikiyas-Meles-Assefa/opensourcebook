@@ -5,10 +5,12 @@
 import type { SourceKind } from "../../types";
 import { bibtexReader } from "./bibtex";
 import { codeReader } from "./code";
+import { feedReader } from "./feed";
 import type { Reader } from "./reader";
 import { githubReader } from "./github";
 import { notebookReader } from "./notebook";
 import { arxivReader, doiReader } from "./paper";
+import { podcastReader } from "./podcast";
 import { zoteroReader } from "./zotero";
 
 export type { FileInput, ReadInput, LinkInput, Reader } from "./reader";
@@ -18,9 +20,11 @@ export const READERS: readonly Reader[] = [
   doiReader,
   arxivReader,
   githubReader,
+  podcastReader,
   bibtexReader,
   notebookReader,
   codeReader,
+  feedReader,
 ];
 
 function parsed(url: string): URL | undefined {
