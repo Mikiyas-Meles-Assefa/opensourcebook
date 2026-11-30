@@ -45,9 +45,11 @@ export async function finalBuild(ctx: ToolContext, spoken: Spoken[]): Promise<{ 
   const placed: Placed[] = [];
   const broken: Record<string, string[]> = {};
   let previous: Handoff | undefined;
-  for (const [i, s] of ctx.draft.script!.scenes.entries()) {
+  const scenes = ctx.draft.script!.scenes;
+  for (const [i, s] of scenes.entries()) {
     const c = sceneContext(ctx, s.id)!;
     c.previous = previous;
+    c.final = i === scenes.length - 1;
     const built = await buildScene(c, ctx.draft.scenes[s.id]!.source!, join(ctx.folder, "build"));
     if (!built.ok || !built.scene) {
       broken[s.id] = built.problems;
