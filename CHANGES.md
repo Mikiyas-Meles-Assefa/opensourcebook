@@ -4,6 +4,9 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
+- Add a paper by its DOI, arXiv id, BibTeX file or Zotero link, a GitHub repo or file, a code file, a Jupyter notebook, an RSS or Atom feed, or a podcast link as a source; code in a source is shown with syntax colours.
+- A web page you add is kept as the page and its text as Markdown, and a Google Docs, Slides, Sheets, Drive or Dropbox link shared with anyone who has it is read and kept as the file itself.
+- Older Word, PowerPoint and Excel files (.doc, .ppt, .xls) and EPUB books are read with no key, and with the launcher running, scans, photos of notes, recordings and video links are read on your own computer: text in pictures, speech to text and a video's own captions.
 - Add ZIP bundles, EML email and MBOX mailboxes, SRT and VTT subtitles, LaTeX, RTF and OpenDocument files as sources; supported files in a bundle and email attachments become separate sources.
 - Add exported notes and chats as sources: notes, highlights, checklists and conversations become individual readable files, with bundled media kept beside them.
 - Four styles are offered for now: Whiteboard, Blueprint, Flat illustrated and Documentary, the ones rebuilt as whole worlds. The other styles stay in the app, hidden, until they reach the same bar.
