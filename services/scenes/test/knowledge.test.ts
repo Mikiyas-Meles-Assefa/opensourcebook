@@ -29,11 +29,7 @@ function paragraphs(path: string, text: string): string[] {
 
 test("every page listed as given is in the built system prompt, whole, each with the file it is", () => {
   const { video, prompt } = built();
-  const expected = [
-    "make-a-video/references/what-viewers-notice.md",
-    ...(featureEnabled("ideaDesign") ? [DESIGN_FROM_IDEA_PAGE] : []),
-    "make-a-video/SKILL.md",
-  ];
+  const expected = ["make-a-video/references/what-viewers-notice.md", "make-a-video/SKILL.md"];
   assert.deepEqual(GIVEN_PAGES, expected);
   assert.deepEqual(givenPages(), expected);
   for (const path of GIVEN_PAGES) {
@@ -45,18 +41,19 @@ test("every page listed as given is in the built system prompt, whole, each with
   }
 });
 
-test("design-from-idea.md and building-blocks shelf framing respond cleanly to ideaDesign and buildingBlocks switches", () => {
+test("the design-from-idea pointer and building-blocks shelf framing respond cleanly to ideaDesign and buildingBlocks switches", () => {
   const style = listStyles()[0]!.id;
   const video = forVideo(request(style), style);
   const withIdea = knowledgeText(video, { style, open: false, features: { ideaDesign: true, buildingBlocks: true } });
   const withoutIdea = knowledgeText(video, { style, open: false, features: { ideaDesign: false, buildingBlocks: false } });
-  assert.ok(withIdea.includes(`<page file="skills/${DESIGN_FROM_IDEA_PAGE}">`));
+  assert.ok(withIdea.includes("## Designing from the idea") && withIdea.includes(`read_skill make-a-video references/design-from-idea.md`));
+  assert.ok(!withIdea.includes(`<page file="skills/${DESIGN_FROM_IDEA_PAGE}">`), "pointed to, never given whole");
   const shelfPartOn = withIdea.slice(withIdea.indexOf("## The pieces on the shelf"), withIdea.indexOf("## Reference: the scene language"));
   const shelfPartOff = withoutIdea.slice(withoutIdea.indexOf("## The pieces on the shelf"), withoutIdea.indexOf("## Reference: the scene language"));
   assert.ok(shelfPartOn.includes("inspectable building block"));
-  assert.ok(!withoutIdea.includes(`<page file="skills/${DESIGN_FROM_IDEA_PAGE}">`));
+  assert.ok(!withoutIdea.includes("## Designing from the idea"));
   assert.ok(!shelfPartOff.includes("inspectable building block"));
-  assert.equal(notGiven(video).includes(DESIGN_FROM_IDEA_PAGE), !featureEnabled("ideaDesign"));
+  assert.ok(notGiven(video).includes(DESIGN_FROM_IDEA_PAGE), "a file to open, listed with the rest");
 });
 
 test("the pages come in the order that serves the agent: viewers, the tools, then where the rest is", () => {
@@ -87,7 +84,7 @@ test("the files left to open are pointed to by both ways to open them, and the s
   assert.ok(prompt.includes(first));
   // The rest of the guide is not in the prompt: only what the pointer holds.
   assert.ok(!prompt.includes(`\n# ${parts[1]}\n`));
-  for (const path of [...OPENED.explaining, ...OPENED.reference]) {
+  for (const path of [...OPENED.designing, ...OPENED.explaining, ...OPENED.reference]) {
     assert.ok(!prompt.includes(`<page file="skills/${path}">`), `${path} is not given whole`);
     assert.ok(prompt.includes(`- ${path}\n`), `${path} is not listed to open`);
   }
@@ -113,7 +110,7 @@ test("the shelf comes by its pieces' names and their count, not a line each; fin
 test("the rest of the skills stay files to open, listed by path, and are not given whole", () => {
   const { video, prompt } = built();
   const rest = notGiven(video);
-  for (const f of [...OPENED.explaining, ...OPENED.reference, "make-a-video/references/depicting.md", "make-a-video/references/examples.md", "make-a-video/references/a-session.md", "make-a-video/references/simulation.md", "make-a-video/references/whiteboard.md", "make-a-video/references/worked-math.md", "media/SKILL.md"]) {
+  for (const f of [...OPENED.designing, ...OPENED.explaining, ...OPENED.reference, "make-a-video/references/depicting.md", "make-a-video/references/examples.md", "make-a-video/references/a-session.md", "make-a-video/references/simulation.md", "make-a-video/references/whiteboard.md", "make-a-video/references/worked-math.md", "media/SKILL.md"]) {
     assert.ok(rest.includes(f), `${f} should be left as a file`);
     assert.ok(prompt.includes(`- ${f}\n`), `${f} is not listed to open`);
     assert.ok(!prompt.includes(`<page file="skills/${f}">`));

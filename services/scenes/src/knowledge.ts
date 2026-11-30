@@ -3,10 +3,10 @@
  * path Open Sourcebook already uses for that (the connector's systemPrompt), so it reaches every agent the same way. Read when an
  * agent chose which pages to open, almost none opened more than the main video page and the scene language, and what
  * viewers marked videos down for was written in the pages left shut. So what viewers notice and how an Open Sourcebook
- * video is made with the tools come with the instructions, whole, never condensed, with the design-from-idea guide when
- * that is on. The rest of the skills stay files to open (read_skill, or the folder), each listed by its path: the
- * teaching skill with its references, the scene language for the video's style, depicting, the cookbook, media, the
- * worked session, simulation, whiteboard, worked maths. SCENES_AGENT_KNOWLEDGE=index gives the index alone, as before,
+ * video is made with the tools come with the instructions, whole, never condensed. The rest of the skills stay files to
+ * open (read_skill, or the folder), each listed by its path: designing from the idea (pointed to with its parts, and
+ * when to open it, while that is on), the teaching skill with its references, the scene language for the video's style,
+ * depicting, the cookbook, media, the worked session, simulation, whiteboard, worked maths. SCENES_AGENT_KNOWLEDGE=index gives the index alone, as before,
  * to compare.
  *
  * Why only these: the whole prompt travels as one command-line argument for Codex, and the shortest limit on that is
@@ -24,18 +24,18 @@ import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.t
 import { shelf } from "./shelf.ts";
 import { readSkill, type ForVideo } from "./skills.ts";
 
-/** The design-from-idea guide loaded into the prompt when `ideaDesign` is enabled. */
+/** The page on designing from the idea: too deep to give whole, so pointed to, with its parts, when `ideaDesign` is on. */
 export const DESIGN_FROM_IDEA_PAGE = "make-a-video/references/design-from-idea.md";
 
 /** The pages given whole, by their path in the skills folder, in the order they are given. */
 export const GIVEN = {
   viewers: ["make-a-video/references/what-viewers-notice.md"],
-  designing: [DESIGN_FROM_IDEA_PAGE],
   making: ["make-a-video/SKILL.md"],
 } as const;
 
 /** The pages the instructions point to, by their path in the skills folder: files to open, never given here. */
 export const OPENED = {
+  designing: [DESIGN_FROM_IDEA_PAGE],
   explaining: ["teaching/SKILL.md", "teaching/references/attention.md", "teaching/references/craft.md", "teaching/references/demonstrate.md", "teaching/references/art-direction.md"],
   reference: ["make-a-video/references/scene-language.md"],
 } as const;
@@ -47,13 +47,9 @@ export const OPENED = {
  */
 export const PROMPT_BYTES = 28_000;
 
-/** The pages given whole for the active feature switches (gates `design-from-idea.md` on `ideaDesign`). */
-export function givenPages(flags?: Partial<FeatureFlags>, env?: FeatureEnv): string[] {
-  return [
-    ...GIVEN.viewers,
-    ...(featureEnabled("ideaDesign", flags, env) ? [...GIVEN.designing] : []),
-    ...GIVEN.making,
-  ];
+/** The pages given whole. The switches no longer change them: designing from the idea is pointed to, not given. */
+export function givenPages(_flags?: Partial<FeatureFlags>, _env?: FeatureEnv): string[] {
+  return [...GIVEN.viewers, ...GIVEN.making];
 }
 
 export const GIVEN_PAGES: readonly string[] = givenPages();
@@ -66,6 +62,9 @@ export const shelfNames = (pieces: LibraryEntry[] = shelf()) => (pieces.length ?
 
 /** The guide's own parts, by their `# ` headings in order (the title leaves out), so the agent knows what is in the file before it opens it. */
 export const partsOf = (guide: string): string[] => [...guide.matchAll(/^# (.+)$/gm)].map((m) => m[1]!.trim()).slice(1);
+
+/** A page's own sections, by their `## ` headings in order, with any leading number left off. */
+export const sectionsOf = (page: string): string[] => [...page.matchAll(/^## (.+)$/gm)].map((m) => m[1]!.replace(/^\d+\.\s*/, "").trim());
 
 /** The guide's first part after its title and introduction, whole: the ground the rest stands on. */
 export const firstPartOf = (guide: string): string => {
@@ -143,7 +142,7 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     "# The pages given whole",
     "",
     ideaDesign
-      ? "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how to design each scene from the idea, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is."
+      ? "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then where the page on designing from the idea is, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is."
       : "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is.",
     "",
     "## What viewers notice",
@@ -154,7 +153,7 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
           "",
           "## Designing from the idea",
           "",
-          given(DESIGN_FROM_IDEA_PAGE, page(DESIGN_FROM_IDEA_PAGE, video)),
+          `Each video's pictures are designed for its own idea: mechanisms and diagrams drawn from shapes whose parts really move, the tables, graphs, equations and figures the sources cite rebuilt and built on screen as they are said, and motion that shows what acts, what reacts and what to notice, rather than ready-made icons or a layout with new labels. How to plan and draw that is a page to open, not given here (${opening(DESIGN_FROM_IDEA_PAGE)}). Open it while planning, before about_video and the first beat, and again for any beat that shows a mechanism or something the sources cite. Its parts: ${sectionsOf(page(DESIGN_FROM_IDEA_PAGE, video)).join("; ")}.`,
         ]
       : []),
     "",

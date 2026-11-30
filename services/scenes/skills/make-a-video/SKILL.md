@@ -12,8 +12,8 @@ Open Sourcebook is a study app. The person has added their own sources (notes, p
 This is the usual order for making an Open Sourcebook video, and why each step is there — reorder or revisit steps whenever the video needs it.
 
 1. **Read the passages.** Everything said must stand on them, and what they hold decides what the video can be.
-2. **Decide what the video is:** its title, the one idea the viewer should leave with, and optionally a brief visual plan (`designPlan`: metaphor/carrying object, per-beat composition, continuity/motion arc, defaults intentionally avoided) in `about_video`, which answers with the style's world capabilities. Pick a style only when it is left to you.
-3. **Design each beat from the idea** (`references/design-from-idea.md`; `references/visual-composition.md` and `references/banned-defaults.json` on demand): match composition and motion to the idea and world physics — build custom scenes from the scene language and kits, calling `find_piece` only when an authentic building-block mechanism fits.
+2. **Decide what the video is and plan what it will show:** its title, the one idea the viewer should leave with, and the visual inventions that carry it (`references/design-from-idea.md`: the mechanisms, cited tables, graphs and equations, and things drawn for this idea, with their moving parts and how they move), kept as `designPlan` in `about_video`, which answers with the style's world capabilities. Pick a style only when it is left to you.
+3. **Design each beat from the idea** (`references/design-from-idea.md` again; `references/visual-composition.md` and `references/banned-defaults.json` on demand): draw what the idea needs from the scene language, programs and kits, with motion that shows cause and effect, calling `find_piece` only when an authentic building-block mechanism fits.
 4. **Write each scene, words and picture together** (write_beat). The words decide when the picture changes, and the picture decides what the words need to say; written apart, they drift into two people talking.
 5. **Look at scenes as you go**, above all the one that carries the idea. A build's measures say what the engine can count; only stills and strips show whether the thing is on screen when it is named.
 6. **Place the sound** (sound), once the scenes build, since it sits on their words and mixes into the render.
@@ -73,7 +73,7 @@ Besides kits, **pieces** are inspectable building blocks (`run NAME id key=value
 
 ## More in this skill
 
-- `references/design-from-idea.md`, `references/visual-composition.md`, `references/banned-defaults.json`: designing from the idea, composition and choreography, and structural defaults to avoid.
+- `references/design-from-idea.md`: planning a video's visual inventions, drawing mechanisms with moving parts, building cited tables, graphs and equations on screen, motion design, and how a style's world colors them. `references/visual-composition.md`, `references/banned-defaults.json`: composition and choreography, and structural defaults to avoid.
 - `references/examples.md`: the cookbook. Whole scenes on topics unrelated to any video, each timed to its own narration, in `references/examples/`. They show the form and the mechanism, never the content.
 - `references/a-session.md`: one worked session, the back and forth between the words, the picture and what was seen, over a whole video.
 - `references/simulation.md`: programs that run real rules, so what is seen comes out of them, with measures that prove it.
