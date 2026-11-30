@@ -3,9 +3,9 @@ import type { Json } from "../api/types";
 import { OutlineButton, PrimaryButton } from "../design/Buttons";
 import { Blocks } from "./Blocks";
 import { CardSideContext } from "./cardSide";
-import { asCards, cited, markOf, pictureCite, placedMarks, type Card } from "./blockData";
+import { asCards, cited, frontPicture, markOf, pictureCite, placedMarks, type Card } from "./blockData";
 import { FigureFrom } from "./FigureFrom";
-import { CiteMarks } from "./CiteMarks";
+import { CiteMarks, CiteNotes } from "./CiteMarks";
 import { useKindLabel, useStageTint } from "./look";
 import type { PlayerProps } from "./players";
 import { isNumber, progressField } from "./progress";
@@ -166,6 +166,9 @@ export function FlashcardsPlayer({ output, sources, active = true, progress, kee
     return <FigureFrom credit={credit} cite={cite} name={cite && names.get(cite.sourceId)} onOpen={onOpenCite} />;
   };
   const showBack = mark === "self" && (flipped || !!markedHere);
+  // A card about a picture: the picture leads its front, and once turned over it shrinks beside the question, so the answer has the screen.
+  const picture = mark === "self" && card !== undefined && frontPicture(card) !== undefined;
+  const backMarks = card ? card.back.flatMap((_, i) => marks.get(frontCount + i) ?? []) : [];
   const answer = (right: boolean) => {
     if (!markedHere) markCard(right ? "got" : "missed", false);
   };
@@ -176,14 +179,14 @@ export function FlashcardsPlayer({ output, sources, active = true, progress, kee
     <CardSideContext.Provider value={{ revealed: showBack, answered: answer }}>
       <article
         key={`${sitting.at}-${card.id}`}
-        className={`fccard${showBack ? " back" : ""}${mark === "self" && !markedHere ? " turns" : ""}${review ? " boxed" : ""}`}
+        className={`fccard${showBack ? " back" : ""}${mark === "self" && !markedHere ? " turns" : ""}${picture ? " pic" : ""}`}
         aria-label={`Card ${position} of ${sitting.queue.length}${showBack ? ", turned over" : ""}`}
         aria-live="polite"
         onClick={onCardClick}
       >
-        {(kind || card.section) && (
+        {(kind || card.section || (picture && showBack)) && (
           <div className="fchead">
-            {kind && <span className="pkind">{kind}</span>}
+            {picture && showBack ? <span className="fckind">Answer</span> : kind && <span className="fckind">{kind}</span>}
             {card.section && <span className="fcsec">{card.section}</span>}
           </div>
         )}
@@ -196,6 +199,8 @@ export function FlashcardsPlayer({ output, sources, active = true, progress, kee
           </div>
         )}
         {/* The player's slot under what it just showed: a way to ask about this card, at this card. */}
+        {picture && !showBack && <p className="fchint">Think of your answer, then turn the card over</p>}
+        {picture && showBack && <CiteNotes marks={backMarks} names={names} onOpen={onOpenCite} />}
         {(showBack || mark !== "self") && aboutHere?.({ card: index ?? 0, cards: memories as unknown as Json })}
         {lastTime && <p className="fclast">{lastTime}</p>}
       </article>
@@ -248,11 +253,11 @@ export function FlashcardsPlayer({ output, sources, active = true, progress, kee
               {face}
             </div>
             <div className={`pstage-foot${mark === "self" && showBack && !markedHere ? " two" : ""}`}>
-              {mark === "self" && !showBack && <OutlineButton onClick={() => setFlipped(true)}>Turn over</OutlineButton>}
+              {mark === "self" && !showBack && <PrimaryButton onClick={() => setFlipped(true)}>Turn over</PrimaryButton>}
               {mark === "self" && showBack && !markedHere && (
                 <>
                   <OutlineButton onClick={() => markCard("missed", true)}>Not yet</OutlineButton>
-                  <PrimaryButton onClick={() => markCard("got", true)}>Got it</PrimaryButton>
+                  <PrimaryButton className="fcgot" onClick={() => markCard("got", true)}>Got it</PrimaryButton>
                 </>
               )}
               {(mark !== "self" || markedHere) && (
