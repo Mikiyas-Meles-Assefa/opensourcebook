@@ -245,7 +245,9 @@ test("banned-defaults.json is valid structured on-demand craft knowledge and sta
     const setting = `developer_instructions=${JSON.stringify(prompt)}`;
     const quoted = `"${setting.replace(/(\\*)"/g, '$1$1\\"')}"`.length;
     assert.ok(quoted + 2_000 <= 32_767, `escaped prompt plus command overhead is ${quoted + 2_000} characters`);
-    if (!beside) assert.ok(bytes <= 24_500, `systemPrompt (${bytes} B) should stay <= 24,500 B to preserve headroom`);
+    // Headroom under the hard budget above. Every offered style is now a world with a toolkit, which has its own size
+    // check (style-toolkit.test.ts), so the headroom is measured on the real prompt of an offered style.
+    if (!beside) assert.ok(bytes <= 26_000, `systemPrompt (${bytes} B) should stay <= 26,000 B to preserve headroom`);
     assert.ok(!prompt.includes("generic-bullet-cards"), "banned-defaults.json body is not inlined");
     assert.ok(!prompt.includes(`<page file="skills/${rel}">`), "banned-defaults.json is not a given page");
     assert.ok(prompt.includes(`- ${rel}\n`), "banned-defaults.json is discoverable as an on-demand file");
