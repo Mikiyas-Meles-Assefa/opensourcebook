@@ -5,8 +5,9 @@ import { extractAudioModule } from "../audio";
 import { extractImageModule } from "../image";
 import { extractOfficeModule } from "../office";
 import { extractPlainModule } from "../plain";
-import { renderPageHTML } from "../render";
-import { LITTLE_TEXT, extractWebModule } from "../web";
+import { guardOf } from "../../guard";
+import { LITTLE_TEXT, extractWebModule, type WebModuleExtraction } from "../web";
+import { keepSourceFiles, markdownDocument } from "../files";
 import { gaps } from "../limits";
 import { capForWeb, defaultFetch, mergeModuleResult, sourceReference, type LadderContext } from "../context";
 import { fetchHTML } from "../html";
@@ -173,9 +174,12 @@ export async function extractWeb(
   // the 600-char full-access bar), render the page in headless Chromium and
   // re-run the same web module on the rendered DOM. A failed render keeps
   // the original result, so the legacy fallbacks below are untouched.
-  let renderedWeb: ModuleExtraction | undefined;
-  if (ctx.options.browser && (!web || web.accessLevel !== "full")) {
-    const renderedHTML = await renderPageHTML(ctx.options.browser, sourceURL, ctx.options.timeoutMs);
+  let renderedWeb: WebModuleExtraction | undefined;
+  const renderPage = ctx.options.renderPage;
+  if (renderPage && (!web || web.accessLevel !== "full")) {
+    // The browser opens only an address the engine's own check lets through; the launcher checks every request again.
+    const allowed = await guardOf(fetcher).check(sourceURL).then(() => true, () => false);
+    const renderedHTML = allowed ? await renderPage(sourceURL) : undefined;
     if (renderedHTML) {
       renderedWeb = await extractWebModule({
         url: sourceURL,
@@ -189,7 +193,8 @@ export async function extractWeb(
       });
     }
   }
-  const webResult = renderedWeb ?? web;
+  const read = renderedWeb ?? web;
+  const webResult = read ? await withPageFiles(read, sourceURL, assetStore, Boolean(renderPage)) : undefined;
   if (webResult && webResult.accessLevel === "full") {
     return mergeModuleResult(ctx, {
       result: webResult,
@@ -206,7 +211,8 @@ export async function extractWeb(
   // JS-app pages that beat plain fetches AND the render tier. Requires an API
   // key — the anonymous tier bot-blocks Workers IPs ("security verification").
   // CAPTCHA-grade sites still lose — that's the honest wall.
-  if (ctx.options.jinaApiKey) {
+  // A page behind a paywall is read as it is served to everyone, never through a service that might get around it.
+  if (ctx.options.jinaApiKey && !read?.page?.paywall) {
     const readerService = await fetchReaderService(sourceURL, fetcher, ctx.options.timeoutMs, ctx.options.maxTextChars, ctx.options.jinaApiKey);
     if (readerService && (readerService.text?.length ?? 0) >= (webResult?.text?.length ?? 0)) {
       return mergeModuleResult(ctx, {
@@ -333,4 +339,31 @@ async function fetchReaderService(
     depthCap: text.length >= 4_000 ? "deep" : text.length >= 600 ? "medium" : "light",
     ...gaps([undefined, "Extracted via a reader service; interactive content (comments, embeds) may be flattened"]),
   };
+}
+
+/** Said when a page is built by scripts and nothing on this computer could open it in a browser. */
+export const NEEDS_A_BROWSER = "This page is built by scripts in the browser, and it could not be opened that way here, so little of it was read.";
+
+/**
+ * The page's own files beside its reading (#89): the page as it was served (or opened in a browser) and its article
+ * as Markdown, with where it came from and what could not be read. And, for a page built by scripts that no browser
+ * opened, a plain line saying so.
+ */
+async function withPageFiles(result: WebModuleExtraction, sourceURL: string, assetStore: AssetStore | undefined, couldRender: boolean): Promise<ModuleExtraction> {
+  const { page, ...reading } = result;
+  if (!page) return reading;
+  const limitations = [...(reading.limitations ?? [])];
+  const extractionNotes = [...(reading.extractionNotes ?? [])];
+  if (page.scriptBuilt && reading.accessLevel !== "full" && !limitations.includes(NEEDS_A_BROWSER)) {
+    limitations.push(NEEDS_A_BROWSER);
+    extractionNotes.push(couldRender ? "The page looks built by scripts and the browser render gave no more text" : "The page looks built by scripts and no browser renderer is available");
+  }
+  const stem = reading.title ?? hostname(sourceURL) ?? "page";
+  const files = await keepSourceFiles(assetStore, [
+    { content: page.html, file: { stem, contentType: "text/html", role: "page", sourceURL } },
+    ...(page.markdown.trim()
+      ? [{ content: markdownDocument({ title: reading.title, url: sourceURL, notes: limitations, body: page.markdown }), file: { stem, contentType: "text/markdown", role: "text" as const, sourceURL } }]
+      : []),
+  ]);
+  return { ...reading, limitations, extractionNotes, ...(files.length ? { files } : {}) };
 }

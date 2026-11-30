@@ -14,11 +14,12 @@ import {
   type LadderContext,
   type ResolvedExtractionOptions,
 } from "./context";
-import { arxivPdfURL, inferKind, isDriveURL, isYouTubeNonVideoURL } from "./kinds";
+import { arxivPdfURL, inferKind, isYouTubeNonVideoURL } from "./kinds";
 import { normalizeURL } from "./html";
 import { withAccessExplained } from "./limits";
 import { fileReader, linkReader, type ReadInput } from "./readers";
-import { driveLink, extractDrive } from "./ladders/drive";
+import { extractSharedFile } from "./ladders/shared-file";
+import { sharedFileLink } from "./shared-links";
 import { extractPDF } from "./ladders/pdf";
 import { extractSocial } from "./ladders/social";
 import { extractUpload } from "./ladders/upload";
@@ -108,10 +109,10 @@ export class SourceExtractor {
       return extractPDF(ctx, sourceText, pdfRewrite, request.fetchImpl, assetStore, now);
     }
 
-    // A Drive, Docs, Slides or Sheets link is read as the file it shares, never as its viewer page.
-    const drive = isDriveURL(sourceURL) ? driveLink(sourceURL) : undefined;
-    if (drive) {
-      return extractDrive(ctx, sourceText, sourceURL, drive, kind, request.provider, request.fetchImpl, assetStore, now);
+    // A link that shares one file (Drive, Docs, Slides, Sheets, Dropbox) is read as that file, never as its viewer page.
+    const shared = sharedFileLink(sourceURL);
+    if (shared) {
+      return extractSharedFile(ctx, sourceText, sourceURL, shared, kind, request.provider, request.fetchImpl, assetStore, now);
     }
 
     if (kind === "youtube") {

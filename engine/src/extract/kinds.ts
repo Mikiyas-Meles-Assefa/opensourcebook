@@ -67,12 +67,6 @@ export function webSourceKind(kind: SourceKind, result: ModuleExtraction): Sourc
   return kind === "text" || kind === "unknown" || kind === "web" ? "recipe" : kind;
 }
 
-/** A link on a Google Drive or Docs host. */
-export function isDriveURL(value: string): boolean {
-  const host = hostname(value)?.toLowerCase();
-  return Boolean(host && DRIVE_HOSTS.has(host));
-}
-
 export function isRedditURL(value: string): boolean {
   try {
     return /(^|\.)reddit\.com$/i.test(new URL(value).hostname);

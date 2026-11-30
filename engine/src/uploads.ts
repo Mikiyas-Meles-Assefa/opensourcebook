@@ -81,9 +81,30 @@ export function folderContentType(filename: string): string | undefined {
   return contentTypeForName(filename) ?? (type.contentType.endsWith("/*") ? undefined : type.contentType);
 }
 
-/** Exact types for the endings listed under a wildcard type. Code files are text, whatever their language. */
+/**
+ * The file name ending a content type is kept with: the list's own ending for it, else one of the few kinds a source
+ * read from a link keeps beside it (a page, its Markdown, a subtitle file). Undefined for any other type.
+ */
+export function extensionForType(contentType: string): string | undefined {
+  const type = contentType.split(";")[0]!.trim().toLowerCase();
+  const listedType = UPLOAD_TYPES.find((entry) => entry.contentType === type);
+  if (listedType) return listedType.extensions[0];
+  return Object.entries(NAMED_TYPES).find(([, named]) => named === type)?.[0] ?? KEPT_TYPES[type];
+}
+
+/** Kinds of file a source read from a link keeps that are not themselves taken as uploads. */
+const KEPT_TYPES: Record<string, string> = {
+  "text/html": "html",
+  "application/xhtml+xml": "xhtml",
+  "text/vtt": "vtt",
+  "application/json": "json",
+};
+
+/**
+ * Exact types for the endings listed under a wildcard type. Code files are text, whatever their language; they come
+ * last, so the ending `extensionForType` finds for plain text is `txt`.
+ */
 const NAMED_TYPES: Record<string, string> = {
-  ...Object.fromEntries(Object.keys(CODE_LANGUAGES).map((ending) => [ending, "text/plain"])),
   txt: "text/plain",
   md: "text/markdown",
   markdown: "text/markdown",
@@ -106,6 +127,7 @@ const NAMED_TYPES: Record<string, string> = {
   mov: "video/quicktime",
   m4v: "video/x-m4v",
   webm: "video/webm",
+  ...Object.fromEntries(Object.keys(CODE_LANGUAGES).map((ending) => [ending, "text/plain"])),
 };
 
 export interface UploadRecord {
