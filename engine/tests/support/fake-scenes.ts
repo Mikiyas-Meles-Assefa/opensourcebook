@@ -10,6 +10,7 @@ import type { FetchLike } from "../../src/types/provider";
 
 export interface FakeScenesOptions {
   token?: string;
+  approval?: boolean;
   styles?: Array<{ id: string; label: string; description: string; offered?: boolean; picture?: string }>;
   agent?: { reachable: boolean; id?: string; label?: string; model?: string; effort?: string; problem?: string };
   /** Scenes in a script, at most one per passage. */
@@ -57,6 +58,8 @@ interface Video {
   style: string;
   /** Times it was carried on from its draft. */
   resumed: number;
+  approved?: boolean;
+  resumeBody?: Record<string, unknown>;
   /** Carried on without sound, as the person chose after the voice could not speak. */
   withoutSound?: boolean;
   /** A remake of one beat of another video, copied from it. */
@@ -156,6 +159,8 @@ export class FakeScenesService {
       // Carried on from its draft: what was written stays, the writing goes on from there.
       job.state = "writing";
       job.stopped = false;
+      job.approved = body?.approveScenes === true;
+      job.resumeBody = body ?? {};
       job.resumed += 1;
       if (body?.withoutSound === true) job.withoutSound = true;
       job.at = Math.max(0, job.at - 2);
@@ -188,6 +193,7 @@ export class FakeScenesService {
     }
     if (method === "GET" && !video[2]) {
       if (this.options.readDelayMs) await new Promise((resolve) => setTimeout(resolve, this.options.readDelayMs));
+      if (this.options.approval && !job.approved) { job.state = "stopped"; return json({ ...this.view(job), awaitingApproval: true, sceneList: "1. Parts\n2. Motion" }); }
       for (let moved = 0; moved < (this.options.stepsPerRead ?? 1); moved += 1) this.advance(job);
       return json(this.view(job));
     }

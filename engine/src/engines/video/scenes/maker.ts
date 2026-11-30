@@ -133,6 +133,7 @@ export function createScenesMaker(options: ScenesMakerOptions): VideoMaker<Scene
     about: "drawn, moving scenes your own agent writes and renders on this computer, with a voice when you give a key",
     local: true,
     usesAgent: true,
+    scenePlanning: true,
     engine: new ScenesEngine(options, label),
     maxRepairRounds: 1,
     styles: () => stylesOf(heard()),
@@ -389,19 +390,26 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
   private async attach(ctx: EngineContext<VideoSettings>, blueprint: ScenesBlueprint, passages: Passage[]): Promise<string> {
     const kept = ctx.services.checkpoint?.get(VIDEO_KEY);
     let id = typeof kept === "string" ? kept : ctx.jobId;
-    const existing = await this.call(() => this.client.get(id, ctx.services.signal));
-    if (existing && existing.state !== "failed" && existing.state !== "stopped") {
+    let existing = await this.call(() => this.client.get(id, ctx.services.signal));
+    const changed = ctx.services.checkpoint?.get("requestChanged") === true;
+    if (changed && existing && !["done", "failed", "stopped"].includes(existing.state)) {
+      await this.call(() => this.client.stop(id));
+      existing = await this.call(() => this.client.get(id, ctx.services.signal));
+    }
+    if (existing && !changed && existing.state !== "failed" && existing.state !== "stopped") {
       // A redelivery or a retry after the write was lost: follow the video already being made.
       await ctx.services.checkpoint?.put(VIDEO_KEY, id);
       return id;
     }
     // A video that ended (the agent's limit, a restart, a Stop, a failure) is carried on from its draft when the service can.
     if (existing) {
+      if (existing.awaitingApproval && ctx.services.chosen !== "approve-scenes") await this.waitForApproval(ctx, existing);
       // The person chose to finish it without sound while it waited for the voice: carried on with no voice.
       const withoutSound = ctx.services.chosen === WITHOUT_SOUND.id;
       await ctx.services.progress({ stage: "writing", progress: 0.04, step: withoutSound ? "Finishing it without sound" : existing.failure?.code === "voiceDown" ? "Carrying on with the voice" : "Asking your agent to carry on" });
-      if (await this.call(() => this.client.resume(id, ctx.services.signal, { withoutSound }))) {
+      if (await this.call(() => this.client.resume(id, ctx.services.signal, { withoutSound, ...(ctx.services.chosen === "approve-scenes" ? { approveScenes: true } : {}), changes: { title: ctx.node.title, brief: ctx.node.prompt, style: blueprint.style, targetSeconds: ctx.node.settings.minutes > 0 ? Math.round(ctx.node.settings.minutes * 60) : null, ...(ctx.node.settings.scenePlan !== undefined ? { scenePlan: ctx.node.settings.scenePlan } : {}) } }))) {
         await ctx.services.checkpoint?.put(VIDEO_KEY, id);
+        await ctx.services.checkpoint?.put("requestChanged", false);
         return id;
       }
       // One it cannot carry on is made again as a new video.
@@ -430,6 +438,8 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
           frame: FRAME,
           ...(ctx.node.settings.minutes > 0 ? { targetSeconds: Math.round(ctx.node.settings.minutes * 60) } : {}),
           style: blueprint.style,
+          ...(ctx.node.settings.approveScenes ? { approveScenes: true } : {}),
+          ...(ctx.node.settings.scenePlan ? { scenePlan: ctx.node.settings.scenePlan } : {}),
           ...(picked.agent ? { agent: picked.agent } : {}),
           ...(picked.model ? { model: picked.model } : {}),
           ...(picked.effort ? { effort: picked.effort } : {}),
@@ -545,6 +555,7 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
           if (doneByMoved) lastDoneBy = doneBy;
           await ctx.services.progress({ stage: job.state, progress, ...(words ? { step: words } : {}), ...(doneByMoved ? { doneBy: doneBy === null ? null : new Date(doneBy).toISOString() } : {}) });
         }
+        if (job.awaitingApproval) await this.waitForApproval(ctx, job);
         if (job.state === "done") {
           if (!job.result) throw new JobFailure(`The scenes service finished video ${id} without its script.`, false, "script_refused");
           return job as ScenesJob & { result: ScenesResult };
@@ -560,6 +571,11 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
       }
       await sleep(this.options.pollMs ?? 2_000, signal).catch(() => undefined);
     }
+  }
+
+  private async waitForApproval(ctx: EngineContext<VideoSettings>, job: ScenesJob): Promise<never> {
+    await ctx.services.checkpoint?.put("sceneList", job.sceneList ?? "");
+    throw new JobWait("Approve the scene list before drawing", "approval", "stopped", {}, { choice: { id: "approve-scenes", label: "Approve scene list", words: "approve the scene list to start drawing" } });
   }
 
   private videoId(ctx: EngineContext<VideoSettings>): string {

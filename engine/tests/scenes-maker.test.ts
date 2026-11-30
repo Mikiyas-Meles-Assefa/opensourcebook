@@ -84,6 +84,21 @@ function setup(options: { service?: FakeScenesService; settings?: Partial<VideoS
 afterEach(() => forgetScenesStatus());
 
 describe("scenes maker: making a video", () => {
+  it("keeps a scene list for explicit approval and sends changed instructions when drawing starts", async () => {
+    const service = new FakeScenesService({ approval: true });
+    const t = setup({ service, settings: { approveScenes: true } });
+    await refreshScenesStatus(t.client);
+    await expect(runEngine(t.definition, t.ctx)).rejects.toMatchObject({ reason: "approval" });
+    expect(t.checkpoint.get("sceneList")).toBe("1. Parts\n2. Motion");
+    expect(service.calls).not.toContain("POST /videos/job-1/resume");
+    t.ctx.services.chosen = "approve-scenes";
+    t.ctx.node.prompt = "Explain the motion carefully";
+    t.ctx.node.settings = { ...t.ctx.node.settings, minutes: 2, style: "chalkboard", scenePlan: "Add a closer view" };
+    const result = await runEngine(t.definition, t.ctx);
+    expect(result.report.valid).toBe(true);
+    expect(service.videos.get("job-1")?.resumeBody).toMatchObject({ approveScenes: true, changes: { brief: "Explain the motion carefully", targetSeconds: 120, style: "chalkboard", scenePlan: "Add a closer view" } });
+  });
+
   it("sends the project's packs with the video as skills, each by folder with its files, and none when no pack is on", async () => {
     const name = Object.keys(PACK_FILES)[0]!.split("/")[0]!;
     const t = setup({ settings: { style: "blueprint", minutes: 1 } });
@@ -440,7 +455,7 @@ describe("scenes maker: what it says before Start, and its settings", () => {
     expect(choices.kind === "choice" ? choices.options.map((option) => option.value) : []).not.toContain("neon");
     // The descriptor built now carries them; a registry accepts it.
     const descriptor = new FormatRegistry().register(videoDefinitionFor(t.makers)).descriptor("video")!;
-    expect(descriptor.settings.map((field) => field.key)).toEqual(["minutes", "aspect", "style", "agent", "reviewer"]);
+    expect(descriptor.settings.map((field) => field.key)).toEqual(["minutes", "aspect", "style", "agent", "reviewer", "approveScenes", "scenePlan"]);
     expect(descriptor.settings[2]!.showWhen).toBeUndefined();
     expect(t.definition.estimateCost({ settings: { minutes: 2, aspect: "portrait" }, sourceChars: 5000, sourceCount: 1 })).toEqual({
       usd: 0,
@@ -581,7 +596,7 @@ describe("scenes maker: routes and wiring", () => {
       expect(deps.registry.ready()).toContain("video");
       expect(deps.videoMakers!.list().map((maker) => maker.id)).toEqual(["scenes"]);
       expect(deps.videoMakers!.default()!.id).toBe("scenes");
-      expect(keys(deps)).toEqual(["minutes", "aspect", "agent", "reviewer"]);
+      expect(keys(deps)).toEqual(["minutes", "aspect", "agent", "reviewer", "approveScenes", "scenePlan"]);
       // No model key, no stand-in: there is no provider to make anything with.
       expect(deps.provider({ record: () => undefined })).toBeUndefined();
     }

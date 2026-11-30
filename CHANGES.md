@@ -4,6 +4,8 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
+- Stop a video to change its brief, length or style while keeping the saved draft, and optionally approve its scene list before drawing starts.
+
 - Before starting a plan, pick one style for all its videos; each video can still have its own style.
 
 - Four styles are offered for now: Whiteboard, Blueprint, Flat illustrated and Documentary, the ones rebuilt as whole worlds. The other styles stay in the app, hidden, until they reach the same bar.

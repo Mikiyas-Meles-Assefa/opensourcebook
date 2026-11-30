@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { handleRequest } from "../src/index";
+import { requeueCancelledJob } from "../src/jobs/lifecycle";
 import { PlanRunner } from "../src/studio/plan-runner";
 import { FormatRegistry } from "../src/studio/registry";
 import { authed, bodyOf, createTestEngine } from "./support/engine-harness";
@@ -700,4 +701,49 @@ describe("one video style for a plan", () => {
     await t.call(`/v1/plans/${t.plan.id}/start`, "POST");
     expect((await t.call(`/v1/plans/${t.plan.id}`, "PATCH", { videoStyle: "paper" })).status).toBe(409);
   });
+});
+
+
+describe("changing a stopped request", () => {
+  it("uses the new brief and settings on resume and keeps completed items", async () => {
+    const t = await setup();
+    const added = await t.add({ title: "First", prompt: "Old request" });
+    const id = t.itemId(added.body, "First");
+    await t.call(`/v1/plans/${t.plan.id}/approve`, "POST");
+    await t.call(`/v1/plans/${t.plan.id}/start`, "POST");
+    expect((await t.call(`/v1/plans/${t.plan.id}/items/${id}`, "PATCH", { prompt: "Too early" })).status).toBe(409);
+    await t.call(`/v1/plans/${t.plan.id}/cancel`, "POST");
+    expect((await t.call(`/v1/plans/${t.plan.id}/items/${id}`, "PATCH", { level: 2 })).status).toBe(409);
+    const edited = await t.call(`/v1/plans/${t.plan.id}/items/${id}`, "PATCH", { prompt: "New request", settings: { count: 4 } });
+    expect(edited.status).toBe(200);
+    expect(edited.body.items[0]).toMatchObject({ prompt: "New request", settings: { count: 4 }, status: "cancelled" });
+    await t.call(`/v1/plans/${t.plan.id}/resume`, "POST");
+    await t.drain();
+    const made = await t.call(`/v1/plans/${t.plan.id}`);
+    expect(made.body.items[0].status).toBe("done");
+    const job = await t.engine.deps.jobs.get(made.body.items[0].job.id);
+    expect(job?.input).toMatchObject({ prompt: "New request", settings: { count: 4 } });
+    expect((await t.call(`/v1/plans/${t.plan.id}/items/${id}`, "PATCH", { prompt: "Too late" })).status).toBe(409);
+  });
+});
+
+
+it("a concurrent Resume refuses a stopped edit without changing the running request", async () => {
+  const t = await setup();
+  const added = await t.add({ title: "First", prompt: "Old request" });
+  const id = t.itemId(added.body, "First");
+  await t.call(`/v1/plans/${t.plan.id}/approve`, "POST");
+  await t.call(`/v1/plans/${t.plan.id}/start`, "POST");
+  await t.call(`/v1/plans/${t.plan.id}/cancel`, "POST");
+  const plans = t.engine.deps.repos.plans;
+  const save = plans.updateStoppedNode.bind(plans);
+  plans.updateStoppedNode = async (node, patch, job) => {
+    await requeueCancelledJob(t.engine.deps.jobs, job!.id);
+    await plans.updateNode(node.id, { status: "queued" });
+    return save(node, patch, job);
+  };
+  expect((await t.call(`/v1/plans/${t.plan.id}/items/${id}`, "PATCH", { prompt: "New request" })).status).toBe(409);
+  expect((await plans.getNode(id))?.prompt).toBe("Old request");
+  const result = await t.call(`/v1/plans/${t.plan.id}`);
+  expect((await t.engine.deps.jobs.get(result.body.items[0].job.id))?.input.prompt).toBe("Old request");
 });
