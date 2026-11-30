@@ -44,6 +44,7 @@ import { SHELF_TOOLS, nearestPieceLines, sheetImage, shelfForIdea, shelfToolFram
 import { shelf } from "./shelf.ts";
 import { FACTS_HEAD, emptyMaking, noteCall, piecesIn, reviewSummary, seenByCut, withDefaults, type Making, type MakingLog, type Seen } from "./making.ts";
 import type { ReviewRecord } from "./review.ts";
+import { beatFrames, beatFramesOn, describeBeatFrames, judgeBefore, keepShown, type FramesShown, type Judgment } from "./beat-frames.ts";
 
 export interface SceneDraft {
   source?: string;
@@ -113,6 +114,10 @@ export interface Draft {
    * beat makes it unknown again.
    */
   sceneCount?: number;
+  /** The last taken beat's frames, shown with write_beat and waiting for the agent's `seen` (src/beat-frames.ts). */
+  framesShown?: FramesShown;
+  /** What the agent said, in `seen`, each beat's frames showed, in the order it said it. */
+  judgments?: Judgment[];
 }
 
 export const emptyDraft = (): Draft => ({ scenes: {}, timings: {}, toolCalls: 0 });
@@ -408,6 +413,13 @@ const writeBeat: Tool = {
     const id = typeof input.beat === "string" ? input.beat.trim() : "";
     const was = id ? script.scenes.find((s) => s.id === id) : undefined;
     if (id && !was) return fail(`There is no beat "${id}"${script.scenes.length ? ` (there are ${script.scenes.map((s) => s.id).join(", ")})` : ""}. Leave beat out to add a new one.`);
+    // The one refusal before the first beat (an exception decided by the owner): the page on designing from the idea is
+    // opened once per video, by read_skill or as a file with the agent's own tools, and never asked for again.
+    const unopened = designPageUnopened(ctx);
+    if (unopened) return fail(unopened);
+    // The last beat's frames are said to be seen before another beat is added or changed (src/beat-frames.ts).
+    const unjudged = judgeBefore(ctx.draft, input, was?.id, script.scenes.map((s) => s.id));
+    if (unjudged) return { ...fail(unjudged.refuse), ...(unjudged.images.length ? { images: unjudged.images } : {}) };
     if (input.remove === true) {
       if (!was) return fail("Name the beat to remove.");
       script.scenes = script.scenes.filter((s) => s !== was);
@@ -418,10 +430,6 @@ const writeBeat: Tool = {
       ctx.save();
       return { text: `Removed ${was.id}. The beats now: ${script.scenes.map((s) => s.id).join(", ") || "none"}.` };
     }
-    // The one refusal before the first beat (an exception decided by the owner): the page on designing from the idea is
-    // opened once per video, by read_skill or as a file with the agent's own tools, and never asked for again.
-    const unopened = designPageUnopened(ctx);
-    if (unopened) return fail(unopened);
     // The beat as it will be: what was sent over what it was.
     const fields = ["narration", "cites", "visual", "onScreenText", "emphasis"] as const;
     const given = Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]])) as Partial<Record<typeof fields[number], unknown>>;
@@ -520,9 +528,13 @@ const writeBeat: Tool = {
         const why = built.undepicted?.length ? `Its picture draws things that are not depicted yet.` : `Its picture does not build${typeof input.source === "string" ? "" : " on these word times"}. ${built.problems.length} problem${built.problems.length === 1 ? "" : "s"} (line numbers count the source's lines, from 1):`;
         return fail([...head, took, ...wrong, why, ...built.problems.slice(0, 25).map((p) => `- ${p}`), ...(built.warnings.length ? ["Also:", ...built.warnings.map((w) => `- ${w}`)] : []), "Send the beat again with what it needs (only the fields that change)."].filter(Boolean).join("\n"));
       }
-      // What it drew, over the whole beat, as the person who draws sees it: frames with the words said over them.
-      const strip = built.scene ? await stripOf(sceneContext(ctx, beatId)!, { ...built, scene: built.scene }, 0, built.scene.frames / built.scene.fps, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-strip`)).catch(() => undefined) : undefined;
-      const beside = built.warnings.some(onlyPlain) ? await shelfBeside(ctx, beatId, Boolean(strip), beat.visual) : undefined;
+      // What it drew at its own moments, at phone size, with the words said then (src/beat-frames.ts); else, over the whole beat, a strip.
+      const frames = built.scene && beatFramesOn() ? await beatFrames(sceneContext(ctx, beatId)!, source, { ...built, scene: built.scene }, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-frames`), { writes: d.writes, previous: script.scenes[script.scenes.findIndex((s) => s.id === beatId) - 1]?.id, polish: ctx.draft.review?.state === "polishing" }) : undefined;
+      if (frames) keepShown(ctx.draft, beatId, frames.shown);
+      // Its stills came back with the answer: the beat as it stands has been seen.
+      if (frames?.images.length) d.looked = true;
+      const strip = built.scene && !frames ? await stripOf(sceneContext(ctx, beatId)!, { ...built, scene: built.scene }, 0, built.scene.frames / built.scene.fps, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-strip`)).catch(() => undefined) : undefined;
+      const beside = built.warnings.some(onlyPlain) ? await shelfBeside(ctx, beatId, Boolean(strip || frames?.images.length), beat.visual) : undefined;
       const bannedHits = detectBannedDefaults([{ id: beatId, source }]);
       // The moves of the style's toolkit that fit what this beat shows and that it leaves unused, in a line or two.
       const pos = script.scenes.findIndex((s) => s.id === beatId);
@@ -534,8 +546,8 @@ const writeBeat: Tool = {
         quotes: beat.cites.map((c) => c.quote),
         ...(built.largest !== undefined ? { largest: built.largest } : {}),
       });
-      if (beside?.image) ctx.save();
-      const images = [...(strip ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(strip.file) }] : []), ...(beside?.image ? [beside.image] : [])];
+      if (beside?.image || frames) ctx.save();
+      const images = [...(strip ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(strip.file) }] : []), ...(frames?.images ?? []), ...(beside?.image ? [beside.image] : [])];
       return {
         ...(images.length ? { images } : {}),
         text: [
@@ -545,6 +557,7 @@ const writeBeat: Tool = {
           `Its picture builds: ${built.seconds.toFixed(1)} s.`,
           ...(built.serious.length ? ["Measured, and a viewer would notice:", ...built.serious.map((w) => `- ${w}`)] : []),
           ...(strip ? [`What it draws over its ${built.seconds.toFixed(1)} s is in the ${strip.lines.length} small frames below, left to right and down; look with from and to gives each frame's words.`, ...(strip.still.length ? ["Where the picture stands still:", ...strip.still.map((x) => `- ${x}`)] : [])] : []),
+          ...(frames?.lines ?? []),
           ...(built.scene ? namedFirst(beatId, built.scene, timed.timing, built.theme) : []),
           ...(built.warnings.length > built.serious.length ? ["Also measured:", ...built.warnings.filter((w) => !built.serious.includes(w)).map((w) => `- ${w}`)] : []),
           ...built.notes,
@@ -574,6 +587,9 @@ export function designPageUnopened(ctx: ToolContext): string {
   return `Before the first beat, open the page on designing from the idea once: read_skill ${skill} ${rest.join("/")}${inFolder}; then send this beat again.`;
 }
 
+// What write_beat says of the frames it answers with and of seen, while that switch is on (src/beat-frames.ts).
+describeBeatFrames(writeBeat);
+
 /** A build's finding that the picture is only words and plain shapes, or programs that draw only rectangles and circles. */
 const onlyPlain = (w: string) => /^(Only words and plain shapes|Blocks):/.test(w);
 
@@ -592,7 +608,7 @@ export async function shelfBeside(ctx: ToolContext, beatId: string, afterStrip: 
   const image = await sheetImage(pieces, ctx.folder);
   if (!image) return { text: `${what}; find_piece with no want lists them.${nearText}` };
   ctx.draft.shelfShown = beatId;
-  return { text: `${what}: the ${afterStrip ? "second picture" : "picture"} below shows each as its own small scene ends, with its name under it (find_piece with a name gives one's settings and program).${nearText}`, image };
+  return { text: `${what}: the ${afterStrip ? "last picture" : "picture"} below shows each as its own small scene ends, with its name under it (find_piece with a name gives one's settings and program).${nearText}`, image };
 }
 
 /**

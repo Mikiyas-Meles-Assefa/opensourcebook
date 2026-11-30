@@ -17,7 +17,7 @@ import { Jobs, MAX_RESUMES, type JobsOptions } from "../src/jobs.ts";
 import { createScenesServer } from "../src/server.ts";
 import { allStyles, listStyles } from "../src/styles.ts";
 import { voiceFromEnv } from "../src/voice.ts";
-import { passages, script, sources } from "./fixtures/scenes.ts";
+import { passages, script, seen, sources } from "./fixtures/scenes.ts";
 
 useChrome();
 const TOKEN = "scenes-token-0123456789";
@@ -70,8 +70,9 @@ async function fakeConnector(play: Play, running?: (turnId: string) => boolean |
     live.add(start.turnId);
     response.writeHead(202, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, agent: "fake" }));
     const headers = { authorization: `Bearer ${start.callback.token}`, "content-type": "application/json" };
+    // The agent says what it saw in the last beat's frames with each write_beat (src/beat-frames.ts).
     const call: Call = async (name, args) =>
-      (await fetch(`${start.callback.url}/tools`, { method: "POST", headers, body: JSON.stringify({ name, arguments: args }) })).json();
+      (await fetch(`${start.callback.url}/tools`, { method: "POST", headers, body: JSON.stringify({ name, arguments: name === "write_beat" ? { seen, ...(args as object) } : args }) })).json();
     let outcome = { outcome: "done", text: "done", model: "small-1" } as Record<string, unknown>;
     try {
       outcome = (await play(call, start)) ?? outcome;

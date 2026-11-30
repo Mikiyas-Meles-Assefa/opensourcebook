@@ -12,7 +12,7 @@ import { useChrome } from "../src/chrome.ts";
 import { closeRenderer } from "../pipeline/stages/scene.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { allStyles, listStyles } from "../src/styles.ts";
-import { callTool, emptyDraft, makingOf, scenesKey, stepNumber, unfinished, type ToolContext } from "../src/tools.ts";
+import { callTool as answer, emptyDraft, makingOf, scenesKey, stepNumber, unfinished, type ToolContext } from "../src/tools.ts";
 import { openedDraft } from "./fixtures/opened.ts";
 import { emptyMaking } from "../src/making.ts";
 import { finalBuild, renderVideo, voiceAll } from "../src/produce.ts";
@@ -20,11 +20,13 @@ import { currentCut, cutKey } from "../src/cut.ts";
 import { silentVoice } from "../src/voice.ts";
 import { elevenVoice } from "../src/eleven.ts";
 import { fakeTts } from "./fixtures/voice.ts";
-import { passages, script, sources } from "./fixtures/scenes.ts";
+import { passages, script, seen, sources } from "./fixtures/scenes.ts";
 import { shelf as shelfPieces } from "../src/shelf.ts";
 import { shelfToolFraming } from "../src/shelf-tools.ts";
 
 useChrome();
+/** Calls a tool as an agent that says, with each write_beat, what it saw in the last beat's frames (src/beat-frames.ts). */
+const callTool: typeof answer = (name, input, ctx) => answer(name, name === "write_beat" ? { seen, ...(input as object) } : input, ctx);
 const folder = mkdtempSync(join(tmpdir(), "opensourcebook-scenes-tools-"));
 after(async () => {
   await closeRenderer();
@@ -123,8 +125,8 @@ test("write_beat answers a picture that does not build with its lines, and one t
   const good = await callTool("write_beat", { beat: "s1", source: sources.s1 }, ctx);
   assert.equal(good.isError, undefined, good.text);
   assert.match(good.text, /Its picture builds: \d+\.\d s/);
-  assert.equal(good.images?.length, 1, "a strip of what it draws");
-  assert.match(good.text, /What it draws over its \d+\.\d s is in the \d+ small frames below/);
+  assert.ok((good.images?.length ?? 0) >= 2, "frames of what it draws, at its own moments");
+  assert.match(good.text, /What s1 shows at its own moments, at phone size: \d frames below/);
   assert.match(good.text, /instruments' readings/);
   const plain = await callTool("write_beat", { beat: "s2", source: sources.s2 }, ctx);
   assert.match(plain.text, /Only words and plain shapes: this scene is made of/);
@@ -141,14 +143,15 @@ test("a beat whose picture is only words and plain shapes is answered with the s
   assert.ok(!drawn.text.includes(framing), "a beat that draws says nothing of the shelf");
   const first = await callTool("write_beat", { ...beat(1), source: sources.s2 }, fresh);
   assert.match(first.text, /Only words and plain shapes/);
-  assert.ok(first.text.includes(`${framing}: the second picture below shows each`), first.text);
-  assert.equal(first.images?.length, 2, "the strip, then the shelf");
+  assert.ok(first.text.includes(`${framing}: the last picture below shows each`), first.text);
+  const frames = (answer: { text: string }) => Number(/at phone size: (\d) frames below/.exec(answer.text)?.[1]);
+  assert.equal(first.images?.length, frames(first) + 1, "the beat's frames, then the shelf");
   assert.equal(fresh.draft.shelfShown, "s2");
   const shelf = first.text.slice(first.text.indexOf(framing)).split("\n")[0]!;
   assert.doesNotMatch(shelf, /\b(must|should|always|try)\b/i, "what is there, never which to use");
   const again = await callTool("write_beat", { beat: "s2", source: `${sources.s2}\n` }, fresh);
   assert.match(again.text, /the picture of all of them came with s2's answer, and find_piece with no want shows it again/);
-  assert.equal(again.images?.length, 1, "the strip alone");
+  assert.equal(again.images?.length, frames(again), "the beat's frames alone");
 
   // With ideaDesign on (default), about_video before beat 1 does not pre-prime the shelf contact sheet;
   // it shares the style's world capabilities and points to on-demand design references instead.

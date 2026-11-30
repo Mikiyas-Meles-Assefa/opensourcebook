@@ -4,6 +4,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
+- While it writes a video, the agent now sees each scene as phone-size frames at its key moments, with the words spoken at each and what was measured, and says what it saw before it moves on, so a title over a picture or an empty lower half is caught as it works rather than only in the finished video.
 - Scenes now cut into each other the way the explanation moves: a subject that continues carries over, a shape that becomes another morphs, a visual rhyme matches, a jump of time dips, and a list advance wipes, with the same choice used less often in a row.
 - Whiteboard videos are one board: nothing is wiped between scenes, each scene draws where it chooses and can go back to, morph, grow from or erase anything drawn earlier, and the last shot pulls back to show the whole board.
 - Videos now design their own pictures from the idea, with a page the agent opens while planning on drawing mechanisms whose parts move and on rebuilding the tables, graphs and equations a source cites as they are said.

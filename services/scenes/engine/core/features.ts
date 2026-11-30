@@ -12,6 +12,7 @@ export const MOTION_FEATURES = {
   rebuiltFigures: { step: 10, description: "Traced and rebuilt editable vector figures" },
   autoTransitions: { step: 12, description: "Automatic explanation-led scene transitions" },
   craftRules: { step: 11, description: "Craft rule checks and diagnostic feedback in scene reports" },
+  beatFrames: { step: 13, description: "Each taken beat answered with its frames and words, judged in seen before the next" },
 } as const;
 
 export type MotionFeature = keyof typeof MOTION_FEATURES;
