@@ -60,11 +60,14 @@ export interface LocalTools {
   captions(url: string): Promise<ToolAnswer<VideoCaptions>>;
 }
 
-/** How long each tool may take: a page settles in seconds, speech on a computer's own processor takes minutes. */
+/**
+ * How long each tool may take: a page settles in seconds, speech on a computer's own processor takes minutes. Each
+ * stays under the ten minutes after which a reading is taken for abandoned and may be taken over (sources/service.ts).
+ */
 export const TOOL_TIMEOUT_MS = {
   render: 60_000,
   ocr: 5 * 60_000,
-  transcribe: 30 * 60_000,
+  transcribe: 9 * 60_000,
   captions: 3 * 60_000,
 } as const;
 
