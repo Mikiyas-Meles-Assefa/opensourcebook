@@ -65,8 +65,17 @@ kbd { display: inline-block; padding: 0 var(--space-4); border: 1px solid var(--
 .bquote { margin: 0; padding-left: var(--space-16); border-left: 3px solid var(--primarySoft); font-style: italic; }
 .bquote cite { display: block; margin-top: var(--space-4); font-style: normal; color: var(--muted); font-size: var(--fs-caption); }
 .bspace { height: var(--space-8); }
-.bfig { margin: 0; }
-.bfig figcaption, .chart figcaption, .baud figcaption { color: var(--mutedText); font-size: var(--fs-caption); line-height: var(--lh-caption); margin-top: var(--space-4); }
+/* A picture from the source: in a box of its own, its caption under it with its number in bold, then a chip of where it comes from. */
+.bfig { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; font-family: var(--font); }
+.bfig-pic { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.blocks .bfig-pic img { width: 100%; max-height: 420px; object-fit: contain; border-radius: 0; }
+.bfig figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; color: var(--mutedText); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.bfig-cap b { color: var(--text); font-weight: 700; }
+.bfig-from { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text); font: inherit; font-size: var(--fs-caption); font-weight: 600; line-height: var(--lh-caption); text-decoration: none; }
+.bfig-from .ico { flex: none; width: 12px; height: 12px; }
+.bfig-from.go { cursor: pointer; }
+.bfig-from.go:hover, .bfig-from.go:focus-visible { background: var(--primarySoft); color: var(--primaryText); }
+.chart figcaption, .baud figcaption { color: var(--mutedText); font-size: var(--fs-caption); line-height: var(--lh-caption); margin-top: var(--space-4); }
 .bgal { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-8); }
 .bvid { position: relative; aspect-ratio: 16 / 9; }
 .bvid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: var(--r-8); }
