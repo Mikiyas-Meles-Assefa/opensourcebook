@@ -2059,7 +2059,7 @@ the one `POST /v1/uploads` checks:
 interface UploadType {
   contentType: string;   // "application/pdf", or "image/*" for every type under image/
   extensions: string[];  // file name endings, without the dot, in lower case
-  group: string;         // the plain word: "PDF", "slides", "docs", "spreadsheets", "images", "audio", "video"
+  group: string;         // the plain word: "PDF", "slides", "docs", "spreadsheets", "papers", "code", "images", "audio", "video"
 }
 ```
 
@@ -2225,3 +2225,28 @@ interface VoiceOption { id: string; label: string; description?: string; languag
   already being voiced keeps the voice it started with.
 - `FormatDescriptor.voiced: true` marks the shapes the voice speaks (video,
   audio), so a client shows the voice beside them without naming them.
+
+## Papers, code and podcasts (Nov 30, 2026)
+
+A few kinds of source are read by a reader of their own (`src/extract/readers/`, one file each, listed in
+`readers/index.ts`) before the usual ladders. Every address a reader opens is checked like any link's
+(`src/guard.ts`), redirects included; the one exception is Zotero's own local API, below.
+
+| Added as | Read | Kind |
+|---|---|---|
+| `url`: a DOI (`10.1038/…`, `doi:…`, `https://doi.org/…`) | Unpaywall (an email, no key; `PAPERS_CONTACT_EMAIL`, else a generic one) for the free copy, Semantic Scholar as a second try, then arXiv when it has the paper; the PDF is read as any PDF, with the paper's title, authors and year. No free copy: the title and abstract, and a limitation saying so | `pdf`, or `paper` for title and abstract only |
+| `url`: an arXiv id (`arXiv:1706.03762`, `1706.03762`) or link (`/abs/`, `/pdf/`, `/html/`) | arXiv's PDF, with the title, authors, year and abstract from arXiv's listing | `pdf` |
+| an upload or a link: a BibTeX file (`.bib`) | Each entry as the paper its DOI, arXiv id or link names (the first 8), one section per paper; the rest as the file describes them | `paper` |
+| `url`: a Zotero item link (`zotero://select/library/items/<key>`, `zotero://select/groups/<id>/items/<key>`) | Zotero's local API on this computer (`http://localhost:23119/api/…`, on once the person allows other applications to communicate with Zotero in its Advanced settings): the item's details, its notes, and its PDF when Zotero hands it over, else the paper its DOI names | `pdf`, or `paper` |
+| `url`: a GitHub repo, or a folder of one (`/tree/<ref>/<path>`) | The repo's zip from GitHub, no git needed; ignored files (the root `.gitignore`, installed packages, build output, lockfiles) and binary files dropped; the file tree, the README first, then every text file, code as code blocks in its language and notebooks as their cells | `text` |
+| `url`: a GitHub file (`/blob/…`), or any link to a code file or a notebook | The one file, from its raw copy | `text` |
+| an upload: a code file (`.py`, `.ts`, `.go` and the rest) | As text, with its name and language, as one code block. Not taken from a linked folder | `text` |
+| an upload or a link: a Jupyter notebook (`.ipynb`) | Markdown cells as they are, code cells as code, each cell's text output after it, its pictures kept | `text` |
+| `url`: an RSS or Atom feed (by what it serves) | A podcast's latest episode (show notes, the audio turned into words by the speech model audio is heard with, the audio kept to play, the episodes before it listed); any other feed, its latest 20 posts | `podcast`, or the link's kind |
+| `url`: an Apple Podcasts show or episode (`?i=`) | Apple's public lookup (no key) for the feed, then the feed, at the episode the link names | `podcast` |
+| `url`: a Spotify show or episode | Best effort: the show's name from Spotify's page, found the same way; a show only on Spotify says it has no public feed | `podcast` |
+
+A typed name (a DOI, an arXiv id, a Zotero item link) is stored as the address it is read from, so the same paper
+added twice is one source. The text is Markdown where it has structure (code blocks with their language, a
+notebook's cells, a podcast's sections), which the web app's reader draws with syntax colours, and each passage is
+cited as any source's is.
