@@ -5,18 +5,49 @@ import { featureEnabled, type FeatureFlags } from "../core/features.ts";
 import type { Props, Resolved, Scene, SceneNode, Track } from "../core/types.ts";
 import { decompose, IDENTITY, invert, local, mul, type Mat } from "../motion/matrix.ts";
 import { anchorShape, TRANSITION_FIELDS, type ClipTransition, type TransitionDirection, type TransitionMode as ClipMode } from "../motion/transitions.ts";
+import {
+  BOARD_CONNECTOR_PREFIX,
+  BOARD_HISTORY,
+  BOARD_REGION_PREFIX,
+  boardCell,
+  boardRegionOrigin,
+  composeCanvasBoard,
+  snapshotRegion,
+  type BoardBounds,
+  type BoardCameraPose,
+  type BoardRegion,
+  type BoardSceneMeta,
+  type BoardState,
+  type CanvasBoardOptions,
+} from "./canvas-board.ts";
+
+export {
+  BOARD_CONNECTOR_PREFIX,
+  BOARD_HISTORY,
+  BOARD_REGION_PREFIX,
+  boardCell,
+  boardRegionOrigin,
+  composeCanvasBoard,
+  snapshotRegion,
+  type BoardBounds,
+  type BoardCameraPose,
+  type BoardRegion,
+  type BoardSceneMeta,
+  type BoardState,
+  type CanvasBoardOptions,
+};
 
 export type TransitionMode = "cut" | "carry" | "continuous";
 export type { TransitionDirection };
-/** The ways the scene language itself joins a scene to the one before. Every one is also a `ClipTransition`. */
-export type Transition = { mode: TransitionMode; frames?: number; direction?: TransitionDirection };
-/** The group that holds the previous scene's departing things while they leave. */
+/** The ways the scene language itself joins a scene to the one before. Every one produces a `ClipTransition`. */
+export type Transition = { mode: TransitionMode; frames?: number; direction?: TransitionDirection; board?: boolean | CanvasBoardOptions };
+/** The group that holds the previous scene's departing things while they leave (and carried canvas board history). */
 export const CONTINUOUS_EXIT = "__continuous_exit";
 const EXIT_PREFIX = "__prev.";
 export type HandoffElement = { id: string; kind: Resolved["kind"]; parent?: string; props: Props; matrix: Mat; opacity: number };
-export type Handoff = { width: number; height: number; background: string; elements: HandoffElement[] };
+export type Handoff = { width: number; height: number; background: string; elements: HandoffElement[]; board?: BoardState };
 /** A built scene with how it comes in: a carry or a continuous canvas made here, or a change drawn across the cut. */
-export type ContinuousScene = Scene & { transition?: ClipTransition };
+export type ContinuousScene = Scene & { transition?: ClipTransition; board?: BoardSceneMeta };
 export function handoff(scene: Scene, frame = scene.frames - 1): Handoff {
   const elements: HandoffElement[] = [];
   const visit = (nodes: Resolved[], parent: string | undefined, world: Mat, opacity = 1) => {
@@ -30,6 +61,22 @@ export function handoff(scene: Scene, frame = scene.frames - 1): Handoff {
     }
   };
   visit(evaluate(scene, frame), undefined, IDENTITY);
+  const meta = (scene as ContinuousScene).board;
+  if (meta) {
+    const { region, lastCamera } = snapshotRegion(scene, frame, meta.index, meta.origin);
+    return {
+      width: scene.width,
+      height: scene.height,
+      background: scene.background,
+      elements,
+      board: {
+        regions: [...meta.previous, region],
+        lastCamera,
+        ...(meta.direction ? { direction: meta.direction } : {}),
+        ...(meta.connectorColor ? { connectorColor: meta.connectorColor } : {}),
+      },
+    };
+  }
   return { width: scene.width, height: scene.height, background: scene.background, elements };
 }
 
@@ -41,10 +88,24 @@ export function handoff(scene: Scene, frame = scene.frames - 1): Handoff {
  */
 export function carry(scene: Scene, previous: Handoff | undefined, transition: Transition = { mode: "carry" }, features?: Partial<FeatureFlags>): ContinuousScene {
   if (transition.mode === "cut" || !featureEnabled("continuity", features)) return scene;
-  if (!previous) return { ...scene, transition };
+  const clip: ClipTransition = {
+    mode: transition.mode,
+    ...(transition.frames !== undefined ? { frames: transition.frames } : {}),
+    ...(transition.mode === "continuous" && transition.direction ? { direction: transition.direction } : {}),
+  };
+  if (!previous) return { ...scene, transition: clip };
   if (previous.width !== scene.width || previous.height !== scene.height) throw new Error("carry needs scenes with the same frame size");
   if (transition.frames !== undefined && (!Number.isFinite(transition.frames) || transition.frames <= 0)) throw new Error("carry frames must be a positive finite number");
   const end = Math.max(1, Math.min(scene.frames - 1, Math.round(transition.frames ?? scene.fps * 0.6)));
+  if (transition.mode === "continuous" && (transition.board || previous.board)) {
+    const boardOpts: CanvasBoardOptions = typeof transition.board === "object" ? transition.board : {};
+    const composed = composeCanvasBoard(scene, previous, {
+      ...boardOpts,
+      frames: boardOpts.frames ?? end,
+      direction: boardOpts.direction ?? transition.direction ?? previous.board?.direction,
+    });
+    return { ...composed, transition: { ...clip, frames: end } };
+  }
   const old = new Map(previous.elements.map((e) => [e.id, e]));
   const initial = handoff(scene, 0);
   const next = new Map(initial.elements.map((e) => [e.id, e]));
@@ -101,7 +162,7 @@ export function carry(scene: Scene, previous: Handoff | undefined, transition: T
       slide(CONTINUOUS_EXIT, "opacity", 1, 0);
     }
   }
-  return { ...scene, nodes, transition: { ...transition, frames: end }, tracks: [...scene.tracks.filter((t) => !replaced.has(t.target + "\0" + t.prop)), ...tracks] };
+  return { ...scene, nodes, transition: { ...clip, frames: end }, tracks: [...scene.tracks.filter((t) => !replaced.has(t.target + "\0" + t.prop)), ...tracks] };
 }
 
 /** A way between beats as a style's world declares it (engine/style/world.ts). */

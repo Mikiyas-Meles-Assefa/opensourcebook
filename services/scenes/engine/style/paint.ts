@@ -133,10 +133,13 @@ function paintFill(hand: Pt[], color: string, material: number, drawn: number, s
 const glowAt = (style: StyleSpec, level: number): StyleSpec =>
   level === 1 ? style : { ...style, line: { ...style.line, glow: style.line.glow * level }, fill: { ...style.fill, glow: style.fill.glow * level }, type: { ...style.type, glow: style.type.glow * level } };
 
+// Strip carried canvas-board region prefixes when seeding hand wobble/jitter so a finished drawing stays pixel-identical across scene boundaries.
+const seedId = (id: string) => id.replace(/^__board_r\d+\./, "");
+
 export function paintPath(a: Props, id: string, given: StyleSpec, surface: string, pulseDefault: string): Layer[] {
   const style = glowAt(given, Math.max(0, Math.min(1, num(a.glowLevel, 1))));
   const { line, fill } = style;
-  const seed = hash(id);
+  const seed = hash(seedId(id));
   const closed = !!num(a.closed);
   const drawn = num(a.drawn, 1);
   const base = toPolyline(a.points as number[], !!num(a.smooth), closed, line.grain ? 4 : 7);
@@ -173,7 +176,7 @@ export function paintText(a: Props, id: string, theme: Theme, given: StyleSpec, 
   const color = String(a.color ?? theme.colors.ink);
   const out: TextPaint = { text, family, size, weight: raw >= 600 ? type.bold : raw, spacing: type.tracking * size, color, dry: type.grain > 0, glow: [] };
   if (type.jitter) {
-    const seed = hash(id);
+    const seed = hash(seedId(id));
     const chars = [...text];
     const lift = chars.map((_, i) => (random(seed, i) - 0.5) * size * 0.07 * type.jitter);
     out.rotate = chars.map((_, i) => ((random(seed + 1, i) - 0.5) * 9 * type.jitter).toFixed(1)).join(" ");
