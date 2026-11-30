@@ -54,9 +54,11 @@ Shapes, with an optional label inside. `box`, `circle`, `pill`, `diamond`, `tri`
 
 Code, one line per `|`, each line addressable as `id.1`, `id.2` and so on:
 
-    code c1
+    code c1 lang=python
       | while gear < 3:
       |     gear += 1
+
+`lang=` colors its words from the style's palette (python, javascript, typescript, c, cpp, java, csharp, rust, go, kotlin, swift, ruby, php, sql, bash, html, css, json; `other` for anything else); its words are then `c1.2.1`, `c1.2.2`... and `light c1.2` still lights the whole line.
 
 A graph, laid out by the engine. Edges are `A-B`, with a weight as `A-B:4`, and a lone node is `A`. Parts: `g.node.A`, `g.label.A`, `g.edge.AB`, `g.weight.AB` (an edge id is its two ends joined, in the order you wrote them).
 

@@ -69,7 +69,7 @@ const ATTRS: Record<string, string[]> = {
   board: ["w", "h", "gap", "align", "follow", "back", "role", "enter"],
   atoms: ["gap", "role", "enter", ...PLACING, ...LOOK],
   text: ["size", "w", "font", "align", "role", "enter", ...PLACING, ...LOOK],
-  code: ["size", "role", "enter", ...PLACING],
+  code: ["size", "lang", "role", "enter", ...PLACING],
   image: ["asset", "w", "h", "frame", "enter", "rotate", "cm", ...PLACING, "opacity"],
   graph: ["w", "h", "radius", ...PLACING],
   shape: ["w", "h", "size", "frame", "role", "enter", "cm", ...PLACING, ...LOOK],

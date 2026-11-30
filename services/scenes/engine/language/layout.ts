@@ -5,6 +5,7 @@ import type { Atom, Item } from "./syntax.ts";
 import type { NodeSpec, Props, Role, RoleLook, Theme } from "../core/types.ts";
 import { bestOn, colorOf, inkOn, isRole, readability, roleLook } from "../core/roles.ts";
 import { circle } from "../kits/shapes.ts";
+import { highlight, tokenPaints, type Token } from "./highlight.ts";
 import { fitScene, solveScene, type SceneThing } from "../design/abilities/scene.ts";
 import { boxPoint } from "../design/depict/points.ts";
 import type { RelationKind } from "../design/types.ts";
@@ -731,12 +732,46 @@ export function layout(items: Item[], env: Env, cap = MAX_SCALE, stretch?: Item[
         const font = env.theme.fonts.mono ?? "Menlo, monospace";
         const tone = textLook(item, back, fs);
         out.parts.push({ id: item.id, kind: "group", line: item.line, props: { x: round(cx), y: round(cy) } });
+        // With lang= each line is a group of its colored words, each at the width of the code before it, so
+        // `c.2` still names the whole line and `c.2.1`, `c.2.2`... its words.
+        let colored: Token[][] | undefined;
+        if (item.attrs.lang) {
+          try {
+            colored = highlight(item.lines!, item.attrs.lang);
+          } catch (e) {
+            out.problems.push({ line: item.line, message: (e as Error).message });
+          }
+        }
+        const paints = colored ? tokenPaints(theme, back, typeof tone.color === "string" ? tone.color : undefined) : undefined;
         item.lines!.forEach((l, i) => {
           const pad = l.length - l.trimStart().length;
           const id = `${item.id}.${i + 1}`;
           const y = (i - (item.lines!.length - 1) / 2) * fs * 1.45;
-          text(id, item, l.trim() || " ", -size.w / 2 + pad * fs * 0.6, y, fs, { ...tone, anchor: "start", font }, item.id, { x: cx, y: cy }, back);
           out.boxes.set(id, { x: cx, y: cy + y, w: size.w, h: fs * 1.3 });
+          if (!colored || !paints) {
+            text(id, item, l.trim() || " ", -size.w / 2 + pad * fs * 0.6, y, fs, { ...tone, anchor: "start", font }, item.id, { x: cx, y: cy }, back);
+            return;
+          }
+          const x0 = -size.w / 2;
+          out.parts.push({ id, kind: "group", line: item.line, parent: item.id, props: { x: round(x0), y: round(y) } });
+          // Spaces carry no color: a run of words keeps the spaces inside it, drawn as spaces that do not collapse.
+          let at = 0;
+          let k = 0;
+          const runs: { from: number; text: string; paint: (typeof paints)[keyof typeof paints] }[] = [];
+          for (const t of colored[i]!) {
+            const p = paints[t.kind];
+            const last = runs.at(-1);
+            if (!t.text.trim()) {
+              if (last) last.text += t.text;
+            } else if (last && last.paint === p) last.text += t.text;
+            else runs.push({ from: at, text: t.text, paint: p });
+            at += t.text.length;
+          }
+          if (!runs.length) text(`${id}.1`, item, " ", 0, 0, fs, { ...tone, anchor: "start", font }, id, { x: cx + x0, y: cy + y }, back);
+          for (const r of runs) {
+            const shown = r.text.trimEnd().replace(/ /g, "\u00a0");
+            text(`${id}.${++k}`, item, shown, r.from ? measure(l.slice(0, r.from), fs, "mono") : 0, 0, fs, { ...tone, anchor: "start", font, color: r.paint.color, ...(r.paint.weight ? { weight: r.paint.weight } : {}) }, id, { x: cx + x0, y: cy + y }, back);
+          }
         });
         return;
       }
