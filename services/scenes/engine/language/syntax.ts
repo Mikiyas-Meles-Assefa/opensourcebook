@@ -60,7 +60,7 @@ const LOOK = ["color", "fill", "stroke", "weight", "opacity", "rotate", "strokeW
 const ATTRS: Record<string, string[]> = {
   row: ["gap", "align", "back", "role", "enter", ...PLACING],
   stack: ["gap", "align", "back", "role", "enter", ...PLACING],
-  grid: ["cols", "gap", "back", "role", "enter", ...PLACING],
+  grid: ["cols", "gap", "back", "table", "role", "enter", ...PLACING],
   ring: ["size", "arrows", "role", "enter", ...PLACING],
   chain: ["dir", "gap", "role", "enter", ...PLACING],
   free: ["w", "h", "role", "enter", ...PLACING],

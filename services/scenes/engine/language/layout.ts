@@ -5,6 +5,7 @@ import type { Atom, Item } from "./syntax.ts";
 import type { NodeSpec, Props, Role, RoleLook, Theme } from "../core/types.ts";
 import { bestOn, colorOf, inkOn, isRole, readability, roleLook } from "../core/roles.ts";
 import { circle } from "../kits/shapes.ts";
+import { blend } from "../style/color.ts";
 import { highlight, tokenPaints, type Token } from "./highlight.ts";
 import { fitScene, solveScene, type SceneThing } from "../design/abilities/scene.ts";
 import { boxPoint } from "../design/depict/points.ts";
@@ -123,6 +124,27 @@ export function readableOn(fill: string, theme: Theme): string {
   if (!theme.colors.ink || !theme.colors.paper) return "ink";
   if (theme.design) return inkOn(theme, fill);
   return bestOn(theme, theme.colors[fill] ? fill : "paper");
+}
+
+// The looks a table can take beside its style's own: `plain` (no lines), `ruled` (a rule under every row), `grid` (every
+// cell boxed), `striped` (a rule under the header and every other row shaded), `boxed` (a grid in a frame) and `banded`
+// (the header row on a band of color, rows ruled). Shading and bands are worked out from the palette, so each look fits
+// every style. Undefined for a name it does not know.
+export const TABLE_LOOKS = ["plain", "ruled", "grid", "striped", "boxed", "banded"] as const;
+type TableStyle = { lines: "none" | "header" | "rows" | "grid"; rule: string; ruleWidth: number; zebra: string };
+export function tableLook(style: TableStyle, name: string | undefined, theme: Theme): (TableStyle & { band?: string; frame?: boolean }) | undefined {
+  const paper = colorOf(theme, "paper") ?? "#ffffff";
+  const shade = (k: number) => blend(paper, colorOf(theme, "ink") ?? "#000000", k);
+  switch (name) {
+    case undefined: return style;
+    case "plain": return { ...style, lines: "none", zebra: "none" };
+    case "ruled": return { ...style, lines: "rows", zebra: "none" };
+    case "grid": return { ...style, lines: "grid", zebra: "none" };
+    case "striped": return { ...style, lines: "header", zebra: style.zebra !== "none" ? style.zebra : shade(0.07) };
+    case "boxed": return { ...style, lines: "grid", zebra: "none", frame: true };
+    case "banded": return { ...style, lines: "rows", zebra: "none", band: blend(paper, colorOf(theme, "accent") ?? shade(1), 0.14) };
+    default: return undefined;
+  }
 }
 
 // A rectangle's outline, centered on 0,0.
@@ -833,7 +855,12 @@ export function layout(items: Item[], env: Env, cap = MAX_SCALE, stretch?: Item[
         if (isTable(item)) {
           // The style's table: a rule under the header, under every row, or between every cell, and stripes on
           // alternate rows, all behind the words.
-          const t = design!.elements.table;
+          const style = design!.elements.table;
+          const t = tableLook(style, item.attrs.table, theme);
+          if (!t) {
+            out.problems.push({ line: item.line, message: `table=${item.attrs.table} is not a look a table has. It takes ${TABLE_LOOKS.join(", ")}, or none of them for the style's own.` });
+            return;
+          }
           // Rules and stripes only as far as the rows this state shows; the rest of the table is room for rows to come.
           const last = Math.floor(item.children.reduce((m, c, i) => (ghost.has(c) ? m : i), -1) / cols(item));
           const [l, r, top] = [cx - size.w / 2 - gap / 2, cx + size.w / 2 + gap / 2, cy - size.h / 2];
@@ -844,7 +871,13 @@ export function layout(items: Item[], env: Env, cap = MAX_SCALE, stretch?: Item[
           if (t.lines === "rows" || t.lines === "grid") for (let row = 1; row < last; row++) line(`${item.id}.rule${row}`, [l, below(row), r, below(row)], t.ruleWidth);
           if (t.lines === "grid") for (let col = 1; col < widths.length; col++) {
             const x = cx - size.w / 2 + widths.slice(0, col).reduce((a, b) => a + b + gap, 0) - gap / 2;
-            line(`${item.id}.col${col}`, [x, top - gap / 2, x, below(last) + gap / 2], t.ruleWidth);
+            line(`${item.id}.col${col}`, [x, top - gap / 2, x, below(last) + (t.frame ? 0 : gap / 2)], t.ruleWidth);
+          }
+          // A band of color behind the header row, and a frame round the rows shown.
+          if (t.band) out.parts.push({ id: `${item.id}.band`, kind: "path", line: item.line, props: { x: round(cx), y: round(top - gap / 2 + (heights[0]! + gap) / 2), points: rect(r - l, heights[0]! + gap), closed: 1, fill: t.band, stroke: "none", z: -1 } });
+          if (t.frame) {
+            const b = below(Math.max(0, last));
+            out.parts.push({ id: `${item.id}.frame`, kind: "path", line: item.line, props: { points: [l, top - gap / 2, r, top - gap / 2, r, b, l, b, l, top - gap / 2].map(round), closed: 1, fill: "none", stroke: t.rule, strokeWidth: round(t.ruleWidth * 1.5), z: -1 } });
           }
         }
         return;

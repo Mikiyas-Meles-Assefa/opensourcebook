@@ -180,7 +180,7 @@ Values in rows and columns are a table: put them in a grid, one line per row. A 
       normal t1: n1=Express d1=9:05 p1=4
       normal t2: n2=Local d2=9:20 p2=2
 
-A row of words (`row r3` holding three `text` lines) works the same way. Values typed into one line with spaces or bars between them never line up.
+A row of words (`row r3` holding three `text` lines) works the same way. Values typed into one line with spaces or bars between them never line up. `table=` gives it another look than the style's: `plain`, `ruled`, `grid`, `striped`, `boxed` or `banded` (the header on a band).
 
 `into=ID`, `before=ID` and `after=ID` on any line place it relative to something in a keep state. An arrangement's id can be used anywhere a thing's id can, and means everything inside it.
 
