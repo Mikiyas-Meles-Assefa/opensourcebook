@@ -4,11 +4,14 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
-- Technical callouts now move clear of part outlines and other writing as the drawing and camera move.
-
+- Scenes now cut into each other the way the explanation moves: a subject that continues carries over, a shape that becomes another morphs, a visual rhyme matches, a jump of time dips, and a list advance wipes, with the same choice used less often in a row.
+- Whiteboard videos keep everything on one growing board: each scene joins the same surface with a drawn connector, and the last shot pulls back to show the whole board.
+- Videos now design their own pictures from the idea, with a page the agent opens while planning on drawing mechanisms whose parts move and on rebuilding the tables, graphs and equations a source cites as they are said.
+- A program-drawn mechanism can now be animated as one body, with named actions you can trigger again and again and a pose that continues from one beat to the next.
 - Blueprint drawings now default to shaded parts, hidden edges, mounting details and monospaced callouts, with hatched section views that can be pulled out and enlarged.
-
+- Technical callouts now move clear of part outlines and other writing as the drawing and camera move.
 - Flat illustrated scenes now let each idea choose its own composition, custom drawn motion and rhythm instead of fixed layout or animation presets, with subjects that can run past an edge and an optional moving depth background.
+- A video whose plan, notes or sources grow very long no longer loses part of its instructions: the extra is kept whole and the agent opens it in pages when it needs it, and long instructions reach Codex without the command-line limit getting in the way.
 
 ## 2026-11-28
 
