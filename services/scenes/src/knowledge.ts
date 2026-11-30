@@ -9,6 +9,10 @@
  * depicting, the cookbook, media, the worked session, simulation, whiteboard, worked maths. SCENES_AGENT_KNOWLEDGE=index gives the index alone, as before,
  * to compare.
  *
+ * Last comes the toolkit of the video's style, whole and only that style's (`design.world.toolkit` in its file): what
+ * it is built to draw and move, each a line and a snippet that builds as written. Real videos used none of a style's
+ * kits while they were said only on pages to open, so what the agent should reach for is given where it acts.
+ *
  * The given pages stay compact to leave attention for the work. Prompts travel on stdin or in files for every
  * agent; command-line limits no longer set the amount of guidance a video can receive.
  *
@@ -17,9 +21,12 @@
  * own words are otherwise as in their files.
  */
 import type { LibraryEntry } from "../engine/language/library.ts";
+import { themeFrom } from "../engine/render/theme.ts";
+import { toolkitText } from "../engine/style/world.ts";
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { shelf } from "./shelf.ts";
 import { readSkill, type ForVideo } from "./skills.ts";
+import { allStyles } from "./styles.ts";
 
 /** The page on designing from the idea: too deep to give whole, so pointed to, with its parts, when `ideaDesign` is on. */
 export const DESIGN_FROM_IDEA_PAGE = "make-a-video/references/design-from-idea.md";
@@ -130,13 +137,15 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     ...(on("pointing") ? ["`do point id` directs the eye"] : []),
     ...(on("transforms") ? ["`do explode id`, `do dimension id`, `do morph a to=b` take a thing apart, measure it, turn it into another"] : []),
   ];
+  // A style still to pick may come as "auto", which has no toolkit of its own.
+  const toolkit = allStyles().some((s) => s.id === k.style) ? toolkitText(themeFrom(k.style), k.features, k.env) : "";
   const written = k.open ? `the style ${k.style}, the first one, as none is picked yet; once you pick another, read_skill (make-a-video, references/scene-language.md) gives it for yours, though most of it is the same in every style` : `this video's style, ${k.style}`;
   const out = [
     "# The pages given whole",
     "",
-    ideaDesign
+    `${ideaDesign
       ? "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then designing from the idea in short and where its page is, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is."
-      : "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is.",
+      : "What follows are pages of the skills, whole, as they are in their files: first what viewers noticed in finished videos, then how an Open Sourcebook video is made with the tools and the pieces on the shelf. After them, where the rest is."}${toolkit ? " Last, what this video's style is built to draw and move, ready to copy." : ""}`,
     "",
     "## What viewers notice",
     "",
@@ -178,6 +187,16 @@ export function knowledgeText(video: ForVideo, k: Knowledge, pieces: LibraryEntr
     `Its first part, whole, as the ground the rest stands on:`,
     "",
     firstPartOf(guide),
+    ...(toolkit
+      ? [
+          "",
+          "## Your style's toolkit",
+          "",
+          `What ${k.open ? `the style ${k.style}, the first one as none is picked yet, is built to draw and move (about_video answers with the toolkit of the style you pick)` : `this video's style, ${k.style}, is built to draw and move`}: each snippet builds as written, ready to copy into a beat and bend to the idea. A snippet with no \`@\` state of its own goes in a later keep state of the drawing above it.`,
+          "",
+          toolkit,
+        ]
+      : []),
   ];
   return out.join("\n");
 }

@@ -1,6 +1,7 @@
 /**
  * A style's toolkit (`design.world.toolkit`): what the style is built to draw and move, each a line and a snippet. The
- * snippets build as written in their own style.
+ * snippets build as written in their own style, the system prompt carries the video's style's toolkit whole and no
+ * other style's, and the prompt stays within its budget.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -12,7 +13,10 @@ import { themeFrom } from "../engine/render/theme.ts";
 import { resolveWorld, toolkitStandsAlone, toolkitText, WORLD_TOOLKIT_BYTES } from "../engine/style/world.ts";
 import { closeRenderer } from "../pipeline/stages/scene.ts";
 import { useChrome } from "../src/chrome.ts";
+import { PROMPT_BYTES } from "../src/knowledge.ts";
+import { forVideo, systemPrompt } from "../src/prompt.ts";
 import { buildScene } from "../src/scene.ts";
+import { DEFAULT_LIMITS } from "../src/script.ts";
 import { allStyles, styleFile } from "../src/styles.ts";
 import { estimate } from "../src/voice.ts";
 
@@ -30,6 +34,9 @@ const withToolkit = allStyles().map((s) => s.id).filter((id) => toolkitOf(id).le
 // A picture for snippets that show one, kept as the agent keeps one with save_image.
 const fixtures = new URL("./fixtures/", import.meta.url).pathname;
 const assets = { root: fixtures, files: { photo: "documentary-map.png" } };
+
+const request = (style: string) =>
+  ({ id: "tk", title: "How a valve works", brief: "", assumes: [], frame: { width: 1080, height: 1920 }, targetSeconds: 45, style, passages: [{ id: "p1", sourceId: "s", sourceTitle: "Notes", text: "A valve lets water one way." }], limits: DEFAULT_LIMITS }) as never;
 
 test("every style with a world offers a compact toolkit, each entry one line and a snippet", () => {
   const worlds = allStyles().map((s) => s.id).filter((id) => (styleFile(id) as { design?: { world?: unknown } }).design?.world);
@@ -76,3 +83,30 @@ for (const style of withToolkit) {
     }
   });
 }
+
+test("the system prompt carries the video's style's toolkit whole, and no other style's", () => {
+  for (const { id: style } of allStyles()) {
+    const prompt = systemPrompt("files", [], { video: forVideo(request(style), style), style, open: false });
+    const own = toolkitText(themeFrom(style));
+    if (own) {
+      assert.ok(prompt.includes(`## Your style's toolkit\n\nWhat this video's style, ${style}, is built to draw and move`), style);
+      assert.ok(prompt.includes(own), `${style}'s toolkit is given whole`);
+      assert.ok(prompt.trimEnd().endsWith(own), `${style}'s toolkit comes last, nearest the work`);
+    } else assert.ok(!prompt.includes("## Your style's toolkit"), `${style} has no toolkit to give`);
+    for (const other of withToolkit.filter((s) => s !== style)) {
+      for (const e of toolkitOf(other)) assert.ok(!prompt.includes(e.does), `${style}'s prompt carries ${other}'s "${e.does}"`);
+    }
+  }
+  // With worlds switched off there is no toolkit to give.
+  const off = systemPrompt("files", [], { video: forVideo(request("blueprint"), "blueprint"), style: "blueprint", open: false, features: { styleWorlds: false } });
+  assert.ok(!off.includes("## Your style's toolkit"));
+});
+
+test("with the largest toolkit, every style's system prompt stays within the prompt budget", () => {
+  for (const { id: style } of allStyles()) {
+    for (const [access, beside] of [[undefined, false], ["files", false], ["full", false], ["full", true]] as const) {
+      const prompt = systemPrompt(access, [], { video: forVideo(request(style), style), style, open: false }, beside);
+      assert.ok(Buffer.byteLength(prompt) <= PROMPT_BYTES, `${style}/${access}/${beside}: ${Buffer.byteLength(prompt)} bytes`);
+    }
+  }
+});
