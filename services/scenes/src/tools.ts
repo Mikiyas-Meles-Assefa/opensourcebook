@@ -31,7 +31,7 @@ import type { VideoRequest } from "./request.ts";
 import type { Style } from "./styles.ts";
 import { estimate, voiceDownOf, type Segment, type Voice, type VoiceDown, type VoiceTrouble } from "./voice.ts";
 import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, worldSoundNote, type SoundPlan } from "./sound.ts";
-import { worldOf, worldText } from "../engine/style/world.ts";
+import { toolkitText, worldOf, worldText } from "../engine/style/world.ts";
 import type { Toolbox as PictureToolbox } from "./toolbox/index.ts";
 import type { Pictures } from "./toolbox/assets.ts";
 import { parseKeywords } from "../engine/language/keywords.ts";
@@ -289,9 +289,11 @@ const aboutVideo: Tool = {
     const short = text(input.short);
     if (short !== undefined) short ? (ctx.draft.short = short.slice(0, 300)) : delete ctx.draft.short;
     let restyled = false;
+    let picked = false;
     if (style !== undefined && ctx.request.style === "auto") {
       if (!ctx.styles.some((x) => x.id === style)) problems.push(`style: "${style}" is not one of ${ctx.styles.map((x) => x.id).join(", ")}.`);
       else if (style !== styleOf(ctx)) {
+        picked = true;
         restyled = Object.keys(ctx.draft.scenes).length > 0;
         script.style = style;
         ctx.draft.style = style;
@@ -306,6 +308,8 @@ const aboutVideo: Tool = {
     const shelfView = !ideaDesign && preBeat && idea && !ctx.draft.shelfShown ? await shelfForIdea(ctx.folder) : undefined;
     if (shelfView) ctx.draft.shelfShown = "about_video";
     const worldLine = !problems.length ? worldText(theme) : "";
+    // What the style is built to draw and move, first, while the video is planned and whenever the style changes.
+    const toolkit = !problems.length && (preBeat || picked) ? toolkitText(theme) : "";
     const craftPointer =
       ideaDesign && preBeat
         ? "Plan what this video will show before the first beat: read_skill make-a-video references/design-from-idea.md covers planning its visual inventions, drawing mechanisms whose parts move, building cited tables, graphs and equations on screen, and motion design; the optional designPlan keeps your plan on record. Beside it, on demand: references/visual-composition.md, references/style-worlds.md and references/banned-defaults.json (craft advice to weigh). Build custom scenes with programs, primitives and kits; find_piece is an optional toolbox when a mechanism helps."
@@ -316,6 +320,7 @@ const aboutVideo: Tool = {
       ...(shelfView?.images.length ? { images: shelfView.images } : {}),
       text: [
         ...(problems.length ? ["Not taken:", ...problems.map((p) => `- ${p}`)] : []),
+        ...(toolkit ? [`The ${now} style's toolkit: what it is built to draw and move, each snippet building as written, to copy into a beat and bend to the idea (a snippet with no \`@\` state of its own goes in a later keep state of the drawing above it).\n\n${toolkit}\n`] : []),
         `The video: "${script.title}"${script.idea ? `, ${script.idea}` : ", no idea said yet"}. Style: ${now}${ctx.request.style === "auto" ? (script.style ? " (your pick)" : " (none picked yet, so the first style)") : " (set by the request)"}.${leansText(theme)}`,
         ...(worldLine ? [`Configured ${worldLine}`] : []),
         ...(ideaDesign && preBeat ? [`Enabled capabilities: ${MOTION_FEATURE_NAMES.filter((name) => featureEnabled(name)).join(", ") || "none"}. World settings describe the style; only enabled capabilities apply.`] : []),
