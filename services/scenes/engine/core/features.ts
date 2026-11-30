@@ -10,6 +10,7 @@ export const MOTION_FEATURES = {
   movingType: { step: 8, description: "Kinetic typography behaviors and keyword emphasis" },
   autoCamera: { step: 9, description: "Automatic camera framing and motion choreography" },
   rebuiltFigures: { step: 10, description: "Traced and rebuilt editable vector figures" },
+  autoTransitions: { step: 12, description: "Automatic explanation-led scene transitions" },
   craftRules: { step: 11, description: "Craft rule checks and diagnostic feedback in scene reports" },
 } as const;
 
@@ -59,7 +60,7 @@ export function defaultFeatureFlags(): FeatureFlags {
 }
 
 /**
- * Resolve all 12 motion feature switches from environment variables:
+ * Resolve all motion feature switches from environment variables:
  *   1. All features default to enabled (`true`).
  *   2. `SCENES_ONLY=a,b` enables only those named features (or steps).
  *   3. `SCENES_DISABLE=a,b` (or `all` / `*`) disables listed features.

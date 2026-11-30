@@ -14,7 +14,7 @@ export type Transition = { mode: TransitionMode; frames?: number; direction?: Tr
 export const CONTINUOUS_EXIT = "__continuous_exit";
 const EXIT_PREFIX = "__prev.";
 export type HandoffElement = { id: string; kind: Resolved["kind"]; parent?: string; props: Props; matrix: Mat; opacity: number };
-export type Handoff = { width: number; height: number; background: string; elements: HandoffElement[] };
+export type Handoff = { transitionHistory?: ClipMode[]; narration?: import("../motion/transition-planner.ts").BoundaryNarration; width: number; height: number; background: string; elements: HandoffElement[] };
 /** A built scene with how it comes in: a carry or a continuous canvas made here, or a change drawn across the cut. */
 export type ContinuousScene = Scene & { transition?: ClipTransition };
 export function handoff(scene: Scene, frame = scene.frames - 1): Handoff {

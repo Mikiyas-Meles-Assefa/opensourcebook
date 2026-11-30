@@ -1,4 +1,5 @@
 import { carry, handoff, worldJoin, type ContinuousScene, type Handoff, type Transition } from "./continuity.ts";
+import { planTransition, type BoundaryNarration } from "../motion/transition-planner.ts";
 import type { ClipTransition } from "../motion/transitions.ts";
 // Turns scene language into a scene document, then a scene. Each state is laid out in full, and the difference from the
 // state before becomes the steps: new things enter, things with a known id travel, things no longer listed leave.
@@ -36,7 +37,8 @@ const CAMERA_YAW = 60;
 export type BuildOptions = {
   ctx: CompileContext;
   previous?: Handoff;
-  transition?: Transition;
+  transition?: ClipTransition;
+  narration?: BoundaryNarration;
   words?: string[]; // the spoken words, for programs that follow the voice
   assets?: Record<string, string>; // image names the scene may use; nothing else can become an image
   library?: LibraryEntry[];
@@ -1891,9 +1893,9 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     const arriving = crossing ? { move: { frames: s.attrs.move ? Number(s.attrs.move) : Math.min(ctx.theme.moveFrames, Math.round(ctx.fps * 0.4)), ease: (s.attrs.ease as Ease) ?? "out" } } : moved;
     // Something that simply appears is still hidden until its moment: it fades in over the single frame before it.
     const appear = (add: NodeSpec[]) => steps.push({ at: enterAt - 1, move: { frames: 1 }, enter: "fade", add });
-    const mainEnter = s.attrs.enter ?? (s.cut ? "none" : undefined);
+    const mainEnter = s.attrs.enter ?? (s.cut || (s === doc.states[0] && opts.previous && featureEnabled("autoTransitions", featureFlags)) ? "none" : undefined);
     if (addScaled.length) {
-      if (s.attrs.enter === "none" || s.cut) appear(addScaled);
+      if (mainEnter === "none") appear(addScaled);
       else steps.push({ at: enterAt, ...(crossing ? arriving : {}), enter: "fade", add: addScaled });
     }
     // A pop grows past its size before it settles (a spring, about a fifth too big at its widest). A thing already
@@ -2167,20 +2169,23 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     sceneDoc.steps.push(...keywordSteps(chosen, kitCtx, lettering, box));
   }
   try {
-    // How the scene comes in: its own carry (or the one it was asked for), else its style world's way between beats.
-    // A carry or a continuous canvas is made here; a dip, wipe, whip-pan, iris, match-cut or morph is drawn by the video
-    // across the cut, so it comes back on the scene and the result as itself. A first state marked `cut` opts out of
-    // a carried join; a drawn one lies across the cut anyway, like the style's own cut.
+    // Explicit boundaries win. Otherwise edit from the resolved picture, narration and world; with the planner
+    // disabled, retain the world default. Seamless joins alter tracks; drawn joins are rendered across the cut.
     const continuity = featureEnabled("continuity", featureFlags);
     const first = doc.states[0];
-    const own: Transition | undefined = continuity ? opts.transition ?? (first?.carry ? { mode: "carry", frames: Number(first.attrs.move ?? ctx.theme.moveFrames * 2) } : undefined) : undefined;
+    const explicit = opts.transition ?? (first?.carry ? { mode: "carry" as const, frames: Number(first.attrs.move ?? ctx.theme.moveFrames * 2) } : first?.cut ? { mode: "cut" as const } : undefined);
     const compiledDoc = featureEnabled("autoCamera", featureFlags) ? planAutoCamera(sceneDoc, kitCtx, cameraStyleOf(world)) : sceneDoc;
     const settled = pin(settle(compile(compiledDoc, kitCtx)), pins, ctx);
-    const joined = !own && opts.previous && world?.transition && !first?.carry ? worldJoin(world.transition, { previous: opts.previous, scene: settled, carryFrames: ctx.theme.moveFrames * 2 }) : undefined;
-    const seamless = own ?? (joined?.seamless && continuity && !first?.cut ? joined.seamless : undefined);
+    const automatic = featureEnabled("autoTransitions", featureFlags) && opts.previous
+      ? planTransition({ previous: opts.previous, scene: settled, world: world?.transition, narration: opts.narration, explicit, continuity }) : undefined;
+    const chosen = explicit ?? automatic;
+    const own = chosen && ["cut", "carry", "continuous"].includes(chosen.mode) ? chosen as Transition : undefined;
+    const joined = chosen ? undefined : opts.previous && world?.transition ? worldJoin(world.transition, { previous: opts.previous, scene: settled, carryFrames: ctx.theme.moveFrames * 2 }) : undefined;
+    const seamless = own ?? (continuity ? joined?.seamless : undefined);
+    const drawn = chosen && !own ? chosen : joined?.drawn;
     const carried = carry(settled, opts.previous, seamless ?? { mode: "cut" }, featureFlags);
-    const scene: ContinuousScene = !seamless && joined?.drawn ? { ...carried, transition: joined.drawn } : carried;
-    const transition: ClipTransition | undefined = seamless ? scene.transition ?? seamless : joined?.drawn;
+    const scene: ContinuousScene = !seamless && drawn ? { ...carried, transition: drawn } : carried;
+    const transition: ClipTransition | undefined = seamless ? scene.transition ?? seamless : drawn;
     if (heldAt.length) scene.held = heldAt;
     const fonts = keyOf(opts.measure);
     if (fonts) scene.measure = fonts;
@@ -2250,7 +2255,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         return [];
       }
     });
-    return { problems: [], doc: sceneDoc, scene, handoff: handoff(scene), ...(transition ? { transition } : {}), ...(truth.length ? { truth } : {}), ...(measured.length ? { measures: measured } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}), stats };
+    return { problems: [], doc: sceneDoc, scene, handoff: { ...handoff(scene), narration: opts.narration, transitionHistory: [...(opts.previous?.transitionHistory ?? []), ...(opts.previous ? [transition?.mode ?? "cut" as const] : [])] }, ...(transition ? { transition } : {}), ...(truth.length ? { truth } : {}), ...(measured.length ? { measures: measured } : {}), ...(notes.length ? { notes: [...new Set(notes)].slice(0, 6) } : {}), stats };
   } catch (e) {
     return { problems: [{ line: 0, message: `The scene could not be built: ${(e as Error).message}` }], doc: sceneDoc, stats };
   }

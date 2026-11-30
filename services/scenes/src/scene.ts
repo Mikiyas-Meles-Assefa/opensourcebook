@@ -1,4 +1,4 @@
-import { handoff, type Handoff, type Transition } from "../engine/language/continuity.ts";
+import { type Handoff } from "../engine/language/continuity.ts";
 import type { ClipTransition } from "../engine/motion/transitions.ts";
 /**
  * One scene of an Open Sourcebook video, built and read the way the scene stage builds and reads a section: each scene of
@@ -50,7 +50,7 @@ export interface Hold {
 
 export interface SceneContext {
   previous?: Handoff;
-  transition?: Transition;
+  transition?: ClipTransition;
   title: string;
   idea: string;
   brief: string;
@@ -88,6 +88,7 @@ export function sceneJob(c: SceneContext, folder: string): Job {
   const opts = sceneBuildOptions(p, c.assets?.files ?? {}, c.toolbox ?? emptyToolbox(), c.features);
   opts.previous = c.previous;
   opts.transition = c.transition;
+  opts.narration = { text: c.scene.narration, leadingSilence: c.timing.words[0]?.start ?? 0, trailingSilence: Math.max(0, c.timing.seconds - (c.timing.words.at(-1)?.end ?? c.timing.seconds)) };
   return { p, range: { id: c.scene.id, firstWord: 0, lastWord: words.length - 1 }, carry: [], handoff: [], system: "", request: "", opts, folder, log: () => undefined };
 }
 
@@ -159,7 +160,7 @@ export function opening(source: string, defaultMode: "cut" | "carry" | "continuo
 /** Builds a scene's source on these timings with the stage's checker, and reads it. */
 export async function buildScene(c: SceneContext, written: string, folder: string): Promise<Built> {
   const joins = c.previous && featureEnabled("continuity", c.features) ? worldOf(themeFrom(c.style), c.features)?.transition : undefined;
-  const source = opening(written, joins?.mode === "continuous" ? "continuous" : joins?.mode === "carry" || joins?.neverCut ? "carry" : "cut");
+  const source = opening(written, c.previous && featureEnabled("autoTransitions", c.features) ? "carry" : joins?.mode === "continuous" ? "continuous" : joins?.mode === "carry" || joins?.neverCut ? "carry" : "cut");
   const job = sceneJob(c, folder);
   const theme = job.opts.ctx.theme;
   const seconds = job.opts.ctx.frames / job.opts.ctx.fps;
@@ -195,7 +196,7 @@ export async function buildScene(c: SceneContext, written: string, folder: strin
   const found = measured(job, scene, source);
   serious.push(...found.filter((x) => SERIOUS.has(x.kind)).map((x) => x.text));
   const rest = [...checked.warnings, ...found.filter((x) => !SERIOUS.has(x.kind)).map((x) => x.text), ...crafted.filter((w) => !serious.includes(w))];
-  return { ok: true, scene, handoff: handoff(scene), transition: result.transition, theme, problems: [], warnings: [...serious, ...rest], serious, notes, seconds };
+  return { ok: true, scene, handoff: result.handoff, transition: result.transition, theme, problems: [], warnings: [...serious, ...rest], serious, notes, seconds };
 }
 
 /** What the depicter is asked for a thing, as the agent answers it: the depicter's own request, unchanged. */
