@@ -36,9 +36,9 @@
  * The key also answers a turn when the CLI is not signed in.
  */
 import { programOf } from "./locate.ts";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { plainEnv, programReads, tempEnv, toolReads, within, type BoxSpec } from "../box.ts";
 import { epochToIso, heardLimit } from "./limit.ts";
 import { marks } from "./marks.ts";
@@ -195,6 +195,9 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
       const drafts = spec.onDraft ? new ToolInputs(spec.mcp.name, spec.onDraft) : undefined;
       let killed = false;
       let child: ReturnType<typeof run>["child"] | undefined;
+      // Claude Code's own folder for this run's directory, when it is the person's settings folder: made by the CLI even
+      // with no session saved, and this turn's to remove once nothing runs there.
+      let projectFolder: string | undefined;
       const done = (async (): Promise<TurnEnd> => {
         try {
           let command: { bin: string; args: string[]; env: NodeJS.ProcessEnv };
@@ -207,6 +210,8 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
             // A files-only workspace runs in the box too where there is one, reaching its own login as it always does.
             const box = spec.workspace?.box;
             command = box ? { ...box.wrap(bin, args, claudeFilesBoxSpec(bin, spec)), env: { ...env, ...claudeTempEnv(spec.workspace?.tmp) } } : { bin, args, env };
+            projectFolder = claudeProjectFolder(claudeConfigDir(command.env, spec.cwd), spec.cwd);
+            openProjectFolder(projectFolder);
           }
           if (killed) return { ok: false, problem: "stopped" };
           const spawned = run(command.bin, command.args, { cwd: spec.cwd, stdin: spec.prompt, onLine: (line) => readLine(line, seen, drafts, spec.onOwnTool), env: command.env });
@@ -230,6 +235,9 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
           return { ok: false, problem, ...facts, ...(limit ? { limit } : {}), ...saidOf(seen.errorText), detail: `exit ${code}; ${(seen.errorText ?? stderr).slice(0, 300)}` };
         } finally {
           if (promptDir) rmSync(promptDir, { recursive: true, force: true });
+          // The turn is over and nothing runs there any more: the folder Claude Code made for its directory goes,
+          // unless another turn in this connector still uses it or it was there before this one.
+          if (projectFolder && closeProjectFolder(projectFolder)) rmSync(projectFolder, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
         }
       })();
       return {
@@ -249,6 +257,57 @@ export function claudeAdapter(options: ClaudeOptions = {}): AgentAdapter {
  */
 export function claudeTempEnv(tmp: string | undefined): NodeJS.ProcessEnv {
   return tmp ? { ...tempEnv(tmp), CLAUDE_CODE_TMPDIR: tmp } : {};
+}
+
+/**
+ * The folder Claude Code keeps a working directory's own data in, under its settings folder: the directory's real path
+ * with every character that is not a letter or a digit written as `-`. It makes one for every run, even a run that
+ * saves no session (`--no-session-persistence`), so a turn of ours would otherwise leave one behind for every piece of
+ * work.
+ */
+export function claudeProjectFolder(configDir: string, cwd: string): string {
+  let real = cwd;
+  try {
+    real = realpathSync(cwd);
+  } catch {
+    // A folder that is not there (yet) is named as it was given.
+  }
+  return join(resolve(configDir), "projects", real.replace(/[^a-zA-Z0-9]/g, "-"));
+}
+
+/** The settings folder a turn's Claude Code uses: the one its environment names, else the person's own `~/.claude`. */
+export function claudeConfigDir(env: NodeJS.ProcessEnv, cwd: string, home: string = homedir()): string {
+  const named = env.CLAUDE_CONFIG_DIR?.trim();
+  if (!named) return join(home, ".claude");
+  return isAbsolute(named) ? named : resolve(cwd, named);
+}
+
+/**
+ * The Claude Code project folders turns in this connector have open, by path: how many turns use each, and whether it
+ * was already there before the first of them. A folder a turn did not make is never removed, so the person's own
+ * session in that directory, or one a turn can still be resumed from, keeps its own; the last turn out removes the
+ * folder the first one made.
+ */
+const projectFolders = new Map<string, { turns: number; existed: boolean }>();
+
+/** Notes a turn that will run in `folder`'s directory, before the CLI makes its project folder there. */
+function openProjectFolder(folder: string): void {
+  const open = projectFolders.get(folder);
+  if (open) {
+    open.turns += 1;
+    return;
+  }
+  projectFolders.set(folder, { turns: 1, existed: existsSync(folder) });
+}
+
+/** Notes a turn's end: true when it was the last one using `folder` and no turn made that folder. */
+function closeProjectFolder(folder: string): boolean {
+  const open = projectFolders.get(folder);
+  if (!open) return false;
+  open.turns -= 1;
+  if (open.turns > 0) return false;
+  projectFolders.delete(folder);
+  return !open.existed;
 }
 
 /** Claude Code's settings folder for boxed turns: its own, never the person's ~/.claude. */
