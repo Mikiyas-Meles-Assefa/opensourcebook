@@ -9,6 +9,8 @@
  *   POST /folder/read              { folder, path } -> the file's bytes
  *   POST /sources/import           raw bytes, x-project-id, x-import-id, x-source-path -> { folder }
  *   POST /folder/links             {} -> { ok }: which projects are linked changed; the watching asks again
+ *   POST /tools/...                this computer's reading tools (local-tools.ts): a browser, text in pictures,
+ *                                  speech to text, a video's captions
  *
  * The library is the person's own folder: finished videos are copied into it, and nothing here moves, renames or
  * deletes anything in it or in a linked folder. Imports write new files under a project’s sources folder.
@@ -23,6 +25,7 @@ import { lstat, mkdir, open, readdir, realpath, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { LocalReadingTools } from "./local-tools.ts";
 import { writePrivate } from "./secrets.ts";
 
 export const LIBRARY_FILE = "library.json";
@@ -181,6 +184,8 @@ export interface LocalFilesOptions {
   home?: string;
   /** The engine said which projects are linked to a folder changed (folder-watch.ts looks again). */
   onLinks?: () => void;
+  /** This computer's reading tools for the engine (local-tools.ts): `/tools/...`. */
+  tools?: LocalReadingTools;
 }
 
 export class LocalFiles {
@@ -240,6 +245,11 @@ export class LocalFiles {
         }
         const folder = await saveImportedFile(libraryOf(this.o.state, this.o.home).folder, projectId, importId, name, Buffer.concat(chunks));
         return reply(200, { folder });
+      }
+      // This computer's reading tools (local-tools.ts), behind the same token.
+      if (path.startsWith("/tools/")) {
+        if (!this.o.tools) return reply(501, { error: "no_tool", message: "This computer's reading tools are not available from this launcher." });
+        return await this.o.tools.answer(req, res, path);
       }
       const body = req.method === "GET" ? {} : await readJson(req);
       if (req.method === "PUT" && path === "/library") {
