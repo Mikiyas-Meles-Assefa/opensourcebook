@@ -1,6 +1,7 @@
 import { featureEnabled } from "../core/features.ts";
 import { TRANSFORMS } from "../motion/transforms.ts";
-import { composeGuide } from "../style/world.ts";
+import { composeGuide, worldOf } from "../style/world.ts";
+import { isOneBoard } from "./one-board.ts";
 // The scene language's guide for a writer, filled in with what this engine can really do, and the notes code can give
 // a writer about a scene that builds. This file once also had a hosted model write a scene in rounds (`author`); that
 // loop is left out: in Open Sourcebook the person's own agent writes, through the tools in src/tools.ts.
@@ -113,6 +114,8 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
   // The design brain's toolbox (engine/language/toolbox.ts) is taught only to a writer whose engine has it.
   const toolbox = kits.some((k) => k.name === "toolbox");
   const pictures = kits.some((k) => k.name === "toolbox" && (k as { pictures?: boolean }).pictures === true);
+  // A style whose world is one board for the whole video teaches how to work on it.
+  const oneBoard = featureEnabled("continuity", flags) && isOneBoard(worldOf(ctx.theme, flags));
   if (!toolbox) fill.leans = "";
   Object.assign(fill, say);
   const extra = readFileSync(join(PROMPTS, "..", "skills", "make-a-video", "prompts", "engine-language.md"), "utf8")
@@ -120,6 +123,7 @@ export function languagePrompt(opts: BuildOptions, say: Record<string, string> =
   return withLooks((read("engine-language.md") + "\n" + extra).replace(toolbox ? /^$/ : /\{\{leans\}\}\n/, ""), roles)
     .replace(/\[\[toolbox\]\]\n?([\s\S]*?)\[\[\/toolbox\]\]\n?/g, (_, body: string) => (toolbox ? body : ""))
     .replace(/\[\[pictures\]\]\n?([\s\S]*?)\[\[\/pictures\]\]\n?/g, (_, body: string) => (pictures ? body : ""))
+    .replace(/\[\[oneBoard\]\]\n?([\s\S]*?)\[\[\/oneBoard\]\]\n?/g, (_, body: string) => (oneBoard ? body : ""))
     .replace(/\{\{(\w+)\}\}/g, (_, k: string) => fill[k] ?? "");
 }
 

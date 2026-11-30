@@ -62,7 +62,7 @@ export function compile(doc: SceneDoc, ctx: CompileContext): Scene {
     known.set(n.id, { ...props });
   };
   if (camera) {
-    place({ id: CAMERA, kind: "group" }, { ...DEFAULTS, ...cameraProps(ctx) });
+    place({ id: CAMERA, kind: "group" }, { ...DEFAULTS, ...cameraProps(ctx), ...doc.camera });
     timeline.constrain(cameraConstraint(ctx));
   }
 

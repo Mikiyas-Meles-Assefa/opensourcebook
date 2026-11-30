@@ -348,6 +348,39 @@ Use a board when the words build one argument, derivation, plan or story piece b
     @24 keep
     camera b1
 
+[[oneBoard]]
+# One board for the whole video
+
+In this style the whole video is one board, and nothing on it is wiped between scenes. Everything a scene draws stays on the board under its id, where the scene put it, and the next scene starts with all of it there and the camera where the last scene left it. A scene only adds to the board. You decide where each thing goes and how the viewer gets from one idea to the next; nothing is placed, moved or dimmed for you.
+
+Write each scene on the same board: `board b1 w=1 h=1` alone at the top of its first state, with what it writes inside it at `at=X,Y`, in percent of one screen from the board's top left. The board has no edges: `at=150,50` is the middle of the screen to the right, `at=50,150` the one below, `at=-50,50` the one to the left. Keep the same `w` and `h` in every scene, so a place means the same spot all video. What a scene writes without a board fills the board's first screen, over whatever is there.
+
+Ways from one idea to the next, each a line of its own, on anything on the board, whichever scene drew it:
+
+    camera b1 at=1,0,2,1 frames=30        to empty board (corners in screens: here the screen to the right) and draw there
+    camera cloud                          back into something drawn earlier
+    do morph cloud.shape to=sea.shape     an earlier drawing becomes the next
+    do growFrom sea from=cloud            a new drawing grows out of an old one (write the new one with enter=none)
+    do eraseAndRedraw cloud into=sea      wipe one off and draw the next in its place
+    do liftOut cloud.label rise=80        lift a part out
+    do split cloud.shape parts=3          split a drawing apart; do merge a b into=c joins two into one
+    drop cloud                            take a drawing off the board
+
+Writing that lands on an earlier drawing stays exactly where you put it and is reported, and so is writing the camera cannot see as it is written: move to empty board first, or erase what is there. At the very end of the video the camera pulls back to show the whole board.
+
+    @0 enter=draw
+    board b1 w=1 h=1
+      box river "river" role=key at=150,40
+    camera b1 at=1,0,2,1 frames=30
+    @6 keep
+    arrow rain -> river
+    @12 keep
+    camera rain zoom=0.7
+    @18 keep
+    do morph rain.shape to=river.shape frames=40
+    camera b1 at=0,0,2,1
+
+[[/oneBoard]]
 [[/toolbox]]
 # Readable
 
