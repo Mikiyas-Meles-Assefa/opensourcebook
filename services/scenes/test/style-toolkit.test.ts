@@ -20,6 +20,7 @@ import { buildScene } from "../src/scene.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { allStyles, listStyles, styleFile } from "../src/styles.ts";
 import { callTool, emptyDraft, type ToolContext } from "../src/tools.ts";
+import { CARRIED_MECHANISM, carriedMechanismText } from "../src/toolkit-notes.ts";
 import { estimate, silentVoice } from "../src/voice.ts";
 
 useChrome();
@@ -86,6 +87,25 @@ for (const style of withToolkit) {
   });
 }
 
+// The carried mechanism about_video gives before the first beat: one beat plays an action with `do act`, the next
+// starts with `@0 carry` from where it stood. It builds in every style, and the next beat comes in carried.
+test("the mechanism carried across two beats builds as written in every style", async () => {
+  const { program, first, next } = CARRIED_MECHANISM;
+  for (const { id: style } of allStyles()) {
+    const scene = { id: "s1", narration, onScreenText: [], visual: "A flap opens, then shuts.", cites: [] };
+    const base = { title: "t", idea: "A flap opens and shuts.", brief: "", style, frame: { width: 1080, height: 1920 }, scene, timing: estimate(narration), toolbox: emptyToolbox(), assets };
+    const one = await buildScene(base, `${program}\n${first}\n`, join(folder, "carry", style, "1"));
+    assert.deepEqual(one.problems, [], `${style} beat 1`);
+    assert.ok(one.handoff, `${style}: beat 1 hands its program on`);
+    const two = await buildScene({ ...base, scene: { ...scene, id: "s2" }, previous: one.handoff! }, `${program}\n${next}\n`, join(folder, "carry", style, "2"));
+    assert.deepEqual(two.problems, [], `${style} beat 2`);
+    assert.ok(two.transition?.mode === "carry" || two.transition?.mode === "continuous", `${style}: beat 2 is carried (${two.transition?.mode})`);
+  }
+  // As the agent reads it in about_video's answer.
+  const text = carriedMechanismText();
+  assert.ok(text.includes("    do act v verb=open") && text.includes("    @0 carry") && text.includes('    action("open"'));
+});
+
 test("the system prompt carries the video's style's toolkit whole, and no other style's", () => {
   for (const { id: style } of allStyles()) {
     const prompt = systemPrompt("files", [], { video: forVideo(request(style), style), style, open: false });
@@ -131,6 +151,7 @@ test("about_video answers first with the toolkit of the video's style while it i
   assert.equal(set.isError, undefined, set.text);
   assert.ok(set.text.startsWith("The blueprint style's toolkit:"), set.text.slice(0, 200));
   assert.ok(set.text.includes(toolkitText(themeFrom("blueprint"))));
+  assert.ok(set.text.includes(carriedMechanismText()), "the carried mechanism is given while the video is planned");
 
   const ctx = context("auto");
   const picked = await callTool("about_video", { style: "whiteboard" }, ctx);

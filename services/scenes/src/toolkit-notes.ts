@@ -145,3 +145,34 @@ export function toolkitNotes(toolkit: WorldToolkitEntry[] | undefined, beat: Bea
   }
   return out;
 }
+
+/**
+ * A mechanism carried across two beats, as written: the program and an action played with `do act` in one beat, then
+ * `@0 carry` and the same run line in the next, which starts where the first ended. Each beat's source holds its own
+ * program block. Built in every style by test/style-toolkit.test.ts.
+ */
+export const CARRIED_MECHANISM = {
+  program: `program valve doc="A flap that opens and shuts on its hinge."
+  state({open:0});
+  group("flap", {x:W/2, y:H/2});
+  path("leaf", {parent:"flap", points:rect(0,-12,W*0.4,24), fill:"accent"});
+  action("open", [{target:"flap", behavior:"settle", args:{dr:-60, frames:18}}], {open:1});
+  action("shut", [{target:"flap", behavior:"settle", args:{dr:60, frames:18}}], {open:0});
+end`,
+  first: "@0\nrun valve v w=900 h=900\n@3 keep\ndo act v verb=open",
+  next: "@0 carry\nrun valve v w=900 h=900\n@2 keep\ndo act v verb=shut",
+};
+
+const indented = (text: string) => text.split("\n").map((l) => `    ${l}`).join("\n");
+
+/** The carried mechanism as the agent reads it. */
+export function carriedMechanismText(): string {
+  const { program, first, next } = CARRIED_MECHANISM;
+  return [
+    "A mechanism across two beats, as written (each beat's source holds its own program block): an action played with `do act` on its word, then the next beat carried on from where it stood.",
+    "Beat 1:",
+    indented(`${program}\n${first}`),
+    "Beat 2, the same program block, then:",
+    indented(next),
+  ].join("\n");
+}

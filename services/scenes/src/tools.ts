@@ -32,7 +32,7 @@ import type { Style } from "./styles.ts";
 import { estimate, voiceDownOf, type Segment, type Voice, type VoiceDown, type VoiceTrouble } from "./voice.ts";
 import { EFFECT_GAP, EFFECT_LEVELS, KIT, kitText, MUSIC_LEVELS, worldSoundNote, type SoundPlan } from "./sound.ts";
 import { toolkitText, worldOf, worldText } from "../engine/style/world.ts";
-import { toolkitNotes } from "./toolkit-notes.ts";
+import { carriedMechanismText, toolkitNotes } from "./toolkit-notes.ts";
 import type { Toolbox as PictureToolbox } from "./toolbox/index.ts";
 import type { Pictures } from "./toolbox/assets.ts";
 import { parseKeywords } from "../engine/language/keywords.ts";
@@ -335,6 +335,8 @@ const aboutVideo: Tool = {
         ...(ctx.draft.designPlan ? [`Design plan: ${ctx.draft.designPlan}`] : []),
         ...(ctx.draft.short ? [`Shorter because: ${ctx.draft.short}`] : []),
         ...(craftPointer ? [craftPointer] : []),
+        // How a program's actions and carry read when written, once, while the video is planned.
+        ...(craftPointer && featureEnabled("continuity") ? [carriedMechanismText()] : []),
         ...(shelfView ? [shelfView.text] : []),
       ].join("\n"),
     };
