@@ -91,6 +91,7 @@ test("about_video with ideaDesign ON does not dump shelfForIdea before Beat 1 an
   assert.equal(answer.images, undefined, "no shelf contact sheet pre-attached before Beat 1");
   assert.equal(ctx.draft.shelfShown, undefined, "shelfShown stays unset");
   assert.ok(answer.text.includes(worldText(themeFrom("flat"))), answer.text);
+  assert.match(answer.text, /Plan what this video will show before the first beat: read_skill make-a-video references\/design-from-idea\.md/);
   assert.match(answer.text, /references\/visual-composition\.md/);
   assert.match(answer.text, /references\/banned-defaults\.json/);
   assert.match(answer.text, /find_piece/);
@@ -147,7 +148,7 @@ test("about_video accepts and persists optional designPlan, echoes it, and never
   // After Beat 1 is written, about_video does not repeat the pre-beat design pointer.
   const afterBeat1 = await callTool("about_video", { title: "Levers revised" }, noPlan);
   assert.equal(afterBeat1.isError, undefined, afterBeat1.text);
-  assert.doesNotMatch(afterBeat1.text, /Design each beat from the idea first/);
+  assert.doesNotMatch(afterBeat1.text, /Plan what this video will show before the first beat/);
 });
 
 test("legacy ideaDesign disabled fallback still attaches shelfForIdea once before Beat 1", async () => {
@@ -162,7 +163,7 @@ test("legacy ideaDesign disabled fallback still attaches shelfForIdea once befor
     assert.equal(first.images?.length, 1, "legacy mode attaches whole-shelf contact sheet once");
     assert.equal(ctx.draft.shelfShown, "about_video");
     assert.ok(first.text.includes(shelfToolFraming(shelfPieces().length)), first.text);
-    assert.doesNotMatch(first.text, /Design each beat from the idea first/);
+    assert.doesNotMatch(first.text, /Plan what this video will show before the first beat/);
 
     // Calling about_video again does not re-attach the sheet.
     const second = await callTool("about_video", { idea: "Updated idea." }, ctx);
