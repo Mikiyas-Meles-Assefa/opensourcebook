@@ -4,6 +4,11 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-11-30
 
+- Videos can show code in any language, coloured from the style's own palette, and show it running line by line from the steps your agent recorded when it ran it. Tables get their own look (plain, ruled, grid, striped, boxed or banded), and a new card shows a term, a number, a rule or a quote.
+- A long quote read over a still picture is pointed out to the agent while it works, with ways to move it along with the voice.
+- Guides and videos can show the real figures from your PDFs, with their caption, source and page under them.
+- The style picker always shows each style's current look: its picture is drawn from its own world and drawn again whenever the style changes.
+- Videos can show real screenshots of websites, a whole page, a scrolled screen or one part of it, and a few seconds of recorded use.
 - Stop a video to change its brief, length or style while keeping the saved draft, and optionally approve its scene list before drawing starts.
 
 - Before starting a plan, pick one style for all its videos; each video can still have its own style.
