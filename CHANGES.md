@@ -4,6 +4,7 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 ## 2026-12-01
 
+- Project cards and the Library now show a finished scene of each video, drawn in full, instead of its first second; a tall video fills more of a wide card, and pictures appear faster and at once when you come back. A project shows its best thing made, a video before a newer quiz; one with nothing made yet shows a good picture from its own sources, or a plain soft panel when they have none. Quizzes, flashcards, guides and audio show their first words over their mark.
 - Settings › Updates can start Update and restart from its own row, and a copy that cannot update itself says why with a Check again button.
 - Settings › Voice shows each voice service as a card with what it needs and whether it is set up, and a long voice list shows five at a time and can be narrowed by language.
 
@@ -25,7 +26,6 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 - Stop a video to change its brief, length or style while keeping the saved draft, and optionally approve its scene list before drawing starts.
 - Before starting a plan, pick one style for all its videos; each video can still have its own style.
 - When a newer version of Open Sourcebook is out, an Update available button appears at the top right of every screen. It shows what is new, and Update and restart installs it and opens Open Sourcebook again, in the desktop app, the one-line install, `npx` and a git clone. Settings › Updates shows the version you have, with a Check for updates button.
-- Project cards and the Library now show a finished scene of each video, drawn in full, instead of its first second; a tall video fills more of a wide card, and pictures appear faster and at once when you come back. A project shows its best thing made, a video before a newer quiz; one with nothing made yet shows a good picture from its own sources, or a plain soft panel when they have none. Quizzes, flashcards, guides and audio show their first words over their mark.
 - Four styles are offered for now: Whiteboard, Blueprint, Flat illustrated and Documentary, the ones rebuilt as whole worlds. The other styles stay in the app, hidden, until they reach the same bar.
 - While it writes a video, the agent now sees each scene as phone-size frames at its key moments, with the words spoken at each and what was measured, and says what it saw before it moves on, so a title over a picture or an empty lower half is caught as it works rather than only in the finished video.
 - Scenes now cut into each other the way the explanation moves: a subject that continues carries over, a shape that becomes another morphs, a visual rhyme matches, a jump of time dips, and a list advance wipes, with the same choice used less often in a row.
