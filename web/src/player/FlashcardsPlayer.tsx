@@ -128,7 +128,8 @@ export function FlashcardsPlayer({ output, sources, active = true, progress, kee
       if (sitting.ended) return;
       else if (k === "ArrowRight") move(1);
       else if (k === "ArrowLeft") move(-1);
-      else if ((k === " " || k === "Enter") && !(e.target instanceof HTMLButtonElement && k === "Enter")) {
+      // Space and Enter on a button press that button (a name, a slot, an option); only elsewhere do they turn the card or go on.
+      else if ((k === " " || k === "Enter") && !(e.target instanceof HTMLElement && e.target.closest("button"))) {
         if (mark === "self" && !flipped && !markedHere) setFlipped(true);
         else if (mark !== "self" || markedHere) move(1);
         else return;

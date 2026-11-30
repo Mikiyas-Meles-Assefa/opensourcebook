@@ -161,3 +161,24 @@ test("a card about a picture: the picture leads, its chip opens the source at it
   expect(screen.getByRole("button", { name: "Got it" })).toHaveClass("fcgot");
   expect(screen.getByRole("button", { name: "Not yet" })).toBeInTheDocument();
 });
+
+test("on a card that asks, Space and Enter press the button they are on and do not move on", async () => {
+  const ask = {
+    id: "l1", kind: "ask",
+    front: [{ type: "labelPicture", prompt: "Name each part marked.", url: "/v1/assets/f84", marks: [{ mark: "A", answer: "Receptor" }], extra: ["Nucleus"] }],
+    cites: [],
+  };
+  renderApp("/outputs/o1", {
+    ...routes(),
+    "GET /v1/outputs/:id": ({ params }: { params: Record<string, string> }) => ({ output: { ...output(params.id!, { projectId: "p1", planId: "pl1", itemId: "i1" }), payload: { schemaVersion: 3, id: params.id, title: "Parts", tags: [], cards: [ask, cards[0]] } } }),
+  });
+  const card = await screen.findByLabelText("Card 1 of 2");
+  within(card).getByRole("button", { name: "Receptor" }).focus();
+  await userEvent.keyboard(" ");
+  expect(screen.getByLabelText("Card 1 of 2")).toBeInTheDocument();
+  expect(within(card).getByRole("button", { name: "What A is: Receptor" })).toBeInTheDocument();
+  within(card).getByRole("button", { name: "Check" }).focus();
+  await userEvent.keyboard("{Enter}");
+  expect(within(card).getByRole("status").textContent).toMatch(/^Right\./);
+  expect(screen.getByLabelText("Card 1 of 2")).toBeInTheDocument();
+});
