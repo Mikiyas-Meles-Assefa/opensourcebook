@@ -538,6 +538,8 @@ export class Turns {
       durationMs,
     };
     this.log(`${turn.callback ? `turn ${short(turn.id)}` : `probe ${turn.agent}`}: ${problem ?? (turn.callback ? "done" : "ok")}${limit ? `, resets ${limit.resets ?? limit.resetsAt}` : ""} in ${(durationMs / 1000).toFixed(1)}s, ${turn.toolCalls} tool call${turn.toolCalls === 1 ? "" : "s"}${result.firstTokensIn !== undefined ? `, first call ${result.firstTokensIn} in` : ""}${result.detail && problem ? ` (${result.detail})` : ""}`);
+    // With sessions kept (OPENSOURCEBOOK_KEEP_AGENT_SESSIONS=1), where to find this one: the work folder and its id.
+    if (result.sessionId) this.log(`${turn.callback ? `turn ${short(turn.id)}` : `probe ${turn.agent}`}: session ${result.sessionId} in ${turn.cwd}`);
     this.turns.delete(turn.id);
     if (turn.cwd && !turn.workspace) await rm(turn.cwd, { recursive: true, force: true }).catch(() => undefined);
     if (turn.tmp) await rm(turn.tmp, { recursive: true, force: true }).catch(() => undefined);

@@ -308,3 +308,32 @@ test("a turn removes the project folder Claude Code made for its directory, and 
     rmSync(base, { recursive: true, force: true });
   }
 });
+
+test("with sessions kept it saves the session, keeps its folder and says the id; off it saves none and removes the folder", async () => {
+  const saved = process.env.CLAUDE_CONFIG_DIR;
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "opensourcebook-claude-kept-")));
+  const config = join(base, "config");
+  const work = join(base, "jobs", "j1", "work");
+  mkdirSync(work, { recursive: true });
+  const sessionId = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
+  const bin = projectMakingCli(base, sessionId);
+  const folder = claudeProjectFolder(config, work);
+  process.env.CLAUDE_CONFIG_DIR = config;
+  try {
+    const off = await claudeAdapter({ bin }).run({ ...spec, cwd: work }).done;
+    assert.equal(off.ok, true);
+    assert.equal(off.sessionId, undefined, "a session that is not kept is not reported");
+    assert.equal(existsSync(folder), false, "off, the folder goes with the turn");
+    assert.ok(claudeArgs(spec).includes("--no-session-persistence"));
+    assert.ok(!claudeArgs(spec, undefined, true).includes("--no-session-persistence"), "kept, it saves the session");
+
+    const kept = await claudeAdapter({ bin, keepSessions: true }).run({ ...spec, cwd: work }).done;
+    assert.equal(kept.ok, true);
+    assert.equal(kept.sessionId, sessionId);
+    assert.equal(existsSync(join(folder, "memory", "note.md")), true, "kept, the project folder stays");
+  } finally {
+    if (saved === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = saved;
+    rmSync(base, { recursive: true, force: true });
+  }
+});
