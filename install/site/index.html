@@ -145,6 +145,7 @@ main .points { grid-area: points; align-self: start; }
   background: #0e1015; border: 1px solid var(--border); box-shadow: var(--float);
 }
 .film-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.js .film-video { cursor: pointer; }
 .film-sound {
   position: absolute; right: 12px; bottom: 12px;
   display: none; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px;
@@ -294,6 +295,8 @@ figcaption .from { color: var(--muted); }
   .points { grid-template-columns: minmax(0, 1fr); }
   .dl { flex-wrap: wrap; }
   .cmd { white-space: normal; overflow-wrap: normal; font-size: 12px; }
+  .cmds { order: 3; flex-basis: 100%; }
+  .line .icon-button { margin-left: auto; }
   .system { padding: 6px 4px; }
   .film { margin-top: 22px; }
   .film-frame { border-radius: 10px; }
@@ -319,7 +322,7 @@ figcaption .from { color: var(--muted); }
 </a>
 <nav class="links" aria-label="Links">
 <a class="github" href="https://github.com/Mikiyas-Meles-Assefa/opensourcebook"><svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
-<a href="https://github.com/Mikiyas-Meles-Assefa/opensourcebook/tree/main/docs">Read the docs</a>
+<a href="https://github.com/Mikiyas-Meles-Assefa/opensourcebook/blob/main/docs/USING.md">Read the docs</a>
 </nav>
 </header>
 
@@ -332,10 +335,7 @@ figcaption .from { color: var(--muted); }
 
 <figure class="film">
 <div class="film-frame">
-<!-- TODO(film): the launch film is still rendering. Put it at /media/tour.mp4 (16:9, H.264, +faststart)
-     and a frame of it at /media/tour-poster.jpg (1280x720; for now a still from its storyboard).
-     Until the file is there the poster shows and the sound button stays hidden. -->
-<video class="film-video" autoplay muted loop playsinline preload="metadata" poster="/media/tour-poster.jpg" width="1280" height="720" aria-label="A tour of Open Sourcebook: sources go in, explainer videos in four styles come out">
+<video class="film-video" muted loop playsinline controls preload="none" poster="/media/tour-poster.jpg" width="1280" height="720" aria-label="A tour of Open Sourcebook: sources go in, explainer videos in four styles come out">
 <source src="/media/tour.mp4" type="video/mp4">
 </video>
 <button class="film-sound" type="button" aria-pressed="false"><svg class="film-icon-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg><svg class="film-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg><svg class="film-icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span class="film-label">Sound on</span></button>
@@ -477,12 +477,18 @@ figcaption .from { color: var(--muted); }
     helpToggle.setAttribute("aria-expanded", String(open));
   });
 
-  /* The launch film: muted while it plays by itself; one button turns the sound on (from the start), off, or plays it */
+  /* The launch film. On a wide screen it plays muted by itself; on a phone, when less motion is asked
+     for, or with data saving on, it waits as a still and loads nothing. The button, or the film itself,
+     turns the sound on (from the start), off, or plays it. Watched with sound to the end, it goes back
+     to its muted loop, or to waiting. Without scripts the browser's own controls stay. */
   var film = document.querySelector(".film-video");
   var filmBox = document.querySelector(".film");
   var sound = document.querySelector(".film-sound");
   var soundLabel = document.querySelector(".film-label");
-  var stillFilm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var connection = navigator.connection;
+  var quietFilm = !!((window.matchMedia && (window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    window.matchMedia("(max-width: 640px)").matches)) || (connection && connection.saveData));
+  film.removeAttribute("controls");
   function filmState() {
     var playing = !film.paused;
     sound.classList.toggle("is-paused", !playing);
@@ -490,23 +496,34 @@ figcaption .from { color: var(--muted); }
     soundLabel.textContent = !playing ? "Play" : film.muted ? "Sound on" : "Sound off";
     sound.setAttribute("aria-pressed", String(playing && !film.muted));
   }
-  function filmReady() { filmBox.classList.add("ready"); filmState(); }
-  if (stillFilm) { film.removeAttribute("autoplay"); film.pause(); }
-  ["play", "pause", "volumechange"].forEach(function (name) { film.addEventListener(name, filmState); });
-  film.addEventListener("loadeddata", filmReady);
-  if (film.readyState >= 2) filmReady();
-  sound.addEventListener("click", function () {
-    if (film.paused) {
-      film.muted = false;
-    } else if (film.muted) {
-      film.muted = false;
-      film.currentTime = 0;
-    } else {
-      film.muted = true;
-    }
-    if (film.paused) { var p = film.play(); if (p && p.catch) p.catch(function () {}); }
+  function startFilm(withSound) {
+    film.muted = !withSound;
+    film.loop = !withSound;
+    if (withSound) film.currentTime = 0;
+    var p = film.play();
+    if (p && p.catch) p.catch(function () {});
     filmState();
+  }
+  function pressFilm() {
+    if (film.paused || film.muted) startFilm(true);
+    else { film.muted = true; film.loop = true; filmState(); }
+  }
+  ["play", "pause", "volumechange"].forEach(function (name) { film.addEventListener(name, filmState); });
+  film.addEventListener("ended", function () {
+    if (quietFilm) {
+      film.muted = true;
+      film.loop = true;
+      if (film.load) film.load();
+      filmState();
+    } else {
+      startFilm(false);
+    }
   });
+  sound.addEventListener("click", pressFilm);
+  film.addEventListener("click", pressFilm);
+  filmBox.classList.add("ready");
+  if (!quietFilm) { film.preload = "auto"; startFilm(false); }
+  filmState();
 
   /* The app window and the clip in front of it */
   var screens = document.querySelectorAll(".screen");

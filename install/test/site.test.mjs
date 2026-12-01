@@ -79,8 +79,6 @@ test('every local href, src and video poster resolves to a site file', async () 
     if (path === '/') continue;
     assert.ok(!path.startsWith('//'), `external resource: ${path}`);
     // /llms.txt is served directly from site/, like the other static files.
-    // TODO(film): drop this exception once the launch film is at media/tour.mp4.
-    if (path === '/media/tour.mp4') continue;
     assert.ok((await stat(new URL(`.${path}`, site))).isFile(), path);
     checked++;
   }
@@ -114,7 +112,7 @@ test('page requests only its own assets and has no inline event attributes', () 
 // Run the actual page script with just its browser APIs supplied. This checks that the
 // system switch drives the download, the command and the help, and that the copy buttons,
 // the help and the animation all still work.
-function runPage(navigator = {}) {
+function runPage(navigator = {}, quiet = false) {
   const element = (dataset = {}, textContent = '') => {
     const classes = new Set();
     const listeners = {};
@@ -144,9 +142,12 @@ function runPage(navigator = {}) {
   const reels = [element({ name: 'Whiteboard' }), element({ name: 'Blueprint' })];
   const single = Object.fromEntries(['.copy-command', '.copy-prompt', '.help-toggle', '.screen-cap', '.clip-style',
     '.style-name', '.stage', '.film', '.film-sound', '.film-label'].map((selector) => [selector, element()]));
-  const film = Object.assign(element(), { paused: false, muted: true, currentTime: 3, readyState: 4 });
+  // Without autoplay in the markup the film starts paused; the script starts it on a wide screen.
+  const film = Object.assign(element(), { paused: true, muted: true, loop: true, currentTime: 3, preload: 'none' });
   film.play = function () { this.paused = false; return Promise.resolve(); };
   film.pause = function () { this.paused = true; };
+  film.load = function () { this.paused = true; this.currentTime = 0; this.loaded = true; };
+  film.removeAttribute = function (name) { this.removed = [...(this.removed ?? []), name]; };
   single['.film-video'] = film;
   const help = element();
   const groups = {
@@ -168,7 +169,8 @@ function runPage(navigator = {}) {
       getElementById: (id) => { assert.equal(id, 'first-open'); return help; },
     },
     navigator: { ...navigator, clipboard: { writeText(text) { copied = text; return Promise.resolve(); } } },
-    window: { matchMedia: () => ({ matches: false }) },
+    // `quiet` stands for a phone, less motion asked for, or data saving: every such query matches.
+    window: { matchMedia: () => ({ matches: quiet }) },
     setInterval(fn) { intervals.push(fn); }, setTimeout() {}, clearTimeout() {},
   });
   return { systems, links, commands, helpLinks, helpNotes, help, single, film, screens, reels, intervals, copied: () => copied };
@@ -221,29 +223,58 @@ for (const [name, navigator, expected] of [
   });
 }
 
-test('the launch film block is 16:9, plays muted by itself, and has one sound or play button', () => {
+test('the launch film block is 16:9, loads nothing by itself, and keeps native controls without scripts', () => {
   const block = html.match(/<figure class="film">([\s\S]*?)<\/figure>/)?.[1];
   assert.ok(block, 'film figure');
   const video = block.match(/<video\b[^>]*>/)?.[0];
-  for (const attr of ['autoplay', 'muted', 'loop', 'playsinline']) assert.match(video, new RegExp(`\\s${attr}\\b`), attr);
+  for (const attr of ['muted', 'loop', 'playsinline', 'controls']) assert.match(video, new RegExp(`\\s${attr}\\b`), attr);
+  assert.doesNotMatch(video, /\sautoplay\b/, 'the script decides whether it plays by itself');
+  assert.match(video, /preload="none"/);
   assert.match(video, /poster="\/media\/tour-poster\.jpg"/);
   assert.match(block, /<source src="\/media\/tour\.mp4" type="video\/mp4">/);
   assert.match(html, /\.film-frame \{[^}]*aspect-ratio: 16 \/ 9/);
   assert.match(block, /class="film-sound"[^>]*>[\s\S]*<span class="film-label">Sound on<\/span>/);
+});
 
+test('on a wide screen the film plays muted, and sound plays it once from the top, then back to the loop', () => {
   const page = runPage({ platform: 'MacIntel' });
-  assert.ok(page.single['.film'].classList.contains('ready'), 'a loaded film shows its button');
+  assert.deepEqual(page.film.removed, ['controls']);
+  assert.ok(page.single['.film'].classList.contains('ready'));
+  assert.equal(page.film.paused, false, 'plays by itself');
+  assert.equal(page.film.muted, true);
+  assert.equal(page.film.preload, 'auto');
   assert.equal(page.single['.film-label'].textContent, 'Sound on');
   page.single['.film-sound'].listeners.click();
   assert.equal(page.film.muted, false);
+  assert.equal(page.film.loop, false, 'with sound it plays once');
   assert.equal(page.film.currentTime, 0, 'sound on starts the film from the top');
   assert.equal(page.single['.film-label'].textContent, 'Sound off');
+  page.film.listeners.ended();
+  assert.equal(page.film.muted, true, 'after the end it goes back to muted');
+  assert.equal(page.film.loop, true);
+  assert.equal(page.film.paused, false);
+  page.film.listeners.click();
+  assert.equal(page.film.muted, false, 'clicking the film works like the button');
   page.single['.film-sound'].listeners.click();
   assert.equal(page.film.muted, true);
-  page.film.pause();
-  page.single['.film-sound'].listeners.click();
+  assert.equal(page.single['.film-label'].textContent, 'Sound on');
+});
+
+test('on a phone, with less motion or data saving, the film waits as a still until pressed', () => {
+  const page = runPage({ platform: 'iPhone' }, true);
+  assert.equal(page.film.paused, true, 'does not play by itself');
+  assert.equal(page.film.preload, 'none', 'loads nothing until pressed');
+  assert.ok(page.single['.film'].classList.contains('ready'));
+  assert.equal(page.single['.film-label'].textContent, 'Play');
+  page.film.listeners.click();
   assert.equal(page.film.paused, false);
-  assert.equal(page.single['.film-label'].textContent, 'Sound off');
+  assert.equal(page.film.muted, false, 'pressed, it plays with sound');
+  assert.equal(page.film.currentTime, 0);
+  page.film.paused = true;
+  page.film.listeners.ended();
+  assert.equal(page.film.loaded, true, 'after the end it shows its still again');
+  assert.equal(page.film.muted, true);
+  assert.equal(page.single['.film-label'].textContent, 'Play');
 });
 
 test('the page offers only the four styles 0.3 ships', () => {
