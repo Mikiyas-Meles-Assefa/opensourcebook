@@ -4,31 +4,60 @@
 
 Understand what you have to read. Explain what you know.
 
+<!-- VIDEO PLACEHOLDER 1 of 6: the launch film (16:9). Drag the file into a GitHub comment or release box, then replace the next line with the https://github.com/user-attachments/assets/... URL, alone on its line. -->
+**[VIDEO PLACEHOLDER: launch film, 16:9]**
+
+<!-- VIDEO PLACEHOLDER 2 of 6: the "doomscroll your sources" clip. Replace the next line with its user-attachments URL, alone on its line. -->
+**[VIDEO PLACEHOLDER: doomscroll your sources]**
+
+## Made with Open Sourcebook
+
+Each of these was made by the app from the sources named under it, with its own narration.
+
+**The Great Molasses Flood, 1919.** Documentary style, from three Wikipedia articles.
+
+<!-- VIDEO PLACEHOLDER 3 of 6: readme-media/molasses-flood-documentary.mp4 -->
+**[VIDEO PLACEHOLDER: molasses-flood-documentary.mp4]**
+
+**How the heart's electrical signal makes it pump.** Whiteboard style, from two pages of an OpenStax textbook.
+
+<!-- VIDEO PLACEHOLDER 4 of 6: readme-media/heart-signal-whiteboard.mp4 -->
+**[VIDEO PLACEHOLDER: heart-signal-whiteboard.mp4]**
+
+**How an index fund works.** Flat illustrated style, from two Investor.gov pages.
+
+<!-- VIDEO PLACEHOLDER 5 of 6: readme-media/index-fund-flat.mp4 -->
+**[VIDEO PLACEHOLDER: index-fund-flat.mp4]**
+
+**Self-attention: each word weighs every other word.** Blueprint style, from the PDF of the paper "Attention Is All You Need".
+
+<!-- VIDEO PLACEHOLDER 6 of 6: readme-media/self-attention-blueprint.mp4 -->
+**[VIDEO PLACEHOLDER: self-attention-blueprint.mp4]**
+
+## What it is
+
 Preparing for an exam · reading a stack of papers · getting a new colleague up to speed · turning a manual into something people will watch.
 
-Add your PDFs, notes, slides and links. Open Sourcebook turns them into a short explainer video, drawn scene by scene, and into flashcards, a quiz, a guide, audio and answers. Every cite is checked word for word against your source.
+Add your PDFs, notes, slides, papers, repos and links. Open Sourcebook turns them into a short explainer video, drawn scene by scene, and into flashcards, a quiz, a guide, audio and answers. Every cite is checked word for word against your source.
 
 Free and open source. It runs on your own computer, on the AI plan you already have (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and more) or on a model API key, and your files stay on your computer.
 
 Website: [opensourcebook.app](https://opensourcebook.app)
 
-<!-- DEMO CLIP PLACEHOLDER. A short clip recorded from the real app goes here: a file dropped in, a video being made and played, a cited answer opening its passage, a card flipped. Until it is recorded, nothing is shown in this place. -->
-
-<!-- SCREENSHOTS PLACEHOLDER. Two or three pictures of the real app go here: a project with its sources and chat, a video playing, a quiz or a set of flashcards. Until they are taken, nothing is shown in this place. -->
-
 ## What you get
 
 | | |
 |---|---|
-| **Explainer videos, drawn for your material** | Each scene is written and drawn, the agent looks at its own frames and fixes them, and a fresh viewer reviews the cut before you see it. With captions, and with narration, music and sound effects once you set a voice. |
-| **Four styles, any length up to 30 minutes** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own moves, picked by its picture. Ask for 30 seconds or a full walkthrough, or let the length fit the material. |
+| **Explainer videos, drawn for your material** | Each scene is designed around its idea and moves like motion graphics, not slides. The agent looks at its own frames as it works and fixes them, and a fresh viewer reviews the cut before you see it. With captions, and with narration, music and sound effects once you set a voice. |
+| **Four styles, any length up to 30 minutes** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own space, camera and transitions, picked by its picture. Ask for 30 seconds or a full walkthrough, or let the length fit the material. |
 | **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. A key works too: a Gemini, DeepSeek or OpenRouter key for chat, flashcards and quizzes, or any provider you connect in OpenCode for everything, videos included. |
 | **Six agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity and GitHub Copilot. Pick who makes each kind of thing, with which model and effort. |
 | **A whole set from one request** | "Get me ready for Friday's exam" or "get a new teammate up to speed on this runbook" becomes a plan of videos, flashcards, quizzes, audio and guides in order. Look it over, change it, start it. |
 | **Flashcards that come back** | Nine kinds of card, from fill the gap to label the picture. The ones you miss return in the same sitting and on later days until they stick. |
 | **Quizzes that grade your working** | Choices, problems worked in steps, things to order, pairs to match, a line to draw on a graph. Three questions, or a timed practice exam. |
-| **Almost any source** | PDFs, slides, Word and Excel files, scans and photos of notes, web pages, YouTube and podcasts, papers by DOI or arXiv id, GitHub repos and notebooks, email, and exported notes and chats. Or open a folder and it stays in sync. |
+| **Almost any source** | PDFs, slides, Word, Excel and EPUB files, scans and photos of notes (their text read on your computer), web pages, YouTube and podcasts, papers by DOI, arXiv id or Zotero, GitHub repos, code and notebooks, feeds, email, and exported notes and chats. Or open a folder and it stays in sync. |
 | **Answers you can check** | Every cite is checked word for word against your source, and opens the passage it came from. |
+| **Voices** | A voice service's key, or a free voice that runs on your computer, with 28 English voices to pick from and hear. |
 | **Audio, guides and a mind map** | A voice that walks you through your sources, notes to keep with a cite at every claim, and your sources' main ideas drawn as a map in the chat. |
 | **Talk back to anything** | Ask about a moment of a video, a card or a quiz answer, or say "make it shorter". One scene of a video can be made again from a note. |
 | **On your phone** | Scan a QR code and a phone on the same Wi-Fi opens your projects, with everything you made as a feed to scroll. |
@@ -64,7 +93,7 @@ Open Sourcebook is made and used on a Mac, where the install has been tried from
 ## Your first video
 
 1. Open Sourcebook opens in your browser on a short setup: connect the agent you have, then pick a voice or skip it for now.
-2. Make a project and add a source: a PDF, your notes, slides or a link.
+2. Press New project and open a folder, or pick files and links: a PDF, your notes, slides, a paper or a repo.
 3. In the project's chat, ask in your own words: "Make a short video on how the Krebs cycle works, from chapter 7", "Explain this paper's method", or "A 2-minute video that walks a new teammate through this runbook". A sheet opens, already filled in.
 4. Press its button. A video takes from a few minutes, depending on the model you pick, and you can keep using Open Sourcebook while it is made.
 
