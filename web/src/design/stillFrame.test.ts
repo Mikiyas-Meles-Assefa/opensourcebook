@@ -1,58 +1,65 @@
 import { expect, test } from "vitest";
-import { contentPart, layoutFrame } from "./stillFrame";
+import { findDrawing, layoutFrame, type Drawing } from "./stillFrame";
 
-test("a frame near the card's shape covers it, a photograph running to its edges too", () => {
-  expect(layoutFrame(1920, 1080, 320, 200)).toMatchObject({ mode: "cover", w: 320 * (1080 / 1080) * (200 / 180), h: 200 });
-  expect(layoutFrame(1920, 1080, 320, 200, { x: 0, y: 0, w: 1, h: 1 })).toMatchObject({ mode: "cover", h: 200 });
-});
+/** A drawing on `n` samples a side, busy where the ranges say (in samples, end not included). */
+function drawing(rows: number, cols: number, busyRows: [number, number][], busyCols: [number, number][]): Drawing {
+  const mark = (n: number, ranges: [number, number][]) => Array.from({ length: n }, (_, i) => ranges.some(([a, b]) => i >= a && i < b));
+  return { rows: mark(rows, busyRows), cols: mark(cols, busyCols) };
+}
 
-test("a frame near the card's shape whose title sits just inside its top is drawn small enough to keep the title", () => {
-  // A little taller than the card, so covering it cuts top and bottom.
-  const fit = layoutFrame(1600, 1080, 320, 200, { x: 0.3, y: 0.03, w: 0.4, h: 0.9 });
-  expect(fit.h).toBeLessThan(1080 * (320 / 1600));
-  expect(fit.h).toBeGreaterThanOrEqual(200 - 0.01);
-  // The title, and the plain page above it, are inside the box.
-  expect(fit.y).toBeGreaterThanOrEqual(-0.01);
-  // Drawing that stops short only of the sides it does not cut leaves it covering.
-  expect(layoutFrame(1600, 1080, 320, 200, { x: 0.3, y: 0, w: 0.4, h: 1 }).w).toBeCloseTo(320);
-});
+/** Which frame pixels along one side the box shows, from a placement's offset and scale. */
+const shown = (offset: number, scale: number, box: number): [number, number] => [-offset / scale, (box - offset) / scale];
 
-test("a tall frame on a wide card with nothing known of its drawing is shown whole, centred, never cut", () => {
+test("with nothing known of its drawing, a frame near the card's shape covers it and a tall one is shown whole", () => {
+  expect(layoutFrame(1920, 1080, 320, 200)).toMatchObject({ h: 200 });
+  expect(layoutFrame(1920, 1080, 320, 200).w).toBeGreaterThan(320);
   const tall = layoutFrame(1080, 1920, 320, 200);
-  expect(tall.mode).toBe("whole");
   expect(tall.h).toBeCloseTo(200);
-  expect(tall.y).toBeCloseTo(0);
   expect(tall.x).toBeCloseTo((320 - tall.w) / 2);
 });
 
-test("a tall frame filled top to bottom with drawing stays whole, so a title at its top is not cut", () => {
-  const tall = layoutFrame(1080, 1920, 320, 200, { x: 0.1, y: 0.02, w: 0.8, h: 0.96 });
-  expect(tall.y).toBeCloseTo(0);
-  expect(tall.y + tall.h).toBeCloseTo(200);
+test("a tall frame's drawing is zoomed to fill a wide card, cutting only between its lines", () => {
+  // 1080 by 1920, sampled 54 by 96: a title (rows 10-14), a picture (30-49), a caption (60-64), centre columns.
+  const d = drawing(96, 54, [[10, 15], [30, 50], [60, 65]], [[8, 46]]);
+  const fit = layoutFrame(1080, 1920, 320, 200, d);
+  const k = fit.w / 1080;
+  // It fills the card's width with the drawing, not a thin strip.
+  const [left, right] = shown(fit.x, k, 320);
+  expect(right - left).toBeLessThan(1080 * 0.9);
+  // Its top and bottom cuts fall on empty rows, so no line is cut.
+  const [top, bottom] = shown(fit.y, k, 200);
+  const row = (px: number) => Math.floor((px / 1920) * 96);
+  for (const edge of [top, bottom]) if (edge > 0 && edge < 1920) expect(d.rows[row(edge)]).toBe(false);
 });
 
-test("a tall frame with plain page above and below its drawing is drawn larger, cutting only the plain page", () => {
-  const drawn = { x: 0.1, y: 0.3, w: 0.8, h: 0.4 };
-  const tall = layoutFrame(1080, 1920, 320, 200, drawn);
-  expect(tall.h).toBeCloseTo(200 * 1.5);
-  // The drawing, with its margin, is inside the box.
-  expect(tall.y + (drawn.y - 0.06) * tall.h).toBeGreaterThanOrEqual(-0.01);
-  expect(tall.y + (drawn.y + drawn.h + 0.06) * tall.h).toBeLessThanOrEqual(200.01);
+test("a drawing whose every row holds a line it would have to cut eases off until it is whole", () => {
+  const d = drawing(96, 54, [[5, 91]], [[20, 34]]);
+  const fit = layoutFrame(1080, 1920, 320, 200, d);
+  const k = fit.w / 1080;
+  const [top, bottom] = shown(fit.y, k, 200);
+  expect(top).toBeLessThanOrEqual((5 / 96) * 1920 + 0.5);
+  expect(bottom).toBeGreaterThanOrEqual((91 / 96) * 1920 - 0.5);
 });
 
-test("a drawing near the frame's top keeps the frame's top edge in the box rather than showing past it", () => {
-  const tall = layoutFrame(1080, 1920, 320, 200, { x: 0.1, y: 0.0, w: 0.8, h: 0.5 });
-  expect(tall.y).toBeCloseTo(0);
-  expect(tall.h).toBeGreaterThan(200);
+test("a small bright drawing on a dark page is zoomed in, never past the most a frame may grow", () => {
+  const d = drawing(54, 96, [[24, 30]], [[40, 56]]);
+  const fit = layoutFrame(1920, 1080, 320, 200, d);
+  expect(fit.w).toBeGreaterThan(320 * 2);
+  expect(fit.w).toBeLessThanOrEqual(1920 * Math.min(320 / 1920, 200 / 1080) * 4 + 0.01);
 });
 
-test("the drawing on a plain page is found against the page's colour", () => {
+test("a photograph running off every edge is cropped like any picture", () => {
+  const d = drawing(54, 96, [[0, 54]], [[0, 96]]);
+  const fit = layoutFrame(1080, 1920, 320, 200, d);
+  expect(fit.w).toBeCloseTo(320);
+  expect(fit.y).toBeCloseTo((200 - fit.h) / 2);
+});
+
+test("the drawing is found against the colour its corners share", () => {
   const w = 4;
   const h = 6;
   const px = new Uint8ClampedArray(w * h * 4).fill(250);
-  const ink = (x: number, y: number) => px.set([20, 20, 20, 255], (y * w + x) * 4);
-  ink(1, 2);
-  ink(2, 3);
-  expect(contentPart(px, w, h, [250, 250, 250])).toEqual({ x: 0.25, y: 2 / 6, w: 0.5, h: 2 / 6 });
-  expect(contentPart(new Uint8ClampedArray(w * h * 4).fill(250), w, h, [250, 250, 250])).toBeUndefined();
+  px.set([20, 20, 20, 255], (2 * w + 1) * 4);
+  px.set([20, 20, 20, 255], (3 * w + 2) * 4);
+  expect(findDrawing(px, w, h)).toEqual({ rows: [false, false, true, true, false, false], cols: [false, true, true, false] });
 });

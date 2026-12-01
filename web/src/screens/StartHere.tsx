@@ -16,12 +16,13 @@ import { EXAMPLES, exampleCounts, openExample, type Example, type ExampleBundle 
 /**
  * Shared picture area for project and example grid cards: the face of its best thing made (projectFace.ts), with the
  * Example tag on top when it is one. A project with nothing made yet shows a good picture from its own sources when
- * one has one, over its first source's name and the mark of its kind, faint, on a soft panel of a colour of its own.
+ * one has one, over its own name with the mark of its first source's kind faint behind, on a soft panel of a colour of its own.
  */
 export function ProjectCardFace({
   best,
   pictures,
-  lead,
+  firstKind,
+  title,
   seed,
   formats,
   example,
@@ -29,8 +30,10 @@ export function ProjectCardFace({
   best?: { type: string; glimpse?: Glimpse | undefined };
   /** The pictures its sources kept, for when nothing is made yet. */
   pictures?: readonly ProjectPicture[];
-  /** Its first source, for when nothing is made yet, shown unless a good picture covers it. */
-  lead?: { kind: string; title: string } | undefined;
+  /** The kind of its first source, for the mark on its face when nothing is made yet. */
+  firstKind?: string | undefined;
+  /** Its name, said on its face when nothing is made yet. */
+  title?: string | undefined;
   /** Something stable of the project's own (its id), for its colour when nothing is made yet. */
   seed: string;
   formats: readonly FormatLike[];
@@ -45,8 +48,8 @@ export function ProjectCardFace({
         <GlimpseFace type={best.type} glimpse={best.glimpse} formats={formats} />
       ) : (
         <span className="face empty-face" style={tint} aria-hidden="true">
-          <Icon name={lead ? kindIcon(lead.kind) : "page"} className="ico mark" />
-          {lead?.title && <span className="said">{lead.title}</span>}
+          <Icon name={firstKind ? kindIcon(firstKind) : "page"} className="ico mark" />
+          {title && <span className="said">{title}</span>}
           {pictures?.length ? <SourcePicture pictures={pictures} /> : null}
         </span>
       )}

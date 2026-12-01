@@ -23,8 +23,8 @@ interface ProjectSummary {
   best?: OutputSummary;
   /** With nothing made yet, the pictures its sources kept, for its face. */
   pictures?: ProjectPicture[];
-  /** With nothing made yet, its first source, for its face when no picture covers it. */
-  lead?: { kind: string; title: string };
+  /** With nothing made yet, the kind of its first source, whose mark its face shows when no picture covers it. */
+  firstKind?: string;
   sourceCount: number;
   madeCount: number;
   plans: PlanView[];
@@ -70,7 +70,7 @@ export function Home() {
           project,
           ...(best ? { best } : {}),
           ...(pictures.length ? { pictures } : {}),
-          ...(first ? { lead: { kind: first.kind, title: first.title } } : {}),
+          ...(first ? { firstKind: first.kind } : {}),
           sourceCount,
           madeCount,
           plans: loadedPlans.filter((p): p is PlanView => p !== undefined),
@@ -162,7 +162,7 @@ export function Home() {
 function ProjectCard({ summary, onChange, onDeleted }: { summary: ProjectSummary; onChange: () => void; onDeleted: (said: string | undefined) => void }) {
   const client = useApi();
   const formats = useFormats();
-  const { project, best, pictures, lead, sourceCount, madeCount, plans } = summary;
+  const { project, best, pictures, firstKind, sourceCount, madeCount, plans } = summary;
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [title, setTitle] = useState(project.title);
@@ -216,7 +216,8 @@ function ProjectCard({ summary, onChange, onDeleted }: { summary: ProjectSummary
         <ProjectCardFace
           {...(best ? { best } : {})}
           {...(pictures ? { pictures } : {})}
-          {...(lead ? { lead } : {})}
+          {...(firstKind ? { firstKind } : {})}
+          title={project.title}
           seed={project.id}
           formats={formats}
           example={project.settings.example !== undefined}

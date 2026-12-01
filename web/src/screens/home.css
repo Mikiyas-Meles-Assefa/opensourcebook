@@ -17,12 +17,12 @@
 .pc .face .ftile { left: 12px; bottom: 12px; }
 /*
  * A project with nothing made yet: a good picture from its sources (SourcePicture.tsx), else, like a made thing's face
- * with no picture, a soft panel of a colour of its own with its first source's kind marked large in a corner and that
- * source's name, faint.
+ * with no picture, a soft panel of a colour of its own with its first source's kind marked large and faint in a
+ * corner and its own name, clear of the Example tag.
  */
 .face.empty-face { background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--surface) 55%, transparent), transparent 60%), var(--fmt-bg); }
 .face.empty-face .mark { position: absolute; right: -6%; bottom: -14%; width: 52%; height: auto; aspect-ratio: 1; color: var(--fmt-fg); opacity: .14; stroke-width: 1.4; pointer-events: none; }
-.pc .face.empty-face .said { padding: 44px 18px 0; font-size: 19px; line-height: 1.3; -webkit-line-clamp: 3; color: color-mix(in srgb, var(--text) 62%, transparent); }
+.pc .face.empty-face .said { padding: 44px 18px 0; font-size: 20px; line-height: 1.3; font-weight: 500; -webkit-line-clamp: 3; color: var(--text); }
 .face.empty-face .srcpic { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; animation: srcpic-in .3s ease both; }
 @keyframes srcpic-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .face.empty-face .srcpic { animation: none; } }
