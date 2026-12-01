@@ -4,35 +4,22 @@
 
 Understand what you have to read. Explain what you know.
 
-<!-- VIDEO PLACEHOLDER 1 of 6: the launch film (16:9). Drag the file into a GitHub comment or release box, then replace the next line with the https://github.com/user-attachments/assets/... URL, alone on its line. -->
-**[VIDEO PLACEHOLDER: launch film, 16:9]**
+[![The Open Sourcebook tour, 1 min 40 s. Click to watch.](docs/media/tour-film.jpg)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.0/tour-v7-cinetic.mp4)
 
-<!-- VIDEO PLACEHOLDER 2 of 6: the "doomscroll your sources" clip. Replace the next line with its user-attachments URL, alone on its line. -->
-**[VIDEO PLACEHOLDER: doomscroll your sources]**
+**The tour, 1 min 40 s.** [Watch it](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.0/tour-v7-cinetic.mp4).
+
+[![Your PDF becomes your video, a 15 s clip. Click to watch.](docs/media/tour-clip.jpg)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.0/tour-v7-doomscroll.mp4)
+
+**Your PDF, your video, in 15 s.** [Watch the clip](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.0/tour-v7-doomscroll.mp4).
 
 ## Made with Open Sourcebook
 
 Each of these was made by the app from the sources named under it, with its own narration.
 
-**The Great Molasses Flood, 1919.** Documentary style, from three Wikipedia articles.
-
-<!-- VIDEO PLACEHOLDER 3 of 6: readme-media/molasses-flood-documentary.mp4 -->
-**[VIDEO PLACEHOLDER: molasses-flood-documentary.mp4]**
-
-**How the heart's electrical signal makes it pump.** Whiteboard style, from two pages of an OpenStax textbook.
-
-<!-- VIDEO PLACEHOLDER 4 of 6: readme-media/heart-signal-whiteboard.mp4 -->
-**[VIDEO PLACEHOLDER: heart-signal-whiteboard.mp4]**
-
-**How an index fund works.** Flat illustrated style, from two Investor.gov pages.
-
-<!-- VIDEO PLACEHOLDER 5 of 6: readme-media/index-fund-flat.mp4 -->
-**[VIDEO PLACEHOLDER: index-fund-flat.mp4]**
-
-**Self-attention: each word weighs every other word.** Blueprint style, from the PDF of the paper "Attention Is All You Need".
-
-<!-- VIDEO PLACEHOLDER 6 of 6: readme-media/self-attention-blueprint.mp4 -->
-**[VIDEO PLACEHOLDER: self-attention-blueprint.mp4]**
+| Documentary | Whiteboard | Flat illustrated | Blueprint |
+|---|---|---|---|
+| <img src="docs/media/made-molasses-flood-documentary.jpg" alt="The Great Molasses Flood, 1919" width="180"> | <img src="docs/media/made-heart-signal-whiteboard.jpg" alt="How the heart's electrical signal makes it pump" width="180"> | <img src="docs/media/made-index-fund-flat.jpg" alt="How an index fund works" width="180"> | <img src="docs/media/made-self-attention-blueprint.jpg" alt="Self-attention" width="180"> |
+| **The Great Molasses Flood, 1919.** From three Wikipedia articles. | **How the heart's electrical signal makes it pump.** From two pages of an OpenStax textbook. | **How an index fund works.** From two Investor.gov pages. | **Self-attention: each word weighs every other word.** From the PDF of the paper "Attention Is All You Need". |
 
 ## What it is
 
