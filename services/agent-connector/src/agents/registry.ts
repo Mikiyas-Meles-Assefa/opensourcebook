@@ -4,7 +4,10 @@ import { claudeAdapter } from "./claude.ts";
 import { codexAdapter } from "./codex.ts";
 import { cursorAdapter } from "./cursor.ts";
 import { copilotAdapter } from "./copilot.ts";
+import { geminiAdapter } from "./gemini.ts";
 import { openCodeAdapter } from "./opencode.ts";
+import { qwenAdapter } from "./qwen.ts";
+import { vibeAdapter } from "./vibe.ts";
 import { apiKeyAdapter } from "./apikey.ts";
 import type { AgentAdapter } from "./types.ts";
 
@@ -60,6 +63,9 @@ const DEFAULT_AGENTS: Array<(bin: { bin?: string }, keys: AgentKeys, settings: A
   (bin, keys) => antigravityAdapter({ ...bin, ...(keys.google ? { apiKey: keys.google } : {}) }),
   (bin) => cursorAdapter(bin),
   (bin) => copilotAdapter(bin),
+  (bin) => geminiAdapter(bin),
+  (bin) => qwenAdapter(bin),
+  (bin) => vibeAdapter(bin),
   (bin, _keys, settings) => apiKeyAdapter({ ...bin, ...(settings.keyHome ? { home: settings.keyHome } : {}) }),
 ];
 
