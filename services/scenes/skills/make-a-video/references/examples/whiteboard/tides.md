@@ -4,46 +4,94 @@ One video carried from its plan to its drawing, as one example among many. What 
 
 ## The video plan (`plan_video`)
 
-**plan:** The viewer has watched the sea go in and out and has heard the Moon is behind it; no physics. At the end they can say why there are two high tides a day and not one, and where the second comes from. The whole video is one drawing seen from above the pole: the Earth as a circle, its water as a ring round it, the Moon above. It never moves or resizes; each scene changes one thing in it. Left out: the Sun's part, coastlines, and why tides slip about 50 minutes a day. Each is a second idea. Carried across: the drawing, the red dot for one beach, and the red pull arrow from scene 2, which comes back as three in scene 3.
+| field | |
+|---|---|
+| `viewer` | Has watched the sea go in and out and has heard the Moon is behind it. No physics: has never thought of gravity as weaker with distance, and expects the Moon to pull water toward itself on every side. |
+| `goal` | Can say why there are two high tides a day and not one, and where the second one comes from. |
+| `path` | The whole video is one drawing seen from above the pole: the Earth as a circle, its water as a ring round it, the Moon above. It never moves or resizes, and each scene changes one thing in it. Scene 1 sets the puzzle before any cause. Scene 2 is the first, slow case: one pull, one bulge, watched forming over two full seconds. Scene 3 is the hard step and gets the same slowness for the second bulge, after three quick arrows that only compare. Scene 4 follows one beach round: the first quarter turn slowly, on the words, then the rest at twice the speed, since the viewer has seen one high and one low. The answer is written only at the very end. Terms: "high tide" is written in scene 2 under the bulge the viewer has just watched form; "low tide" appears in scene 4 when the water at the beach really is shallow; "bulge" is only spoken. No formula. |
+| `leftOut` | The Sun's part, coastlines and sea floors, and why tides slip about 50 minutes a day. Each is true and each is a second idea; none is needed to see where the second bulge comes from. |
+| `carries` | The drawing itself, in the same place at the same size. The red dot for one beach, from scene 1 to scene 4. The red pull arrow from scene 2, which comes back as three in scene 3. Blue is water and words about water; red is the beach and the pull; nothing else is colored. One line of words under the drawing, replaced each time, never stacked. |
 
 **scenes:**
-1. idea: the puzzle. The Moon passes overhead once a day, yet the sea rises twice.
-2. idea: the Moon pulls the water on its side into a bulge. needs: the drawing from 1.
+1. idea: the puzzle. The Moon passes overhead once a day, yet the sea rises twice. needs: nothing.
+2. idea: the Moon pulls the water on its side into a bulge. needs: the drawing from 1. newTerms: high tide.
 3. idea: the pull is weaker farther away, so the Earth is drawn away from the far water: a second bulge. needs: the bulge and the pull arrow from 2.
-4. idea: the Earth turns under both bulges, so one beach meets two highs a day. needs: both bulges from 3, the dot from 1.
+4. idea: the Earth turns under both bulges, so one beach meets two highs a day. needs: both bulges from 3, the dot from 1. newTerms: low tide.
 
 ## The scene plans (`plan_scene`)
 
-Each step is: the spoken words, then what changes on those words, then why.
+Each scene is sent as `opens`, its `steps`, then `chosen`, `turnedDown`, `pace` and `leaves`. A step's five parts are the five columns.
 
-**Scene 1.** The view is from above the pole, looking down on the Earth as a circle, because scene 4 has to show it turning and that only reads from above. Turned down: a beach seen from the side with the water creeping up the sand. It shows a tide and hides the cause, and the video would have to change pictures to explain it. Slow at the end: the question is held, since the whole video answers it.
-- "Stand on a beach for a day" → the video opens on the drawing, with no title. The Earth is drawn first, as an ink circle in the middle of the frame, a little under half the frame's width. Then a blue ring of water is drawn round it, the same thin depth all the way. Each is drawn on in about a second, Earth before water, so the viewer sees which is which without labels.
-- "one beach" → a red dot pops onto the Earth's rim at the top. It is small, about a tenth of the Earth's width, and it is the only red thing on the board. This dot is the viewer's place in the picture for the rest of the video.
-- "the Moon passes over once" → the Moon is drawn above the Earth, straight over the dot, as a small dark disc about a fifth of the Earth's width, with a gap of about half its own width above the water. It stays there all video: the Moon is "up".
-- "but the sea comes up twice" → "2 high tides?" is written under the drawing, centred, in large blue letters, and nothing else moves for a second. The puzzle comes before any cause, so the viewer knows what the next three scenes are for.
+### Scene 1
 
-**Scene 2.** One change to the drawing: the ring swells on the Moon's side. It is shown as the ring itself changing shape, in place. Turned down: a separate picture of a bucket of water being pulled, which would be a second thing to learn and then map back. Slow all the way through: it is the first time the ring changes, and scene 3 depends on the viewer having watched it happen.
-- "the Moon pulls on the sea" → the "2 high tides?" line is wiped. One red arrow is drawn on the word "pulls", starting in the water just above the dot and pointing up at the Moon, about a third of the Earth's width long. It takes two thirds of a second to draw, base first, so the eye follows it toward the Moon.
-- "the water on that side heaps up toward it" → the top of the ring rises toward the Moon until the water there is about four times as deep as at the sides. It takes two full seconds and nothing else moves, so there is one place to look. The sides and the bottom of the ring stay as thin as they were.
-- "that heap is a high tide" → the red dot, now sitting under the deep water, pulses once, and "high tide" is written in blue under the drawing, where "2 high tides?" was. The words name the thing the viewer has just watched form.
-- "so there should be one a day" → nothing new is drawn. The arrow, the bulge and the label hold. The scene ends on the half-answer, so the viewer feels the second tide is still missing.
+**opens:** An empty board. The video opens on the drawing, with no title.
 
-**Scene 3** (code below). The second bulge is the step people get wrong: they expect the Moon to pull water toward it on both sides. So the cause is shown as three pulls of different strength, and the far bulge grows as slowly as the near one did. Turned down: writing the formula for how the pull falls with distance. Lengths can be compared at a glance; a formula is a second thing to learn. Fast on the arrows, which only compare; slow on the bulge.
-- "The Moon pulls on everything, but it pulls nearer things harder" → nothing new. The board opens as scene 2 left it: Earth, ring bulged toward the Moon only, Moon above. It holds while the rule is said, so the rule is heard before it is shown.
-- "The near water" → a red arrow is drawn pointing up at the Moon, starting in the near bulge just above the Earth's rim and to the left of the centre line. It is the longest of the three, about a third of the Earth's width, and takes two thirds of a second.
-- "the Earth's centre" → a second arrow, drawn the same way from the middle of the Earth, about two thirds as long.
-- "the far water" → a third, from the thin water under the Earth and to the right of the centre line, less than half as long as the first. Each arrow sits on the thing it pulls and lands on that thing's words, so there is no legend to look away to, and the three lengths read as a staircase from top to bottom.
-- "the Earth is drawn away from that far water" → the bottom of the ring swells downward, away from the Moon, over two seconds, until it is exactly as deep as the top. The arrows stay, so the cause is still on screen while the effect happens.
-- "left behind" → those two words fade in under the new bulge, centred, in blue, at label size. They are the scene's one label, and they say why this bulge is not a pull toward anything.
+| # | say | show | where | move | why |
+|---|---|---|---|---|---|
+| 1 | "Stand on a beach for a day" | The Earth, an ink circle a little under half the frame's width, then a blue ring of water round it, the same thin depth all the way. | The Earth in the middle of the frame; the ring hugging its rim. | Each is drawn on in about a second, Earth first, then water. | Drawn in that order, the viewer sees which is which without labels. The view is from above the pole because scene 4 has to show the Earth turning, and that only reads from above. |
+| 2 | "one beach" | A red dot about a tenth of the Earth's width. It is the only red thing on the board. | On the Earth's rim at the top. | Pops on. | This dot is the viewer's place in the picture for the rest of the video. |
+| 3 | "the Moon passes over once" | The Moon, a small dark disc about a fifth of the Earth's width. | Above the Earth, straight over the dot, with a gap of about half its own width above the water. | Drawn on, and it stays there all video. | The Moon is "up", and the beach is directly under it, so "passes over" has a picture. |
+| 4 | "but the sea comes up twice" | "2 high tides?" in large blue letters. | Under the drawing, centred. | Written on; then nothing moves for a second. | The puzzle comes before any cause, so the viewer knows what the next three scenes are for. |
 
-**Scene 4** (code below). The answer comes from following one beach round one turn, with the water staying put. Turned down: a chart of water height over a day with two humps, which shows the result and not the cause. The first quarter turn is slow and tied to the words; once the viewer has seen one high and one low, the other half turn runs at twice the speed.
-- "The two bulges stay lined up with the Moon" → the three arrows and "left behind" are gone; their job is done and they would be in the way of the turning. What is left is the Earth, the ring with both bulges, and the Moon, exactly where scene 3 left them.
-- "Follow one beach" → a thin grey spoke is drawn from the Earth's centre up to the rim, and the red dot from scene 1 pops on at its end, under the near bulge. The spoke is what makes the turning visible on a plain circle.
-- "at high tide" → "high tide" fades in under the drawing, centred, in large blue letters, in the place "left behind" had.
-- "A quarter turn on, the water is shallow" → the dot and spoke swing a quarter turn clockwise, easing in and out, and arrive at the side of the Earth on the word "shallow". Partway there the words underneath change to "low tide" by themselves: they are read from the water's depth at the dot, so they change when the water really is shallow.
-- "it rides into the second bulge" → another quarter turn at the same pace, arriving at the bottom on "second"; the words go back to "high tide" on the way in.
-- "The rest of the turn goes the same way" → after a hold of a few seconds while the high tide is named, the dot runs the remaining half turn in about the time one quarter took, with the words changing to "low tide" and back as it goes. It ends where it started, under the near bulge.
-- "two high tides" → "one turn, two high tides" is written below everything else, centred, in the answer colour. It is the only new writing in the scene.
+**chosen:** The Earth seen from above the pole, as a circle with a ring of water.
+**turnedDown:** A beach seen from the side with the water creeping up the sand. It shows a tide and hides the cause, and the video would have to change pictures to explain it.
+**pace:** Steady through the drawing; slow at the end, where the question is held.
+**leaves:** Earth, even ring, Moon above, red dot at the top, "2 high tides?" underneath.
+
+### Scene 2
+
+**opens:** Scene 1's board: Earth, an even ring of water, the Moon above, the red dot at the top, "2 high tides?" under the drawing.
+
+| # | say | show | where | move | why |
+|---|---|---|---|---|---|
+| 1 | "the Moon pulls on the sea" | One red arrow, about a third of the Earth's width long. The "2 high tides?" line is wiped. | It starts in the water just above the dot and points up at the Moon. | Drawn on the word "pulls" in two thirds of a second, base first. | Base first, the eye follows it toward the Moon; the pull has a direction before it has an effect. |
+| 2 | "the water on that side heaps up toward it" | The ring itself, changing shape: the water at the top becomes about four times as deep as at the sides. | The top of the ring, under the Moon. The sides and bottom stay as thin as they were. | It rises over two full seconds, and nothing else moves. | There is one place to look, and the bulge is watched forming, in place, on the thing it belongs to. |
+| 3 | "that heap is a high tide" | The red dot, pulsing once, and "high tide" in blue. | The dot now sits under the deep water; the words go under the drawing, where "2 high tides?" was. | The dot pulses, then the words are written. | The words name the thing the viewer has just watched form, after it formed. |
+| 4 | "so there should be one a day" | Nothing new. | The arrow, the bulge and the label stay where they are. | Everything holds to the end of the scene. | The scene ends on the half-answer, so the viewer feels the second tide is still missing. |
+
+**chosen:** The ring itself swells on the Moon's side.
+**turnedDown:** A separate picture of a bucket of water being pulled, which would be a second thing to learn and then map back onto the Earth.
+**pace:** Slow all the way through. It is the first time the ring changes, and scene 3 depends on the viewer having watched it happen.
+**leaves:** Earth, the ring bulged toward the Moon only, the Moon above. The arrow and "high tide" are cleared at the cut.
+
+### Scene 3 (code below)
+
+The second bulge is the step people get wrong: they expect the Moon to pull water toward it on both sides. So the cause is shown as three pulls of different strength, and the far bulge grows as slowly as the near one did.
+
+**opens:** As scene 2 left it: Earth, ring bulged toward the Moon only, Moon above. No arrow, no words.
+
+| # | say | show | where | move | why |
+|---|---|---|---|---|---|
+| 1 | "The Moon pulls on everything, but it pulls nearer things harder" | Nothing new. | The drawing as it stands. | It holds while the rule is said. | The rule is heard before it is shown, so the arrows that follow are read as its picture. |
+| 2 | "The near water" | A red arrow, the longest of the three, about a third of the Earth's width. | It starts in the near bulge just above the Earth's rim, to the left of the centre line, and points up at the Moon. | Drawn in two thirds of a second, base first. | The arrow sits on the thing it pulls and lands on that thing's words; there is no legend to look away to. |
+| 3 | "the Earth's centre" | A second arrow, about two thirds as long as the first. | From the middle of the Earth, pointing up. | Drawn the same way, at the same speed. | Same shape, shorter: the only difference to see is the length. |
+| 4 | "the far water" | A third arrow, less than half as long as the first. | From the thin water under the Earth, to the right of the centre line, pointing up. | Drawn the same way. | The three lengths read as a staircase from top to bottom, which is "weaker with distance" at a glance. |
+| 5 | "the Earth is drawn away from that far water" | The ring itself: its bottom becomes exactly as deep as its top. | The bottom of the ring, on the side away from the Moon. | It swells downward over two seconds; the arrows stay and nothing else moves. | The cause is still on screen while the effect happens, and it is given the same time the first bulge got. |
+| 6 | "left behind" | Those two words, in blue, at label size. | Under the new bulge, centred. | Fade in. | The scene's one label. It says why this bulge is not a pull toward anything. |
+
+**chosen:** Three arrows of different length on the three things pulled, then the far side of the ring swelling.
+**turnedDown:** Writing the formula for how the pull falls with distance. Lengths can be compared at a glance; a formula is a second thing to learn.
+**pace:** Fast on the arrows, which only compare; slow on the bulge.
+**leaves:** Earth, the ring with both bulges, the Moon. The three arrows and "left behind" are cleared at the cut.
+
+### Scene 4 (code below)
+
+**opens:** Exactly where scene 3 left the drawing: the Earth, the ring with both bulges, the Moon. The three arrows and "left behind" are gone; their job is done and they would be in the way of the turning.
+
+| # | say | show | where | move | why |
+|---|---|---|---|---|---|
+| 1 | "The two bulges stay lined up with the Moon" | Nothing new. | The drawing as it stands. | It holds. | The viewer is told the water stays put before anything turns, so the turning is read as the Earth's. |
+| 2 | "Follow one beach" | A thin grey spoke, and the red dot from scene 1 at its end. | The spoke runs from the Earth's centre up to the rim; the dot sits on the rim under the near bulge. | The spoke is drawn, then the dot pops on. | The spoke is what makes turning visible on a plain circle. |
+| 3 | "at high tide" | "high tide" in large blue letters. | Under the drawing, centred, in the place "left behind" had. | Fades in. | It names where the beach is before it moves. |
+| 4 | "A quarter turn on, the water is shallow" | The dot and spoke, a quarter of the way round. The words underneath change to "low tide". | The dot arrives at the side of the Earth, where the ring is thin. | A quarter turn clockwise, easing in and out, arriving on the word "shallow". The words change partway there, when the water at the dot really is shallow. | The words are read off the water's depth at the dot, so word and picture cannot disagree. |
+| 5 | "it rides into the second bulge" | The dot and spoke, half way round; the words go back to "high tide". | The dot arrives at the bottom, under the far bulge. | Another quarter turn at the same pace, arriving on "second". | One high, one low, a second high: the pattern is now complete once. |
+| 6 | "The rest of the turn goes the same way" | The dot and spoke running the remaining half turn; the words change to "low tide" and back as it goes. | It ends where it started, under the near bulge. | After a hold of a few seconds while the high tide is named, the half turn runs in about the time one quarter took. | The viewer has seen the move; the repeat only confirms it. |
+| 7 | "two high tides" | "one turn, two high tides", in the answer color. | Below everything else, centred. | Written on. | The only new writing in the scene, and it lands after the turn has shown it. |
+
+**chosen:** Follow one beach round one turn, with the water staying put.
+**turnedDown:** A chart of water height over a day with two humps, which shows the result and not the cause.
+**pace:** The first quarter turn is slow and tied to the words; the last half turn runs at twice the speed.
+**leaves:** The drawing with the dot back at the top, "high tide" under it and the answer line below. The end of the video.
 
 ## The drawing, for scenes 3 and 4 only
 

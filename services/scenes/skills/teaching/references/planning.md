@@ -66,30 +66,58 @@ Video: nothing to decide. Scene: for each motion, is the frame still first, is i
 
 ## Planning the whole video (`plan_video`)
 
-Write `plan` in plain words. It says:
+The video plan is the route. It is written before any scene is thought about, and every scene plan is checked against it. Each field is a question about the viewer; answer it in full sentences, with as much as the answer needs.
 
-- **Who is watching and what they already have.** From what the request says the viewer knows and from the sources. Unless told otherwise, they are new to everything inside this video's scope and have what came before it. A later video in a series does not teach the earlier ones again.
-- **What they can see or do at the end** that they could not at the start.
-- **The path.** The concrete case the video stands on, the order ideas arrive in, where the full worked case is and where the repeats are, where the general form comes in.
-- **What is left out,** and why this viewer does not need it yet.
-- **What carries across scenes:** a drawing that stays and grows, a number that comes back, a color that keeps its meaning.
+**`viewer`: who is watching and what they already have.** Everything else is measured from here. Take it from what the request says the viewer knows and from the sources. Unless told otherwise, they are new to everything inside this video's scope and have what came before it; a later video in a series does not teach the earlier ones again. Name what they have, and name what they do not.
+*Weak:* "a general audience." Nothing can be decided from it. *Real:* "has watched a kettle boil and knows steam is hot water as a gas; has never heard 'pressure' used as a quantity, and does not know a liquid can boil without being heated."
 
-Then `scenes`, in order. Each has `idea`, the one new thing the scene gives, and `needs`, what it uses from earlier scenes. Read the list as the viewer: if a scene needs something no earlier scene gave, the order is wrong or a scene is missing. If two scenes give the same thing, one goes.
+**`goal`: what they can see or do at the end** that they could not at the start. One thing, said as something the viewer could do or explain, so the video can be checked against it.
+*Weak:* "understands heat pumps." *Real:* "can say why the pipe outside is colder than the winter air, and why that is the whole trick."
+
+**`path`: how the ideas build.** This is where the teaching of the whole video is decided, so it is the longest field. Say: the concrete case the video stands on, and what in it is real (the numbers, the object, the story); the order ideas arrive in, and why that order; the one case that is done slowly and whole, and which scene holds it; what goes faster after it because the viewer has seen the move; where the general form or the name takes over from the case; and each new term in the order it arrives, with the scene that shows the thing before the scene that uses the word.
+*Weak:* "introduce the parts, explain the cycle, summarise." True of any video. *Real:* "stands on one loop with four parts and one blob of fluid followed round it. Scene 1 draws the loop and names the parts as each lights, nothing flowing. Scene 2 follows the blob through the valve slowly: pressure drops, it turns cold, colder than the air, so heat flows in; this is the full case and gets the most time. Scene 3 takes the compressor in half the time, as the same move run backwards. 'Refrigerant' arrives in scene 2, after the blob has been watched; 'evaporate' in scene 2 on the moment it happens; no other terms."
+
+**`leftOut`: what is left out, and why this viewer does not need it yet.** True and interesting things cost attention too. Naming them here is what keeps them out of scene four.
+*Weak:* "advanced details." *Real:* "defrost cycles, the efficiency figure, and what the fluid is made of. Each is a second idea, and none is needed to see why the outside pipe is cold."
+
+**`carries`: what stays or returns across scenes.** A drawing that stays and grows, a number that comes back, a color or a mark that keeps one meaning from first frame to last. This is what makes five scenes one video, and what lets a later scene be short.
+*Weak:* "consistent style." *Real:* "the loop never moves or resizes; the blob is the only thing that travels; blue always means colder than the air and red hotter, and nothing else is ever blue or red."
+
+**`scenes`, in order.** Each has `idea`, the one new thing the scene gives (if it has two, it is two scenes); `needs`, what it uses from earlier scenes; and `newTerms`, the words first used in it. Read the list as the viewer: if a scene needs something no earlier scene gave, the order is wrong or a scene is missing. If two scenes give the same thing, one goes. If a term is in `newTerms` of a scene whose `idea` does not show the thing it names, it arrives too early.
 
 ## Planning one scene (`plan_scene`)
 
-One `plan` for each scene, by its `scene` number (1 for the first), written as the steps of the scene in the order the viewer meets them. For each step:
+A scene plan is written so that someone else could draw the scene from it without asking you anything: what is there, where, how big, what it does, when, and what for. Each scene is planned in its own call, so there is room to do it properly. One step for every change the viewer sees. A scene that only places two things has two or three steps; the hard scene of a video, the one with the worked case, often has eight or more. A scene plan that fits in a short paragraph has not decided where anything sits or how anything moves, and those are then decided by accident while drawing.
 
-- **the spoken words that start it**, so the picture and the voice are planned together;
-- **what is on screen and where**, in words about relations: beside, under, in line with, above the column of scores, twice the size of, the same width as. Never pixel numbers; those are decided when the scene is drawn;
-- **how it arrives, moves or changes**: drawn on, slides from the thing it came from, two things merging into one, a part lighting while the rest dims, what it turns into and where it ends up;
-- **why this helps the viewer**, in a few words. Name a principle only where it decided something.
+**`opens`: what is on screen at the first frame.** What the last scene left, thing by thing, or that the board is empty. A scene that starts from a full board draws differently from one that starts from nothing, and the steps below can only say "beside" and "under" if what is already there has been said.
 
-Also say which way of showing the idea you chose and one you turned down; where the scene is slow and where it speeds up; what is on screen at the first frame (what the last scene left) and what it leaves for the next.
+**`steps`: every change the viewer sees, in the order they see it.** Each step has five parts, and each part is a full answer.
 
-A plan is not a form. There is no blank for each of the thirteen, and a line such as "signaling: highlight the important part" is true of every video and decides nothing. A useful step reads like this: "on 'line them up', the query row slides down to sit directly over the first key row, entry above entry, so the pairs to multiply are already next to each other." Someone else could draw it, and could tell why.
+- **`say`: the spoken words that start it.** The exact words of the narration, so picture and voice are planned together and the change lands on its word. A step with no words to start it has no reason to happen then.
+- **`show`: what appears or is acted on, and what it looks like.** The thing itself, not its name: a drawn object and its parts, a row of four numbers, a label and what it says. Give its rough size against the things around it (the same width as, half as tall as, the smallest thing on the board). *Weak:* "the dot product." *Real:* "the two rows of four numbers, and between each facing pair a small times sign, the same height as the digits."
+- **`where`: where it sits, relative to what is already there.** Beside, under, in line with, between, on the rim of, in the gap between the second and third rows. Never pixel numbers; those are decided when the scene is drawn. Say what it lines up with, and what it must not touch or cover. *Weak:* "in the centre." *Real:* "directly under the first row, entry under entry, with a gap as tall as one digit, so each pair to be multiplied is already one above the other."
+- **`move`: how it arrives, moves or changes, and how fast.** Drawn on stroke by stroke, slides out from the thing it came from, two things merge into one, a part lights while the rest dims, it turns into something else and where that ends up. Give the speed in plain terms (over about two seconds, in a blink, the same pace as the last one, twice as fast) and say what holds still while it happens and for how long afterwards. *Weak:* "animate in." *Real:* "the two numbers slide toward each other over a second and merge into their product, which stays in the place between them; nothing else moves, and it holds for a second before the next pair."
+- **`why`: why this helps the viewer at this moment.** What they would miss or get wrong if the step were done another way. Name a principle only where it decided something. *Weak:* "for clarity." *Real:* "the first pair is merged where the viewer can watch, so when the other three merge together a moment later they know what just happened to each."
 
-After the last scene is planned, the plans come back together. Read them once, start to finish, as someone watching for the first time. Look for the same picture or the same move in two scenes, a part used before it is shown, a scene that only repeats, a pace that never changes. Send again the ones that need it.
+Here is one complete step, from a video about levers. It is one example among many; your steps follow your scene, not this one.
+
+> **say:** "slide the pivot toward the load"
+> **show:** The pivot, a small solid triangle about a tenth of the beam's length wide, and the two thin brackets under the beam that mark its two arms: a short one from the pivot to the load, a long one from the pivot to the hand. Nothing new is drawn; the step acts on what the last two steps put there.
+> **where:** The triangle sits under the beam on the ground line, a third of the way in from the load at the left end. It finishes directly under the tick at a sixth of the way, so the long bracket ends up five times the short one. The brackets sit just under the beam, above the ground line, and touch neither.
+> **move:** The triangle slides left along the ground over about two seconds, easing in and out, with the beam resting on it the whole way. The two brackets stretch and shrink with it, one growing exactly as the other shortens. The load, the hand and the beam's tilt do not move. Then everything holds for a full second before the hand pushes.
+> **why:** The viewer watches the short arm shorten and the long arm lengthen as one motion, so "pivot nearer the load" and "longer arm for the hand" are seen to be the same change before force is mentioned. It is the only thing moving, so there is nowhere else to look (staging).
+
+**`chosen`: the way of showing this idea that you chose,** in a sentence or two: what the viewer watches happen.
+
+**`turnedDown`: one way you turned down, and why.** The first picture that comes to mind is usually the one every video uses. Saying what it was and what it hides is how you know the chosen one is a choice.
+
+**`pace`: where the scene is slow and where it speeds up.** Which step gets stillness around it, which ones run together, where the voice waits for the picture. An even pace is a sign this was not decided.
+
+**`leaves`: what stays on screen for the next scene,** and what is cleared before the end. The next scene's `opens` is this.
+
+A plan is not a form for the thirteen ideas above. There is no blank for each, and a line such as "signaling: highlight the important part" is true of every video and decides nothing. The fields here are about the scene: what is seen, where, how it moves, why. The thirteen are what you think with while filling them.
+
+After the last scene is planned, the plans come back together. Read them once, start to finish, as someone watching for the first time. Look for the same picture or the same move in two scenes, a part used before it is shown, a scene that only repeats, a `leaves` that does not match the next `opens`, a pace that never changes. Send again the ones that need it.
 
 ## While drawing
 
