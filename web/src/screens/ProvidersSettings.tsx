@@ -8,6 +8,7 @@ import { ProviderMark } from "../design/ProviderMark";
 import { Switch } from "../design/ui";
 import { aToZ } from "../make/makerKey";
 import { said, tone } from "../project/providers";
+import { KeyForm } from "../firstrun/KeyForm";
 import { SectionHead } from "./settings/SectionHead";
 import { useNarrow } from "./settings/useNarrow";
 import { t } from "../strings";
@@ -172,6 +173,15 @@ function Command({ text }: { text: string }) {
  * once with its own command) and a check-again.
  */
 function Setup({ provider: p, checking, onCheck }: { provider: Provider; checking: boolean; onCheck: () => void }) {
+  // One that runs on a pasted key: the box for the key, whatever its state, to save, change or remove it.
+  if (p.takesKey) {
+    return (
+      <div className="pv-setup">
+        {p.state !== "ready" && <p>{t("providersSettings.pasteKey")}</p>}
+        <KeyForm onReady={onCheck} />
+      </div>
+    );
+  }
   if (p.state === "ready") return null;
   const install = p.state === "missing" ? p.install : undefined;
   return (
@@ -243,7 +253,7 @@ function ProviderDetail({ provider: p, chatPick, checking, onChange, onCheck }: 
             <h4>{t("providersSettings.account")}</h4>
             <p className="pv-d">
               {p.state === "ready"
-                ? (p.detail ?? t("providersSettings.signedIn", { label: p.label }))
+                ? (p.detail ?? (p.takesKey ? t("providersSettings.keySaved") : t("providersSettings.signedIn", { label: p.label })))
                 : t("providersSettings.signInBelow")}
             </p>
           </section>
