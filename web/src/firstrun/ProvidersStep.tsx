@@ -15,7 +15,7 @@ function Status({ p }: { p: Provider }): ReactNode {
   if (p.takesKey) {
     return p.state === "ready" ? (
       <>
-        <span className="fr-long">Your key is saved, </span>
+        <span className="fr-long">Set up, </span>
         <span className="fr-cap">ready</span>
       </>
     ) : (

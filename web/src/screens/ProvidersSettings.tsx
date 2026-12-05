@@ -61,7 +61,7 @@ export function ProvidersSettings({
           )
         }
       >
-        Your own agents answer the chat and make things, on your computer and with your own sign-in. Open Sourcebook never holds their credentials.
+        Your own agents answer the chat and make things, on your computer, with your own sign-in or an API key you paste in. Open Sourcebook never holds their sign-ins.
       </SectionHead>
       {body}
     </>
