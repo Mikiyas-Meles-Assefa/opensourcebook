@@ -1,5 +1,5 @@
 import type { AssetStore } from "../../assets";
-import type { AccessLevel, FetchLike, SourceEnvelope, SourceKind, StructuredProvider } from "../../types";
+import type { AccessLevel, FetchLike, SourceEnvelope, SourceKind } from "../../types";
 import { boundedFetch, hostname } from "../../net";
 import { extractAudioModule } from "../audio";
 import { extractImageModule } from "../image";
@@ -38,7 +38,6 @@ export async function extractWeb(
   sourceText: string,
   sourceURL: string,
   kind: SourceKind,
-  provider: StructuredProvider | undefined,
   fetchImpl: FetchLike | undefined,
   assetStore: AssetStore | undefined,
   now: () => string,
@@ -66,7 +65,6 @@ export async function extractWeb(
     const image = await extractImageModule({
       url: sourceURL,
       sourceText,
-      provider,
       fetchImpl: fetcher,
       ...(assetStore ? { assetStore } : {}),
       timeoutMs: ctx.options.timeoutMs,
@@ -91,7 +89,6 @@ export async function extractWeb(
     const audio = await extractAudioModule({
       url: sourceURL,
       sourceText,
-      provider,
       fetchImpl: fetcher,
       ...(assetStore ? { assetStore } : {}),
       ...(ctx.options.sidecarURL ? { sidecarURL: ctx.options.sidecarURL } : {}),
