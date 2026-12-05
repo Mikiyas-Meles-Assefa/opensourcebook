@@ -14,14 +14,18 @@ import { emptyMaking } from "../src/making.ts";
 import { DEFAULT_LIMITS } from "../src/script.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, pausesForApproval, type Draft, type ToolContext } from "../src/tools.ts";
+import { PLAN_CAP, PLAN_TOOLS } from "../src/teaching-plan.ts";
 import { silentVoice } from "../src/voice.ts";
+import { scenePlan, step, videoPlan } from "./fixtures/opened.ts";
 import { passages } from "./fixtures/scenes.ts";
 
 const request = { id: "plan-1", title: "Levers", brief: "How a lever lifts", assumes: [], frame: { width: 1080, height: 1920 }, style: "auto", passages, limits: DEFAULT_LIMITS };
 const opened = (): Draft => ({ ...emptyDraft(), made: { ...emptyMaking(), designPage: "read_skill" } });
 const context = (draft = opened(), req: typeof request & { approveScenes?: boolean } = request): ToolContext => ({ draft, request: req, folder: tmpdir(), styles: listStyles(), voice: silentVoice(), save: () => undefined, step: () => undefined });
 const beat = (narration: string) => ({ narration, visual: "A bar resting on a small triangle, a load at one end." });
-const twoScenes = { plan: "For someone new to levers: by the end they can say why a long arm lifts a heavy load. Left out: the maths.", scenes: [{ idea: "A lever is a bar on a fulcrum." }, { idea: "A long arm trades distance for force.", needs: "the lever" }] };
+const twoScenes = videoPlan([{ idea: "A lever is a bar on a fulcrum.", newTerms: ["fulcrum"] }, { idea: "A long arm trades distance for force.", needs: "the lever" }]);
+/** A scene plan of one step whose words are `say`. */
+const said = (say: string) => scenePlan([step(say, "A bar on a small triangle.")]);
 
 async function withEnv<T>(env: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
@@ -41,28 +45,29 @@ test("the chain: video plan, then each scene's plan, then the scenes, each refus
     const first = await callTool("write_beat", beat("A lever is a bar."), ctx);
     assert.equal(first.isError, true);
     assert.match(first.text, /plan_video/);
-    const early = await callTool("plan_scene", { scene: 1, plan: "One step." }, ctx);
+    const early = await callTool("plan_scene", { scene: 1, ...said("One step.") }, ctx);
     assert.equal(early.isError, true);
     assert.match(early.text, /no video plan yet.*plan_video/s);
-    assert.equal((await callTool("plan_video", { plan: "Something", scenes: [] }, ctx)).isError, true);
-    assert.equal((await callTool("plan_video", { plan: "", scenes: [{ idea: "x" }] }, ctx)).isError, true);
-    assert.equal((await callTool("plan_video", { plan: "x", scenes: Array.from({ length: DEFAULT_LIMITS.maxScenes + 1 }, () => ({ idea: "x" })) }, ctx)).isError, true);
+    assert.equal((await callTool("plan_video", { ...twoScenes, scenes: [] }, ctx)).isError, true);
+    assert.equal((await callTool("plan_video", { ...twoScenes, goal: "" }, ctx)).isError, true);
+    assert.equal((await callTool("plan_video", { ...twoScenes, scenes: Array.from({ length: DEFAULT_LIMITS.maxScenes + 1 }, () => ({ idea: "x" })) }, ctx)).isError, true);
 
     const video = await callTool("plan_video", twoScenes, ctx);
     assert.equal(video.isError, undefined);
-    assert.match(video.text, /1\. A lever is a bar on a fulcrum\.\n2\. A long arm trades distance for force\. \(needs: the lever\)/);
+    assert.match(video.text, /Viewer: Someone who has never used a lever\.\nGoal: /);
+    assert.match(video.text, /1\. A lever is a bar on a fulcrum\. \(new terms: fulcrum\)\n2\. A long arm trades distance for force\. \(needs: the lever\)/);
     assert.match(video.text, /plan scene 1 with plan_scene/);
     assert.match(video.text, /read_skill teaching references\/planning\.md/);
     assert.deepEqual(ctx.draft.videoPlan, twoScenes);
 
-    const outside = await callTool("plan_scene", { scene: 3, plan: "Too far." }, ctx);
+    const outside = await callTool("plan_scene", { scene: 3, ...said("Too far.") }, ctx);
     assert.equal(outside.isError, true);
     assert.match(outside.text, /no scene 3.*scenes 1 to 2/s);
     const owedBoth = await callTool("write_beat", beat("A lever is a bar."), ctx);
     assert.equal(owedBoth.isError, true);
     assert.match(owedBoth.text, /scene 1, scene 2/);
 
-    const one = await callTool("plan_scene", { scene: 1, plan: "The bar is drawn on its fulcrum as the voice names it." }, ctx);
+    const one = await callTool("plan_scene", { scene: 1, ...said("The bar is drawn on its fulcrum as the voice names it.") }, ctx);
     assert.equal(one.isError, undefined);
     assert.match(one.text, /Next, plan scene 2/);
     const owedOne = await callTool("write_beat", beat("A lever is a bar."), ctx);
@@ -70,22 +75,22 @@ test("the chain: video plan, then each scene's plan, then the scenes, each refus
     assert.match(owedOne.text, /plan_scene: scene 2\./);
     assert.doesNotMatch(owedOne.text, /scene 1/);
 
-    const last = await callTool("plan_scene", { scene: 2, plan: "The long arm is pushed down; the load rises slowly." }, ctx);
+    const last = await callTool("plan_scene", { scene: 2, ...said("The long arm is pushed down; the load rises slowly.") }, ctx);
     assert.equal(last.isError, undefined);
     assert.match(last.text, /The video plan:/);
     assert.match(last.text, /drawn on its fulcrum/);
     assert.match(last.text, /load rises slowly/);
     assert.match(last.text, /as the viewer/);
     assert.match(last.text, /plan_scene again/);
-    assert.deepEqual(ctx.draft.scenePlans, { 1: "The bar is drawn on its fulcrum as the voice names it.", 2: "The long arm is pushed down; the load rises slowly." });
+    assert.deepEqual(ctx.draft.scenePlans, { 1: said("The bar is drawn on its fulcrum as the voice names it."), 2: said("The long arm is pushed down; the load rises slowly.") });
 
     // Now the scenes are taken, each answer ending with its scene's plan and the next one's.
     const s1 = await callTool("write_beat", beat("A lever is a bar resting on a fulcrum."), ctx);
     assert.equal(s1.isError, undefined, s1.text);
-    assert.match(s1.text, /scene 1 of the plan\. Its plan:\nThe bar is drawn on its fulcrum/);
-    assert.match(s1.text, /Next, scene 2's plan:\nThe long arm/);
+    assert.match(s1.text, /scene 1 of the plan\. Its plan:\nOpens: The board is empty\.\nSteps:\n1\. Say: The bar is drawn on its fulcrum as the voice names it\.\n   Show: A bar on a small triangle\.\n   Where: .+\n   Move: .+\n   Why: .+\nChosen: .+\nTurned down: .+\nPace: .+\nLeaves: /);
+    assert.match(s1.text, /Next, scene 2's plan, in short:\nOpens: .+\n1\. "The long arm is pushed down; the load rises slowly\." \/ A bar on a small triangle\.\nLeaves: /);
     const s2 = await callTool("write_beat", beat("Push the long arm and the load rises."), ctx);
-    assert.match(s2.text, /scene 2 of the plan\. Its plan:\nThe long arm/);
+    assert.match(s2.text, /scene 2 of the plan\. Its plan:\nOpens:[\s\S]*Say: The long arm/);
     assert.doesNotMatch(s2.text, /Next, scene/);
     // A beat that is no scene of the plan ends with no plan.
     const s3 = await callTool("write_beat", beat("That is all a lever does."), ctx);
@@ -101,17 +106,78 @@ test("plans can be sent again: a scene plan changes, and the scenes still in the
   on(async () => {
     const ctx = context();
     await callTool("plan_video", twoScenes, ctx);
-    await callTool("plan_scene", { scene: 1, plan: "First." }, ctx);
-    await callTool("plan_scene", { scene: 2, plan: "Second." }, ctx);
-    const again = await callTool("plan_scene", { scene: 1, plan: "First, changed." }, ctx);
-    assert.match(again.text, /Scene 1's plan is changed\./);
-    assert.equal(ctx.draft.scenePlans![1], "First, changed.");
+    await callTool("plan_scene", { scene: 1, ...said("First.") }, ctx);
+    await callTool("plan_scene", { scene: 2, ...said("Second.") }, ctx);
+    const again = await callTool("plan_scene", { scene: 1, ...said("First, changed.") }, ctx);
+    assert.match(again.text, /Scene 1's plan is changed:\nOpens: /);
+    assert.deepEqual(ctx.draft.scenePlans![1], said("First, changed."));
     await callTool("plan_video", { ...twoScenes, scenes: [twoScenes.scenes[0]!] }, ctx);
-    assert.deepEqual(ctx.draft.scenePlans, { 1: "First, changed." });
+    assert.deepEqual(ctx.draft.scenePlans, { 1: said("First, changed.") });
     const grown = await callTool("plan_video", { ...twoScenes, scenes: [...twoScenes.scenes, { idea: "Where levers are." }] }, ctx);
     assert.match(grown.text, /plan scene 2 with plan_scene/);
     assert.match((await callTool("write_beat", beat("A lever."), ctx)).text, /scene 2, scene 3/);
   }));
+
+test("a scene plan missing any part is refused, naming exactly which field of which step; content and length are never judged", () =>
+  on(async () => {
+    const ctx = context();
+    await callTool("plan_video", twoScenes, ctx);
+    const two = [step("A lever.", "A bar."), step("And its fulcrum.", "A triangle.")];
+    const refused = async (args: Record<string, unknown>) => {
+      const a = await callTool("plan_scene", { scene: 1, ...args }, ctx);
+      assert.equal(a.isError, true, a.text);
+      assert.equal(ctx.draft.scenePlans?.[1], undefined);
+      return a.text;
+    };
+    for (const key of ["say", "show", "where", "move", "why"] as const) {
+      const text = await refused(scenePlan([two[0]!, { ...two[1]!, [key]: "  " }]));
+      assert.match(text, new RegExp(`- step 2: ${key} is missing or empty\\.`));
+      assert.doesNotMatch(text, /step 1/);
+      const { [key]: _, ...without } = two[0]!;
+      assert.match(await refused(scenePlan([without as never, two[1]!])), new RegExp(`- step 1: ${key} is missing or empty\\.`));
+    }
+    for (const key of ["opens", "chosen", "turnedDown", "pace", "leaves"] as const) {
+      const { [key]: _, ...without } = scenePlan(two);
+      assert.match(await refused(without), new RegExp(`^- ${key} is missing or empty\\.$`, "m"));
+    }
+    const { steps: _, ...noSteps } = scenePlan(two);
+    assert.match(await refused(noSteps), /- steps is missing/);
+    assert.match(await refused(scenePlan([])), /- steps: at least one step\./);
+    assert.match(await refused(scenePlan(["Draw the bar." as never])), /- step 1 is not a step/);
+    assert.match(await refused(scenePlan(Array.from({ length: PLAN_CAP.steps + 1 }, () => two[0]!))), new RegExp(`steps: at most ${PLAN_CAP.steps}`));
+    assert.match(await refused(scenePlan([step("x".repeat(PLAN_CAP.part + 1), "A bar.")])), new RegExp(`step 1: say: at most ${PLAN_CAP.part} characters`));
+    // Several missing at once are named together.
+    const many = await refused({ ...scenePlan([{ ...two[0]!, why: "" }]), pace: "" });
+    assert.match(many, /^Scene 1's plan is not taken:\n- step 1: why is missing or empty\.\n- pace is missing or empty\.$/);
+    // One word a part, one step: taken.
+    const tiny = scenePlan([step("Lever.", "Bar.", { where: "Middle.", move: "Drawn.", why: "Seen." })], { opens: "Empty.", chosen: "Bar.", turnedDown: "Chart, busy.", pace: "Slow.", leaves: "Bar." });
+    assert.equal((await callTool("plan_scene", { scene: 1, ...tiny }, ctx)).isError, undefined);
+    assert.deepEqual(ctx.draft.scenePlans![1], tiny);
+  }));
+
+test("a video plan missing any field is refused by name; newTerms is optional and a list", () =>
+  on(async () => {
+    const ctx = context();
+    for (const key of ["viewer", "goal", "path", "leftOut", "carries"] as const) {
+      const { [key]: _, ...without } = twoScenes;
+      const a = await callTool("plan_video", without, ctx);
+      assert.equal(a.isError, true);
+      assert.match(a.text, new RegExp(`^- ${key} is missing or empty\\.$`, "m"));
+    }
+    const noIdea = await callTool("plan_video", { ...twoScenes, scenes: [twoScenes.scenes[0], { needs: "the lever" }] }, ctx);
+    assert.match(noIdea.text, /- scene 2: idea is missing or empty\./);
+    assert.match((await callTool("plan_video", { ...twoScenes, scenes: [{ idea: "x", newTerms: "fulcrum" }] }, ctx)).text, /scene 1: newTerms is a list/);
+    assert.equal(ctx.draft.videoPlan, undefined);
+    assert.equal((await callTool("plan_video", { ...twoScenes, scenes: [{ idea: "x" }] }, ctx)).isError, undefined);
+    assert.deepEqual(ctx.draft.videoPlan!.scenes, [{ idea: "x" }]);
+  }));
+
+test("the plan_scene description asks for a plan someone else could draw from, and never for a short one", () => {
+  const d = PLAN_TOOLS.map((t) => `${t.description} ${JSON.stringify(t.inputSchema)}`).join(" ");
+  assert.match(d, /someone else could draw the scene from it without asking anything/);
+  assert.match(d, /one step for every change the viewer sees/);
+  assert.doesNotMatch(d, /\bbrief\b|\bshort\b|a few words/i);
+});
 
 test("with the switch off, nothing is planned or checked and plan_scenes is offered as before", () =>
   off(async () => {
@@ -144,9 +210,9 @@ test("with approval asked, the plans are what the person approves, once every sc
     assert.match((await callTool("write_beat", beat("A lever."), ctx)).text, /approve the plan.*plan_video.*plan_scene/s);
     await callTool("plan_video", twoScenes, ctx);
     assert.equal(pausesForApproval("plan_video", ctx.draft, ctx.request), false);
-    await callTool("plan_scene", { scene: 1, plan: "First." }, ctx);
+    await callTool("plan_scene", { scene: 1, ...said("First.") }, ctx);
     assert.equal(pausesForApproval("plan_scene", ctx.draft, ctx.request), false);
-    const last = await callTool("plan_scene", { scene: 2, plan: "Second." }, ctx);
+    const last = await callTool("plan_scene", { scene: 2, ...said("Second.") }, ctx);
     assert.match(last.text, /pauses here until the person approves/);
     assert.equal(pausesForApproval("plan_scene", ctx.draft, ctx.request), true);
     assert.match(ctx.draft.sceneList!, /The video plan:[\s\S]*1\. A lever is a bar[\s\S]*First\.[\s\S]*Second\./);
@@ -173,16 +239,16 @@ test("a live job asked for approval pauses once every scene is planned, before a
       assert.doesNotMatch(start.prompt, /plan_scenes/);
       const call = (name: string, args: unknown) => jobs.toolCall(start!.turnId, `Bearer ${start!.callback.token}`, { name, arguments: args });
       await call("plan_video", twoScenes);
-      await call("plan_scene", { scene: 1, plan: "First." });
+      await call("plan_scene", { scene: 1, ...said("First.") });
       assert.equal(jobs.get(req.id)!.state, "writing");
-      const last = await call("plan_scene", { scene: 2, plan: "Second." });
+      const last = await call("plan_scene", { scene: 2, ...said("Second.") });
       assert.equal(last?.isError, undefined);
       assert.equal(jobs.get(req.id)!.state, "stopped");
       assert.equal(jobs.get(req.id)!.awaitingApproval, true);
       assert.match(view(jobs.get(req.id)!).sceneList!, /The video plan:[\s\S]*Second\./);
       const draft = JSON.parse(readFileSync(join(dir, req.id, "draft.json"), "utf8"));
       assert.deepEqual(draft.scenes, {});
-      assert.deepEqual(draft.scenePlans, { 1: "First.", 2: "Second." });
+      assert.deepEqual(draft.scenePlans, { 1: said("First."), 2: said("Second.") });
       await new Promise((resolve) => setTimeout(resolve, 20));
     } finally { await jobs.stop(req.id); rmSync(dir, { recursive: true, force: true }); }
   }));
