@@ -1559,6 +1559,7 @@ export const en = {
   },
   // The source reader: the text and its viewers (PDF, table, chat, note, recording)
   sourceViewer: {
+    audioName: "{title}, audio",
     page: "Page {n}",
     pageTab: "Page",
     tableTab: "Table",
