@@ -33,7 +33,8 @@ import type { VideoRequest } from "./request.ts";
 import type { Style } from "./styles.ts";
 import type { Toolbox } from "./toolbox/index.ts";
 import { normalizePictures } from "./toolbox/assets.ts";
-import { callTool, emptyDraft, listing, makingOf, renders, styleOf, unfinished, viewerReportOf, type Draft, type ToolAnswer, type ToolContext } from "./tools.ts";
+import { callTool, emptyDraft, listing, makingOf, pausesForApproval, renders, styleOf, unfinished, viewerReportOf, type Draft, type ToolAnswer, type ToolContext } from "./tools.ts";
+import { teachingPlanOn } from "./teaching-plan.ts";
 import { silentVoice, voiceDownOf, voiceNow, type Voice, type VoiceSource, type VoiceTrouble } from "./voice.ts";
 
 export type State = "writing" | "voicing" | "rendering" | "done" | "failed" | "stopped";
@@ -579,7 +580,7 @@ export class Jobs {
       seen.open -= 1;
       seen.at = this.now();
     }
-    if (String(b.name) === "plan_scenes" && !answer.isError && !signal?.aborted && ctx.draft.sceneList) {
+    if (!answer.isError && !signal?.aborted && pausesForApproval(String(b.name ?? ""), ctx.draft, job.request)) {
       job.sceneList = ctx.draft.sceneList;
       job.awaitingApproval = true;
       job.state = "stopped";
@@ -775,7 +776,7 @@ export class Jobs {
     const system = systemPrompt(work ? (status.access ?? "full") : undefined, job.request.skills ?? [], this.o.knowledge !== false ? { video, style, open: job.request.style === "auto" && !draft.style, bannedFolder: this.folder(job.id) } : undefined, !!beside);
     // A remake's ask goes with every writing turn of it (a carry-on too), never with a polish, a repair or a revise.
     const remake = job.remake && !polish && !repair && !revise ? { beat: job.remake.beat, ...(job.remake.note ? { note: job.remake.note } : {}), draft } : undefined;
-    const prompt = `${job.request.approveScenes && !draft.sceneListApproved ? "The person asked to approve the scene list before drawing: plan the whole video, then call plan_scenes with the ordered scene list. Drawing waits for their approval.\n" : ""}${job.request.scenePlan ? `Scene list notes from the person: ${job.request.scenePlan}\n` : ""}` + turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake, !!beside);
+    const prompt = `${job.request.approveScenes && !draft.sceneListApproved ? (teachingPlanOn() ? "The person asked to approve the plan before drawing: plan the whole video with plan_video and each scene with plan_scene. Drawing waits for their approval.\n" : "The person asked to approve the scene list before drawing: plan the whole video, then call plan_scenes with the ordered scene list. Drawing waits for their approval.\n") : ""}${job.request.scenePlan ? `Scene list notes from the person: ${job.request.scenePlan}\n` : ""}` + turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake, !!beside);
     this.log(`job ${job.id}: turn ${turnId} assembles a system prompt of about ${tokens(system)} tokens (${system.length} characters${this.o.knowledge !== false ? ", the skills' pages given whole" : ", the index of skills only"}) and a first message of about ${tokens(prompt)} tokens (${prompt.length} characters)`);
     const keepAgentPrompt = this.o.keepAgentPrompt ?? !status.replacesWorkPrompt;
     const started = await this.o.connector.start({

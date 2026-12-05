@@ -45,6 +45,7 @@ import { shelf } from "./shelf.ts";
 import { FACTS_HEAD, emptyMaking, noteCall, piecesIn, reviewSummary, seenByCut, withDefaults, type Making, type MakingLog, type Seen } from "./making.ts";
 import type { ReviewRecord } from "./review.ts";
 import { beatFrames, beatFramesOn, describeBeatFrames, judgeBefore, keepShown, type FramesShown, type Judgment } from "./beat-frames.ts";
+import { PLAN_TOOLS, allPlanned, planOwed, plansBeside, teachingPlanOn, type PlanDraft } from "./teaching-plan.ts";
 
 export interface SceneDraft {
   source?: string;
@@ -62,7 +63,7 @@ export interface SceneDraft {
   handoff?: Handoff;
 }
 
-export interface Draft {
+export interface Draft extends PlanDraft {
   sceneList?: string;
   sceneListApproved?: boolean;
   script?: Script;
@@ -419,6 +420,9 @@ const writeBeat: Tool = {
     // opened once per video, by read_skill or as a file with the agent's own tools, and never asked for again.
     const unopened = designPageUnopened(ctx);
     if (unopened) return fail(unopened);
+    // No scene is written before the video and each of its scenes are planned (src/teaching-plan.ts); removing one needs none.
+    const owed = input.remove === true ? "" : planOwed(ctx.draft);
+    if (owed) return fail(owed);
     // The last beat's frames are said to be seen before another beat is added or changed (src/beat-frames.ts).
     const unjudged = judgeBefore(ctx.draft, input, was?.id, script.scenes.map((s) => s.id));
     if (unjudged) return { ...fail(unjudged.refuse), ...(unjudged.images.length ? { images: unjudged.images } : {}) };
@@ -1201,7 +1205,22 @@ const planScenes: Tool = {
   },
 };
 
-export const TOOLS: Tool[] = [planScenes, readPassages, readSkillTool, aboutVideo, writeBeat, look, render, watch, viewerReport, sound, finish, ...SHELF_TOOLS];
+export const TOOLS: Tool[] = [planScenes, ...PLAN_TOOLS, readPassages, readSkillTool, aboutVideo, writeBeat, look, render, watch, viewerReport, sound, finish, ...SHELF_TOOLS];
+
+/** The video tools offered now: with `teachingPlan` on, plan_video and plan_scene take the place of plan_scenes. */
+export const videoTools = (): Tool[] => {
+  const planning = teachingPlanOn();
+  return TOOLS.filter((t) => (planning ? t !== planScenes : !PLAN_TOOLS.includes(t)));
+};
+
+/**
+ * Whether a call just answered pauses the video for the person's approval: plan_scenes once its list is saved; with
+ * `teachingPlan` on, plan_video or plan_scene once every scene has its plan, which is then the text they approve.
+ */
+export function pausesForApproval(name: string, draft: Draft, request: VideoRequest): boolean {
+  if (name === "plan_scenes") return !!draft.sceneList;
+  return PLAN_TOOLS.some((t) => t.name === name) && teachingPlanOn() && !!request.approveScenes && !draft.sceneListApproved && !!draft.sceneList && allPlanned(draft);
+}
 
 /** The video tools, then the toolbox's tools this computer can run. */
 /**
@@ -1210,14 +1229,15 @@ export const TOOLS: Tool[] = [planScenes, readPassages, readSkillTool, aboutVide
  * one way in, and it opens far more than text.
  */
 export const listing = (toolbox?: PictureToolbox, folder = false) =>
-  [...TOOLS, ...boxTools(toolbox)].filter((t) => !(folder && FOLDER_READS_ITSELF.includes(t.name))).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+  [...videoTools(), ...boxTools(toolbox)].filter((t) => !(folder && FOLDER_READS_ITSELF.includes(t.name))).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
 
 /** Tools an agent with the job folder open does without: its own reader opens the person's files, PDFs included. */
 export const FOLDER_READS_ITSELF = ["read_passages", "read_pdf"];
 
 export async function callTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolAnswer> {
-  if (["write_beat", "render", "finish"].includes(name) && ctx.request.approveScenes && !ctx.draft.sceneListApproved) return fail("The person asked to approve the scene list before drawing. Send it with plan_scenes first, then wait for their approval.");
-  const tool = TOOLS.find((t) => t.name === name) ?? boxTools(ctx.toolbox).find((t) => t.name === name) ?? (BOX_TOOLS.some((t) => t.name === name) ? { run: async () => fail(`${name} can't run on this computer now.`) } : undefined);
+  if (["write_beat", "render", "finish"].includes(name) && ctx.request.approveScenes && !ctx.draft.sceneListApproved)
+    return fail(teachingPlanOn() ? "The person asked to approve the plan before drawing. Plan the video with plan_video and each scene with plan_scene, then wait for their approval." : "The person asked to approve the scene list before drawing. Send it with plan_scenes first, then wait for their approval.");
+  const tool = videoTools().find((t) => t.name === name) ?? boxTools(ctx.toolbox).find((t) => t.name === name) ?? (BOX_TOOLS.some((t) => t.name === name) ? { run: async () => fail(`${name} can't run on this computer now.`) } : undefined);
   if (!tool) return fail(`There is no tool "${name}".`);
   ctx.draft.toolCalls += 1;
   const args = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
@@ -1235,6 +1255,11 @@ export async function callTool(name: string, input: unknown, ctx: ToolContext): 
   // The record of how the video is made, from the call as Open Sourcebook answered it: the beat a write_beat changed, added or removed.
   const named = typeof args.beat === "string" && args.beat.trim() ? args.beat.trim() : undefined;
   const beat = named ?? [...ids(ctx.draft)].find((id) => !before.has(id));
+  // A taken beat ends with its scene's plan and the next one's (src/teaching-plan.ts).
+  if (name === "write_beat" && !answer.isError && beat && args.remove !== true) {
+    const plans = plansBeside(ctx.draft, beat);
+    if (plans.length) answer = { ...answer, text: [answer.text, "", ...plans].join("\n") };
+  }
   noteCall((ctx.draft.made ??= emptyMaking()), name, args, answer, beat);
   ctx.save();
   return answer;
