@@ -24,6 +24,8 @@ Each scene is sent as `opens`, its `steps`, then `chosen`, `turnedDown`, `pace` 
 
 ### Scene 1
 
+<!-- scene plan 1 -->
+
 **opens:** An empty board. The video opens on the drawing, with no title.
 
 | # | say | show | where | move | why |
@@ -38,7 +40,11 @@ Each scene is sent as `opens`, its `steps`, then `chosen`, `turnedDown`, `pace` 
 **pace:** Steady through the drawing; slow at the end, where the question is held.
 **leaves:** Earth, even ring, Moon above, red dot at the top, "2 high tides?" underneath.
 
+<!-- end scene plan -->
+
 ### Scene 2
+
+<!-- scene plan 2 -->
 
 **opens:** Scene 1's board: Earth, an even ring of water, the Moon above, the red dot at the top, "2 high tides?" under the drawing.
 
@@ -54,9 +60,13 @@ Each scene is sent as `opens`, its `steps`, then `chosen`, `turnedDown`, `pace` 
 **pace:** Slow all the way through. It is the first time the ring changes, and scene 3 depends on the viewer having watched it happen.
 **leaves:** Earth, the ring bulged toward the Moon only, the Moon above. The arrow and "high tide" are cleared at the cut.
 
+<!-- end scene plan -->
+
 ### Scene 3 (code below)
 
 The second bulge is the step people get wrong: they expect the Moon to pull water toward it on both sides. So the cause is shown as three pulls of different strength, and the far bulge grows as slowly as the near one did.
+
+<!-- scene plan 3 -->
 
 **opens:** As scene 2 left it: Earth, ring bulged toward the Moon only, Moon above. No arrow, no words.
 
@@ -74,7 +84,11 @@ The second bulge is the step people get wrong: they expect the Moon to pull wate
 **pace:** Fast on the arrows, which only compare; slow on the bulge.
 **leaves:** Earth, the ring with both bulges, the Moon. The three arrows and "left behind" are cleared at the cut.
 
+<!-- end scene plan -->
+
 ### Scene 4 (code below)
+
+<!-- scene plan 4 -->
 
 **opens:** Exactly where scene 3 left the drawing: the Earth, the ring with both bulges, the Moon. The three arrows and "left behind" are gone; their job is done and they would be in the way of the turning.
 
@@ -92,6 +106,8 @@ The second bulge is the step people get wrong: they expect the Moon to pull wate
 **turnedDown:** A chart of water height over a day with two humps, which shows the result and not the cause.
 **pace:** The first quarter turn is slow and tied to the words; the last half turn runs at twice the speed.
 **leaves:** The drawing with the dot back at the top, "high tide" under it and the answer line below. The end of the video.
+
+<!-- end scene plan -->
 
 ## The drawing, for scenes 3 and 4 only
 

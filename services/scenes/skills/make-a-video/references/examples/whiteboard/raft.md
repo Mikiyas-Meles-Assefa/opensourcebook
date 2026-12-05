@@ -28,6 +28,8 @@ Each scene is sent as `opens`, its `steps` (each with `say`, `show`, `where`, `m
 
 ### Scene 1
 
+<!-- scene plan 1 -->
+
 **opens:** The board is empty when the voice starts.
 
 1. **say:** "Three servers"
@@ -61,9 +63,13 @@ Each scene is sent as `opens`, its `steps` (each with `say`, `show`, `where`, `m
 **pace:** Even and unhurried. Nothing here is hard; the scene only has to leave the parts in place.
 **leaves:** Three plain circles, two full rows, two empty pale rows. No light, no color.
 
+<!-- end scene plan -->
+
 ### Scene 2
 
 This is the slow scene: each sentence gets one change, and nothing else on the board moves while it plays.
+
+<!-- scene plan 2 -->
 
 **opens:** The board as scene 1 left it: three plain circles, rows one and two full, rows three and four empty and pale.
 
@@ -108,9 +114,13 @@ This is the slow scene: each sentence gets one change, and nothing else on the b
 **pace:** Slow up to "committed": two to five seconds of stillness after each change. The last two sentences go quickly.
 **leaves:** Three full rows; A in blue; no brace, no arrow, no light.
 
+<!-- end scene plan -->
+
 ### Scene 3
 
 The same write again, in about half the time. The viewer has watched each move once; now they only need to see that it still works with a server missing.
+
+<!-- scene plan 3 -->
 
 **opens:** Scene 2's board: three full rows, A in blue, B and C plain, row four empty and pale.
 
@@ -145,7 +155,11 @@ The same write again, in about half the time. The viewer has watched each move o
 **pace:** Fast through the write: the two cells, the brace and the light all land within about three seconds. Then about five seconds with nothing moving while the voice says the cluster kept working. Slow only on the last sentence, where the pointer arrives and holds.
 **leaves:** A in blue; C grey and crossed out; rows one to three full; row four full for A and B and empty for C, with the pointer under it.
 
+<!-- end scene plan -->
+
 ### Scene 4
+
+<!-- scene plan 4 -->
 
 **opens:** Scene 3's board: A in blue, C grey and crossed out, the pointer under C's empty fourth slot.
 
@@ -195,9 +209,13 @@ The same write again, in about half the time. The viewer has watched each move o
 **pace:** Slow on the two arrows and the brace. The timers are quick, about two seconds.
 **leaves:** B in blue; A grey and crossed out; C plain; the hole and its pointer still under C's column.
 
+<!-- end scene plan -->
+
 ### Scene 5
 
 Nothing new about the cluster is drawn. The scene reads what is already on the board, and that is its point: the rule can be checked against what the viewer has watched happen.
+
+<!-- scene plan 5 -->
 
 **opens:** Scene 4's board: B in blue, A crossed out, C plain and one slot short, the pointer under the hole.
 
@@ -237,7 +255,11 @@ Nothing new about the cluster is drawn. The scene reads what is already on the b
 **pace:** Quick through the two columns, since they are a reminder. Slow on the refusal.
 **leaves:** The board exactly as scene 4 left it; nothing added.
 
+<!-- end scene plan -->
+
 ### Scene 6
+
+<!-- scene plan 6 -->
 
 **opens:** B in blue, A grey and crossed out, C one slot short with the pointer under the hole.
 
@@ -276,6 +298,8 @@ Nothing new about the cluster is drawn. The scene reads what is already on the b
 **turnedDown:** A list of three rules as a summary, which would be new reading over the finished picture.
 **pace:** Slow on the two checks, about three seconds each. Quick on the copy. Then the full grid holds for the last sentence.
 **leaves:** The full grid, B in blue, A crossed out. The end of the video.
+
+<!-- end scene plan -->
 
 ## 3. Two scenes in a row, as written
 
