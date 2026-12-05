@@ -20,6 +20,7 @@ Every page, grouped. The same pages, with search, are at [opensourcebook.app/doc
 |---|---|
 | [Sources](guide/sources.md) | What you can add to a project |
 | [Chat and cites](guide/chat.md) | Answers whose cites are checked word for word |
+| [How cite-checking works](guide/cite-checking.md) | What the check on every cite does, and what it does not |
 | [Plans](guide/plans.md) | A whole path through a subject from one request |
 | [A voice](VOICE.md) | The narration voice: a voice service, or a free one |
 | [On your phone](PHONE.md) | Your projects on a phone on the same Wi-Fi |

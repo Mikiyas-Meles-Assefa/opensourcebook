@@ -78,7 +78,7 @@ No. The app and your files are on your computer, but your agent talks to its pro
 
 ### How does cite-checking work?
 
-Each cite carries a quote from your source, and Open Sourcebook looks for that quote word for word in the source before you see it. A quote that is not found is retried or dropped, and the part left without a cite is marked unchecked. It checks the quote, not the agent's wording around it, so a number rewritten as 25% instead of 1/4 is not flagged ([Chat and cites](guide/chat.md#answers-you-can-check)).
+Each cite quotes a few words from one passage of your source, and Open Sourcebook checks those words are really in that passage before you see it. It proves the words are there, not that the claim is right: a number reworded from 1/4 to 25% is not flagged. What is checked, what happens when a cite fails, and what is not checked: [How cite-checking works](guide/cite-checking.md).
 
 ## Making things
 
