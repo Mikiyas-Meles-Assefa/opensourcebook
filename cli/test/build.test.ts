@@ -24,7 +24,8 @@ test("a person's start runs the engine and the web app on native Node, with noth
   const engine = launchArgs(w, program("engine")).args;
   assert.ok(engine.some((a) => a.endsWith(join("src", "native", "main.ts"))));
   assert.ok(engine.includes("--import"));
-  assert.ok(engine[engine.indexOf("--import") + 1]!.endsWith(join("src", "native", "register.mjs")));
+  assert.match(engine[engine.indexOf("--import") + 1]!, /[/\\]src[/\\]native[/\\]register\.mjs$/);
+  assert.ok(engine[engine.indexOf("--import") + 1]!.startsWith("./"));
   assert.ok(engine.includes("--experimental-transform-types"));
   assert.equal(engine[engine.indexOf("--port") + 1], "9003");
   assert.equal(engine[engine.indexOf("--ip") + 1], "127.0.0.1");

@@ -140,7 +140,8 @@ export function engineDataDir(w: Wiring): string {
 /** Starts the engine on native Node 24 (`src/native/main.ts`). */
 function engineNativeArgs(w: Wiring, watch: boolean): { args: string[]; env: Record<string, string> } {
   const settings = writeEngineSettings(w);
-  const register = node("src", "native", "register.mjs");
+  // `--import` treats a bare `src/...` as a package name; keep the leading `./` so Node loads the file.
+  const register = `./${node("src", "native", "register.mjs").replace(/\\/g, "/")}`;
   return {
     args: [
       ...(watch ? ["--watch"] : []),
