@@ -5,6 +5,7 @@ import { codexAdapter } from "./codex.ts";
 import { cursorAdapter } from "./cursor.ts";
 import { copilotAdapter } from "./copilot.ts";
 import { openCodeAdapter } from "./opencode.ts";
+import { apiKeyAdapter } from "./apikey.ts";
 import type { AgentAdapter } from "./types.ts";
 
 export class AgentRegistry {
@@ -47,6 +48,8 @@ export interface AgentSettings {
    * (`OPENSOURCEBOOK_KEEP_AGENT_SESSIONS=1`).
    */
   keepSessions?: boolean;
+  /** The folder the launcher keeps a pasted API key and its OpenCode in (`OPENSOURCEBOOK_KEY_HOME`, `./apikey.ts`). */
+  keyHome?: string;
 }
 
 /** Each agent this connector can run, made with where its program is and the API keys the person gave. */
@@ -57,6 +60,7 @@ const DEFAULT_AGENTS: Array<(bin: { bin?: string }, keys: AgentKeys, settings: A
   (bin, keys) => antigravityAdapter({ ...bin, ...(keys.google ? { apiKey: keys.google } : {}) }),
   (bin) => cursorAdapter(bin),
   (bin) => copilotAdapter(bin),
+  (bin, _keys, settings) => apiKeyAdapter({ ...bin, ...(settings.keyHome ? { home: settings.keyHome } : {}) }),
 ];
 
 export function createDefaultAgents(bins: AgentBins = {}, keys: AgentKeys = {}, settings: AgentSettings = {}): AgentRegistry {
