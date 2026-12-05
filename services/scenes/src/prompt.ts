@@ -41,8 +41,8 @@ export function languageGuide(request: VideoRequest, style: string): string {
   return `# The scene language\n\nThis guide was written for a writer who returns one scene as text. In Open Sourcebook each beat's scene is its own source, sent with write_beat, with that beat's own word numbers (@0 is its first word) and its pauses as holds (@h1, @h1.end). The abilities it describes are the engine's.\n\n${guide}`;
 }
 
-/** What is written into the skills for this video. */
-export const forVideo = (request: VideoRequest, style: string): ForVideo => ({ language: languageGuide(request, style), extra: request.skills });
+/** What is written into the skills for this video; its style's slices are its examples while planning (`teachingPlan`) is on, since they show plan_video and plan_scene. */
+export const forVideo = (request: VideoRequest, style: string): ForVideo => ({ language: languageGuide(request, style), extra: request.skills, ...(featureEnabled("teachingPlan") ? { examples: style } : {}) });
 
 /** The pages given whole with the instructions (src/knowledge.ts): the video they are written for, and its style. */
 export interface GivenKnowledge extends Knowledge {

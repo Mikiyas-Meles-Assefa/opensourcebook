@@ -1,6 +1,8 @@
 /**
- * The skills and their cookbook: every worked example builds as written on its own narration, with its depicted things
- * answered from the specs it carries, and every skill file the agent is offered can be read.
+ * The skills and their examples: every cookbook scene builds as written on its own narration, with its depicted things
+ * answered from the specs it carries; every scene of every slice builds in its style, the second after the first; a
+ * style with slices is offered only its own, one without is offered the cookbook; and every skill file the agent is
+ * offered can be read.
  */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -11,7 +13,8 @@ import { answerDepiction, emptyToolbox, wantedIn } from "../engine/language/tool
 import { themeFrom } from "../engine/render/theme.ts";
 import { kitKinds } from "../pipeline/stages/scene.ts";
 import { useChrome } from "../src/chrome.ts";
-import { examples, readSkill, skillFiles, skills, writeSkills } from "../src/skills.ts";
+import { examples, readSkill, skillFiles, skills, slicedStyles, slices, writeSkills, type ForVideo } from "../src/skills.ts";
+import type { Handoff } from "../engine/language/continuity.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { listStyles } from "../src/styles.ts";
 import { buildScene } from "../src/scene.ts";
@@ -67,6 +70,51 @@ for (const e of examples()) {
     assert.deepEqual(measured, [], `${e.name} in ${style}`);
    }
   });
+}
+
+test("a style with slices is offered only its own; a style without, or a video with no style, is offered the cookbook", () => {
+  assert.ok(slicedStyles().includes("whiteboard"));
+  for (const style of slicedStyles()) assert.ok(listStyles().some((s) => s.id === style), `examples/${style}/ is not a style`);
+  const own = slices("whiteboard");
+  assert.deepEqual(own.map((s) => s.name), ["raft", "tides"]);
+  const sliced: ForVideo = { language: "# The scene language", examples: "whiteboard" };
+  const files = skillFiles(sliced).filter((f) => f.startsWith("make-a-video/references/examples/"));
+  assert.deepEqual(files, own.map((s) => `make-a-video/references/examples/whiteboard/${s.name}.md`));
+  const list = readSkill("make-a-video", "references/examples.md", sliced)!;
+  for (const s of own) assert.match(list, new RegExp(`examples/whiteboard/${s.name}\\.md:`));
+  assert.match(list, /a whole-video plan, every scene's plan, and the code for two of its scenes/);
+  assert.equal(readSkill("make-a-video", "references/examples/balloon.md", sliced), undefined, "the cookbook is not offered beside slices");
+  assert.match(readSkill("make-a-video", "references/examples/whiteboard/raft.md", sliced)!, /```scene/);
+  const out = join(folder, "sliced");
+  writeSkills(out, sliced);
+  assert.ok(existsSync(join(out, "make-a-video", "references", "examples", "whiteboard", "tides.md")));
+  assert.ok(!existsSync(join(out, "make-a-video", "references", "examples", "balloon.md")));
+  for (const video of [{ language: "x", examples: "flat" }, { language: "x" }] as ForVideo[]) {
+    const offered = skillFiles(video).filter((f) => f.startsWith("make-a-video/references/examples/"));
+    assert.deepEqual(offered, examples().map((e) => `make-a-video/references/examples/${e.name}.md`), JSON.stringify(video));
+    assert.equal(readSkill("make-a-video", "references/examples/whiteboard/raft.md", video), undefined);
+    assert.match(readSkill("make-a-video", "references/examples.md", video)!, /^# The cookbook/);
+  }
+});
+
+for (const style of slicedStyles()) {
+  for (const s of slices(style)) {
+    test(`the ${style} slice ${s.name} builds as written, each scene after the one before it`, async () => {
+      const toolbox = emptyToolbox();
+      let previous: Handoff | undefined;
+      for (const part of s.scenes) {
+        const words = wordsOf(part.narration).length;
+        for (const m of part.source.matchAll(/@(\d+)/g)) assert.ok(Number(m[1]) < words, `${s.name} scene ${part.scene}: @${m[1]} is past its ${words} words`);
+        const scene = { id: `s${part.scene}`, narration: part.narration, onScreenText: [], visual: s.about, cites: [] };
+        const built = await buildScene({ title: s.title, idea: s.about, brief: "", style, frame: { width: 1080, height: 1920 }, scene, timing: estimate(part.narration), toolbox, ...(previous ? { previous } : {})}, part.source, join(folder, "slices", style, s.name, String(part.scene)));
+        assert.deepEqual(built.problems, [], `${s.name} scene ${part.scene}:\n${built.problems.join("\n")}`);
+        assert.equal(built.ok, true);
+        const measured = built.serious.filter((x) => /^(Words cut by the frame edge|Words too small|Writing on top of writing)/.test(x));
+        assert.deepEqual(measured, [], `${s.name} scene ${part.scene}`);
+        previous = built.handoff;
+      }
+    });
+  }
 }
 
 test("an index or a power typed into words on screen is named, since the viewer would see the _ or ^", async () => {

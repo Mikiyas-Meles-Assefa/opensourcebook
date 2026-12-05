@@ -7,7 +7,7 @@ import { DESIGN_FROM_IDEA_PAGE, GIVEN_PAGES, OPENED, PROMPT_BYTES, firstPartOf, 
 import { forVideo, notGiven, systemPrompt, turnPrompt } from "../src/prompt.ts";
 import { INLINE_PROMPT_BYTES } from "../src/prompt-pages.ts";
 import { shelf } from "../src/shelf.ts";
-import { examples, readSkill } from "../src/skills.ts";
+import { examples, readSkill, slicedStyles, slices } from "../src/skills.ts";
 import { allStyles, listStyles } from "../src/styles.ts";
 
 useChrome();
@@ -119,6 +119,7 @@ test("the rest of the skills stay files to open, listed by path, and are not giv
     assert.ok(!prompt.includes(`<page file="skills/${f}">`));
   }
   for (const e of examples()) assert.ok(!prompt.includes(e.source.trim()), `the example ${e.name} is not given whole`);
+  for (const style of slicedStyles()) for (const s of slices(style)) for (const part of s.scenes) assert.ok(!prompt.includes(part.source.trim()), `the slice ${s.name} is not given whole`);
   assert.ok(!prompt.includes(readSkill("media", undefined, video)!.split("\n").slice(6, 10).join("\n")), "media is not given");
 });
 
