@@ -1,6 +1,7 @@
 import type { Chat, Json, Mention, PlanView, Source } from "../api/types";
 import { clock } from "../player/audioData";
 import { t } from "../strings";
+import { viewShowsAsItem } from "./studio";
 
 /** Where a mentionable shows in the @ list. */
 export type MentionGroup = "Playing now" | "Sources" | "Made" | "Plans" | "Chats";
@@ -84,7 +85,7 @@ export interface MentionContext {
  */
 export function mentionables(sources: Source[], views: PlanView[], chats: Chat[] = [], playingItem?: string, ctx: MentionContext = {}): Mentionable[] {
   const label = ctx.label ?? ((f: string) => f);
-  const where = (v: PlanView) => (v.plan.direct ? "" : t("mentions.inPlan", { title: v.plan.title || t("mentions.untitledPlan") }));
+  const where = (v: PlanView) => (viewShowsAsItem(v) ? "" : t("mentions.inPlan", { title: v.plan.title || t("mentions.untitledPlan") }));
   const out: Mentionable[] = [];
   for (const v of views)
     for (const i of v.items) {
@@ -101,7 +102,7 @@ export function mentionables(sources: Source[], views: PlanView[], chats: Chat[]
   );
   for (const v of views)
     for (const i of v.items) if (i.id !== playingItem) out.push({ group: "Made", key: `i:${i.id}`, name: i.title, detail: `${label(i.type)}${i.outputId ? "" : t("mentions.notMadeYet")}${where(v)}`, format: i.type });
-  for (const v of views) if (!v.plan.direct) out.push({ group: "Plans", key: `p:${v.plan.id}`, name: v.plan.title || t("mentions.untitledPlan"), detail: v.items.length === 1 ? t("mentions.itemOne", { n: v.items.length }) : t("mentions.itemMany", { n: v.items.length }) });
+  for (const v of views) if (!viewShowsAsItem(v)) out.push({ group: "Plans", key: `p:${v.plan.id}`, name: v.plan.title || t("mentions.untitledPlan"), detail: v.items.length === 1 ? t("mentions.itemOne", { n: v.items.length }) : t("mentions.itemMany", { n: v.items.length }) });
   for (const c of chats) {
     const n = c.messageCount === 1 ? t("mentions.messageOne", { n: c.messageCount }) : t("mentions.messageMany", { n: c.messageCount });
     out.push({ group: "Chats", key: `c:${c.id}`, name: c.title || t("mentions.untitledChat"), detail: c.id === ctx.chatId ? t("mentions.thisChat", { n }) : n });

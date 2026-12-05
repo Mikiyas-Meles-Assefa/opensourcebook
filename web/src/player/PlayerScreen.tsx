@@ -19,6 +19,7 @@ import type { PlayerProps } from "./players";
 import { renderPlayer } from "./registry";
 import { t } from "../strings";
 import "./player.css";
+import { viewShowsAsItem } from "../project/studio";
 
 /**
  * One thing made, filling the window in its format's player, inside the
@@ -77,7 +78,7 @@ export function PlayerScreen() {
     );
 
   // A thing asked for on its own is made as a one-item plan the person never sees as a plan, so it goes back to its project.
-  const direct = place.view?.plan.direct === true;
+  const direct = place.view !== undefined && viewShowsAsItem(place.view);
   const inPlan = place.known && !direct && place.total > 1;
   const back = direct && o.projectId
     ? { to: `/projects/${o.projectId}`, label: t("playerScreen.backToProject") }
