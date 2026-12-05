@@ -456,9 +456,9 @@ export function describeBeatFrames(tool: { description: string; inputSchema: Rec
 
 /** The make-a-video page's step on looking, as it reads with the switch on, and as it reads without. */
 export const LOOK_STEP_ON =
-  "5. **See each beat as you go.** A beat that builds comes back as frames at its own moments with what is said then; before the next, say in `seen` what each showed and what you'll change.";
+  "6. **See each beat as you go.** A beat that builds comes back as frames at its own moments with what is said then; before the next, say in `seen` what each showed and what you'll change.";
 export const LOOK_STEP_OFF =
-  "5. **Look at scenes as you go**, above all the one that carries the idea. A build's measures say what the engine can count; only stills and strips show whether the thing is on screen when it is named.";
+  "6. **Look at scenes as you go**, above all the one that carries the idea. A build's measures say what the engine can count; only stills and strips show whether the thing is on screen when it is named.";
 
 /** The make-a-video page as the switch has it: its step on looking, with or without the frames and `seen`. */
 export const withLookStep = (page: string, flags?: Partial<FeatureFlags>, env?: FeatureEnv) => (beatFramesOn(flags, env) ? page : page.replace(LOOK_STEP_ON, LOOK_STEP_OFF));
