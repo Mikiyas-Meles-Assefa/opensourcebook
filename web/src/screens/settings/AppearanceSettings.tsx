@@ -1,9 +1,10 @@
 import { useId } from "react";
 import { THEME_CHOICES, useTheme } from "../../design/theme";
 import { SectionHead } from "./SectionHead";
+import { LanguageChoice } from "../../app/LanguageChoice";
 import { t } from "../../strings";
 
-/** Settings › Appearance: the theme, each choice drawn as a small picture of itself. */
+/** Settings › Appearance: the theme, each choice drawn as a small picture of itself, and the language when there is more than one. */
 export function AppearanceSettings() {
   const heading = useId();
   const label = useId();
@@ -24,6 +25,7 @@ export function AppearanceSettings() {
           ))}
         </div>
         <p className="setnote">{t("appearanceSettings.note")}</p>
+        <LanguageChoice />
       </div>
     </section>
   );

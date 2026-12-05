@@ -5,6 +5,7 @@
  * (`<code>.ts`), registered once in `LANGUAGES` below. A key a translation leaves out shows in English.
  * How to add a language is in `docs/TRANSLATING.md`.
  */
+import { useSyncExternalStore } from "react";
 import { en } from "./en";
 
 type English = typeof en;
@@ -49,9 +50,24 @@ export function language(): string {
   return current;
 }
 
-/** Show another language from the next render on, and remember it. */
+const listeners = new Set<() => void>();
+
+/** The language shown now, kept current in a component: it renders again when the language changes. */
+export function useLanguage(): string {
+  return useSyncExternalStore(
+    (changed) => {
+      listeners.add(changed);
+      return () => listeners.delete(changed);
+    },
+    language,
+  );
+}
+
+/** Show another language at once, and remember it. */
 export function setLanguage(code: string): void {
   current = LANGUAGES[code] ? code : "en";
+  if (globalThis.document) document.documentElement.lang = current;
+  for (const changed of listeners) changed();
   try {
     globalThis.localStorage?.setItem(STORED, current);
   } catch {

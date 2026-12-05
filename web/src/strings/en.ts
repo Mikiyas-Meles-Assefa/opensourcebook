@@ -778,6 +778,7 @@ export const en = {
   },
   // Settings > Appearance: the theme
   appearanceSettings: {
+    language: "Language",
     theme: "Theme",
     note: "System follows this device's light or dark setting. Kept on this device.",
   },

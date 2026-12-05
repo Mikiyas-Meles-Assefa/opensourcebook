@@ -29,7 +29,7 @@ Every word the web app shows is in one file, [`web/src/strings/en.ts`](../web/sr
    };
    ```
 
-5. **See it.** The app shows the language the browser asks for when it has it, and English otherwise. To see yours whatever the browser says, open the app, open the browser's console and run `localStorage.setItem("osb.language", "fr")`, then reload.
+5. **See it.** Once there is more than one language, Settings › Appearance has a Language list, each language shown by its own name. Pick yours and the app changes at once, and remembers it on that computer or phone. Until you pick, the app shows the language the browser asks for when it has it, and English otherwise.
 6. **Send it.** Open a pull request with the two files. If you have never done that, open an issue with your file attached, and it will be added for you.
 
 ## Fixing a translation
