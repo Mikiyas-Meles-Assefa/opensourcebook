@@ -75,7 +75,7 @@ Besides kits, **pieces** are inspectable building blocks (`run NAME id key=value
 ## More in this skill
 
 - `references/design-from-idea.md`: planning a video's visual inventions, drawing mechanisms with moving parts, building cited tables, graphs and equations on screen, motion design, and how a style's world colors them. `references/visual-composition.md`, `references/banned-defaults.json`: composition and choreography, and structural defaults to avoid.
-- `references/examples.md`: the cookbook. Whole scenes on topics unrelated to any video, each timed to its own narration, in `references/examples/`. They show the form and the mechanism, never the content.
+- `references/examples.md`: the examples for your style. A slice shows a whole-video plan, every scene's plan, and the code for two of its scenes; the other scenes were drawn the same way. It is one example among many, not a template. A style with no slices yet has the cookbook: whole scenes on topics unrelated to any video, each timed to its own narration. Both show the form and the mechanism, never the content.
 - `references/a-session.md`: one worked session, the back and forth between the words, the picture and what was seen, over a whole video.
 - `references/simulation.md`: programs that run real rules, so what is seen comes out of them, with measures that prove it.
 - `references/whiteboard.md`: a board that fills as the voice explains, with the camera following the writing.

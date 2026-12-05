@@ -6,6 +6,8 @@ A plan is a guide, not a contract. Send `plan_video` or `plan_scene` again whene
 
 Every pair below is one example among many, on a topic unrelated to yours. Take the thinking, not the case.
 
+For a whole video planned and then drawn, open the make-a-video skill's `references/examples.md`. A slice there shows a whole-video plan, every scene's plan, and the code for two of its scenes; the other scenes were drawn the same way. It is one example among many, not a template.
+
 ## What is happening in the viewer's head
 
 Thirteen things a plan decides. Each has the plain idea first, then the name researchers and animators give it, a moment that missed it beside the same moment done right, and the question to ask for the whole video and inside a scene. Not every one decides something in every scene. Across the whole video, each should have been asked.
