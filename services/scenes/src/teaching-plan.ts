@@ -11,7 +11,8 @@
  * only. The owner decided this as a named exception to "no gates on the agent". Each taken beat's answer carries its
  * scene's plan and the next one's. The first taken `plan_video` ends with one whole scene plan from each slice of the
  * video's style (at most two), as written there, so the agent sees how fully a step is written before it plans its own;
- * a style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
+ * the answer that completes the plans then ends, once, with those same scenes' narration and code, so it sees what each
+ * plan became as drawing starts. A style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
  */
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { slices } from "./skills.ts";
@@ -61,6 +62,8 @@ export interface PlanDraft {
   scenePlans?: Record<string, ScenePlan>;
   /** True once a plan_video answer carried the example scene plans, so they are shown only once. */
   examplePlansShown?: boolean;
+  /** True once the answer that completed the plans carried the example scenes' code, so it is shown only once. */
+  exampleCodeShown?: boolean;
 }
 
 export const teachingPlanOn = (flags?: Partial<FeatureFlags>, env?: FeatureEnv) => featureEnabled("teachingPlan", flags, env);
@@ -227,6 +230,27 @@ export function examplePlans(style: string): string[] {
     });
 }
 
+/**
+ * The scenes whose plans examplePlans showed, as written in their slices: per slice, a line on what it is, then its
+ * narration line and its scene code exactly as there. Empty for a style without slices.
+ */
+export function exampleCode(style: string): string[] {
+  return slices(style)
+    .slice(0, 2)
+    .flatMap((s) => {
+      const scene = s.scenes[0]!;
+      if (!s.plans[scene.scene]) return [];
+      return [
+        `The scene whose plan you were shown, from the video on ${s.title}, as it was then written: its words, and the picture made from that plan. One example among many, on another subject: what to take from it is how each step of the plan became something drawn and moved on its words, not its subject.`,
+        "",
+        `Scene ${scene.scene} narration: "${scene.narration}"`,
+        "",
+        "```scene",
+        scene.source.replace(/\n?$/, "\n") + "```",
+      ].join("\n");
+    });
+}
+
 /** A required text field: its value, or what is wrong with it pushed onto `problems`. */
 function field(problems: string[], where: string, v: unknown, cap: number): string {
   const s = text(v);
@@ -368,7 +392,12 @@ export const planScene: Tool = {
     const saved = `Scene ${n}'s plan is ${changed ? "changed" : "saved"}:\n${scenePlanText(d.scenePlans[n]!)}\n`;
     if (owed.length) return { text: `${saved}\nNext, plan scene ${owed[0]} with plan_scene.` };
     // The last scene planned: every plan together, to read once as the viewer.
-    if (wasOwed.length)
+    if (wasOwed.length) {
+      const code = d.examplePlansShown && !d.exampleCodeShown ? exampleCode(styleNow(ctx)) : [];
+      if (code.length) {
+        d.exampleCodeShown = true;
+        ctx.save();
+      }
       return {
         text: [
           `Scene ${n}'s plan is ${changed ? "changed" : "saved"}. Every scene has its plan now:`,
@@ -377,8 +406,10 @@ export const planScene: Tool = {
           "",
           "Read them once as the viewer would, from the start: does anything repeat, and does any scene need something no earlier scene gave? Send plan_scene again for any scene to change it.",
           pause ? "The video pauses here until the person approves this plan." : "Then write the scenes with write_beat, scene 1 first.",
+          ...code.flatMap((e) => ["", e]),
         ].join("\n"),
       };
+    }
     return { text: `${saved}${pause ? "\nThe video pauses here until the person approves this plan." : ""}` };
   },
 };

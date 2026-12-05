@@ -132,6 +132,39 @@ test("the first taken plan_video carries one whole scene plan from each slice of
     }
   }));
 
+test("the answer that completes the plans carries the shown example scenes' narration and code, once; a style without slices gets none", () =>
+  on(async () => {
+    const own = slices("whiteboard").slice(0, 2);
+    assert.ok(own.length >= 1);
+    const ctx = context(opened(), { ...request, style: "whiteboard" });
+    await callTool("plan_video", twoScenes, ctx);
+    const one = await callTool("plan_scene", { scene: 1, ...said("First.") }, ctx);
+    assert.doesNotMatch(one.text, /```scene/);
+    assert.equal(ctx.draft.exampleCodeShown, undefined);
+    const last = await callTool("plan_scene", { scene: 2, ...said("Second.") }, ctx);
+    for (const s of own) {
+      const sc = s.scenes[0]!;
+      assert.ok(last.text.includes(`The scene whose plan you were shown, from the video on ${s.title}, as it was then written`), s.name);
+      assert.ok(last.text.includes(`Scene ${sc.scene} narration: "${sc.narration}"`), s.name);
+      const block = "```scene\n" + sc.source + "```";
+      assert.ok(s.text.includes(block), `${s.name}: the block as in the slice`);
+      assert.equal(last.text.split(block).length - 1, 1, `${s.name}: its code exactly once`);
+    }
+    assert.equal(last.text.match(/```scene/g)?.length, own.length);
+    assert.equal(ctx.draft.exampleCodeShown, true);
+    const again = await callTool("plan_scene", { scene: 2, ...said("Second, changed.") }, ctx);
+    assert.doesNotMatch(again.text, /```scene|whose plan you were shown/);
+
+    for (const style of listStyles().map((s) => s.id).filter((id) => !slices(id).length)) {
+      const bare = context(opened(), { ...request, style });
+      await callTool("plan_video", twoScenes, bare);
+      await callTool("plan_scene", { scene: 1, ...said("First.") }, bare);
+      const done = await callTool("plan_scene", { scene: 2, ...said("Second.") }, bare);
+      assert.doesNotMatch(done.text, /```scene|whose plan you were shown/, style);
+      assert.equal(bare.draft.exampleCodeShown, undefined);
+    }
+  }));
+
 test("plans can be sent again: a scene plan changes, and the scenes still in the video plan keep theirs", () =>
   on(async () => {
     const ctx = context();
