@@ -6,6 +6,7 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-05
 
+- Every word the app shows is now in one file, so the app can be translated: a new language is a copy of that file with the words translated (docs/TRANSLATING.md says how).
 - Open Sourcebook on your computer now runs the engine and the web app as plain Node programs, so starting no longer needs the Workers local runtime.
 - Large PDFs, spreadsheets and uploads are read further: figures from long PDFs, every sheet and row of a spreadsheet, and files up to 512 MB; long sources keep up to a million characters, and makers still read a compact outline rather than the whole text at once.
 - A video with many passages no longer drops ones past the old limit; the writing prompt summarises each source instead of listing every preview line.

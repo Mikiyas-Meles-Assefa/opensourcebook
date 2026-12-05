@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { THEME_CHOICES, useTheme } from "../../design/theme";
 import { SectionHead } from "./SectionHead";
+import { t } from "../../strings";
 
 /** Settings › Appearance: the theme, each choice drawn as a small picture of itself. */
 export function AppearanceSettings() {
@@ -9,10 +10,10 @@ export function AppearanceSettings() {
   const [theme, setTheme] = useTheme();
   return (
     <section className="sx-sec" aria-labelledby={heading}>
-      <SectionHead id={heading} title="Appearance" />
+      <SectionHead id={heading} title={t("settings.appearance")} />
       <div className="card sx-card">
         <span className="sx-lbl" id={label}>
-          Theme
+          {t("appearanceSettings.theme")}
         </span>
         <div className="sx-themes" role="radiogroup" aria-labelledby={label}>
           {THEME_CHOICES.map((c) => (
@@ -22,7 +23,7 @@ export function AppearanceSettings() {
             </button>
           ))}
         </div>
-        <p className="setnote">System follows this device's light or dark setting. Kept on this device.</p>
+        <p className="setnote">{t("appearanceSettings.note")}</p>
       </div>
     </section>
   );
