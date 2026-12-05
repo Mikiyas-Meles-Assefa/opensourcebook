@@ -5,15 +5,16 @@
  */
 /// <reference types="node" />
 import { createHash, createHmac } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { MIGRATED_FROM_WRANGLER, nativePaths } from "./paths";
+import { MIGRATED_FROM_WRANGLER, nativePaths } from "./paths.ts";
 
 /** Default local database id from the committed `engine/wrangler.toml`. */
 export const DEFAULT_DATABASE_ID = "00000000-0000-0000-0000-000000000000";
 /** Default local R2 bucket name from the committed `engine/wrangler.toml`. */
 export const DEFAULT_BUCKET_NAME = "re-assets";
+const PREVIEW_BUCKET_NAME = "re-assets-preview";
 
 export interface MigrateWranglerOptions {
   /** Native data folder (`--data`). */
@@ -24,6 +25,8 @@ export interface MigrateWranglerOptions {
    */
   wranglerV3: string;
   databaseId?: string;
+  /** A sole earlier database selected by the launcher when the current one is empty. */
+  databaseFile?: string;
   bucketName?: string;
   now?: () => Date;
   log?: (line: string) => void;
@@ -71,41 +74,42 @@ export function migrateFromWrangler(options: MigrateWranglerOptions): MigrateWra
   if (existsSync(paths.migratedMarker)) {
     return { migrated: false, reason: "already migrated" };
   }
-  if (existsSync(paths.db) || hasR2Objects(paths.r2)) {
-    writeMarker(paths.migratedMarker, options, { skipped: "native data already present" });
-    return { migrated: false, reason: "native data already present" };
+  const stage = nativePaths(join(paths.root, ".wrangler-import"));
+  if (!existsSync(stage.migratedMarker)) {
+    if (existsSync(paths.db) || hasR2Objects(paths.r2)) {
+      return { migrated: false, reason: "native data already present" };
+    }
+
+    const databaseId = options.databaseId ?? DEFAULT_DATABASE_ID;
+    const d1Source = options.databaseFile ?? d1FileInWrangler(options.wranglerV3, databaseId);
+    const buckets = options.bucketName ? [options.bucketName] : [PREVIEW_BUCKET_NAME, DEFAULT_BUCKET_NAME];
+    const bucketName = buckets.find((name) => existsSync(r2MetaFileInWrangler(options.wranglerV3, name)));
+    const hasD1 = existsSync(d1Source);
+    if (!hasD1 && !bucketName) {
+      return { migrated: false, reason: "no wrangler state" };
+    }
+
+    // A failed copy can be retried from scratch. Once ready, a restart can finish
+    // moving either staged resource into place, even if the other already moved.
+    rmSync(stage.root, { recursive: true, force: true });
+    mkdirSync(stage.root);
+    if (hasD1) vacuumInto(d1Source, stage.db);
+    const objects = bucketName
+      ? copyR2Objects(r2MetaFileInWrangler(options.wranglerV3, bucketName), r2BlobDirInWrangler(options.wranglerV3, bucketName), stage.r2)
+      : 0;
+    const ready = join(stage.root, "ready.json");
+    writeMarker(ready, options, { databaseId, bucketName, database: hasD1, objects, from: options.wranglerV3 });
+    renameSync(ready, stage.migratedMarker);
   }
 
-  const databaseId = options.databaseId ?? DEFAULT_DATABASE_ID;
-  const bucketName = options.bucketName ?? DEFAULT_BUCKET_NAME;
-  const d1Source = d1FileInWrangler(options.wranglerV3, databaseId);
-  const r2Meta = r2MetaFileInWrangler(options.wranglerV3, bucketName);
-  const hasD1 = existsSync(d1Source);
-  const hasR2 = existsSync(r2Meta);
-
-  if (!hasD1 && !hasR2) {
-    writeMarker(paths.migratedMarker, options, { skipped: "no wrangler state" });
-    return { migrated: false, reason: "no wrangler state" };
-  }
-
-  let objects = 0;
-  if (hasD1) {
-    vacuumInto(d1Source, paths.db);
-    log(`  Copied local database from ${d1Source}`);
-  }
-  if (hasR2) {
-    objects = copyR2Objects(r2Meta, r2BlobDirInWrangler(options.wranglerV3, bucketName), paths.r2);
-    log(`  Copied ${objects} object${objects === 1 ? "" : "s"} from local R2`);
-  }
-
-  writeMarker(paths.migratedMarker, options, {
-    databaseId,
-    bucketName,
-    database: hasD1,
-    objects,
-    from: options.wranglerV3,
-  });
-  return { migrated: true, reason: "copied from wrangler", database: hasD1, objects };
+  const { database, objects } = JSON.parse(readFileSync(stage.migratedMarker, "utf8")) as { database: boolean; objects: number };
+  if (existsSync(stage.r2)) renameSync(stage.r2, paths.r2);
+  if (existsSync(stage.db)) renameSync(stage.db, paths.db);
+  renameSync(stage.migratedMarker, paths.migratedMarker);
+  rmSync(stage.root, { recursive: true, force: true });
+  if (database) log("  Copied your projects from the earlier local database.");
+  if (objects) log(`  Copied ${objects} stored file${objects === 1 ? "" : "s"}.`);
+  return { migrated: true, reason: "copied from wrangler", database, objects };
 }
 
 function hasR2Objects(r2Root: string): boolean {
@@ -120,24 +124,25 @@ function writeMarker(path: string, options: MigrateWranglerOptions, detail: Reco
 
 /** Read-only VACUUM INTO so WAL pages are included without writing the source. */
 function vacuumInto(source: string, target: string): void {
-  mkdirSync(dirname(target), { recursive: true });
-  const temp = `${target}.migrate-${process.pid}.tmp`;
-  rmSync(temp, { force: true });
   const db = new DatabaseSync(source, { readOnly: true });
   try {
-    db.prepare("VACUUM INTO ?").run(temp);
+    db.prepare("VACUUM INTO ?").run(target);
   } finally {
     db.close();
   }
-  const check = new DatabaseSync(temp, { readOnly: true });
+  const copy = new DatabaseSync(target);
   try {
-    const row = check.prepare("PRAGMA quick_check").get() as { quick_check: string };
+    const row = copy.prepare("PRAGMA quick_check").get() as { quick_check: string };
     if (row.quick_check !== "ok") throw new Error(`Migrated database failed integrity check: ${row.quick_check}`);
+    if (copy.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'd1_migrations'").get()) {
+      copy.exec(`
+        CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL);
+        INSERT OR IGNORE INTO _migrations (name, applied_at) SELECT name, applied_at FROM d1_migrations;
+      `);
+    }
   } finally {
-    check.close();
+    copy.close();
   }
-  copyFileSync(temp, target);
-  rmSync(temp, { force: true });
 }
 
 function copyR2Objects(metaDbPath: string, blobsDir: string, r2Root: string): number {
@@ -155,7 +160,7 @@ function copyR2Objects(metaDbPath: string, blobsDir: string, r2Root: string): nu
       if (!parts.length || parts.some((part) => part === ".." || part === ".")) continue;
       const file = join(r2Root, ...parts);
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, readFileSync(blob));
+      copyFileSync(blob, file);
       const httpMetadata = parseJsonRecord(row.http_metadata);
       const customMetadata = parseStringRecord(row.custom_metadata);
       const meta: Record<string, unknown> = {};

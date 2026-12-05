@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { after, test } from "node:test";
-import { databaseFile, databaseFiles, databaseId, databaseIdIn, earlierDatabases, earlierLine, localOverrideDatabaseId, pastDatabaseIds, migrationFiles, nativeDbPath, needsMigrations, projectCounts, reconcileLocalDatabases, recoveryMarker } from "../database.ts";
+import { databaseFile, databaseFiles, databaseId, databaseIdIn, earlierDatabases, earlierLine, importLocalDatabase, localOverrideDatabaseId, migrate, pastDatabaseIds, migrationFiles, nativeDbPath, needsMigrations, projectCounts, reconcileLocalDatabases, recoveryMarker } from "../database.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "opensourcebook-database-"));
 const previousData = process.env.OPENSOURCEBOOK_APP_DATA;
@@ -327,4 +327,32 @@ test("recovery keeps an empty destination's committed WAL and requires migration
     writeFileSync(nativeDbPath(e), "");
     assert.equal(needsMigrations(e, applied), false);
   }
+});
+
+test("launcher imports legacy projects before applying pending SQL to the native database", async () => {
+  const e = engine("native-upgrade", "current");
+  const current = database(e, "current", 0);
+  const earlier = database(e, "earlier", 3);
+  const legacy = new DatabaseSync(earlier);
+  legacy.exec(`
+    CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT UNIQUE, applied_at TEXT);
+    INSERT INTO d1_migrations (name, applied_at) VALUES ('0001_a.sql', '2026-01-01 00:00:00');
+  `);
+  legacy.close();
+  writeFileSync(join(e, "migrations", "0001_a.sql"), "CREATE TABLE projects (id TEXT);");
+  writeFileSync(join(e, "migrations", "0002_project_title.sql"), "ALTER TABLE projects ADD COLUMN title TEXT;");
+  const original = readFileSync(earlier);
+
+  await importLocalDatabase(e, dir, ["earlier"], () => {});
+  assert.equal(await migrate(e, join(e, "migrate.log")), true);
+  const native = new DatabaseSync(nativeDbPath(e), { readOnly: true });
+  try {
+    assert.equal(native.prepare("SELECT COUNT(*) AS n FROM projects").get()?.n, 3);
+    assert.equal(native.prepare("SELECT COUNT(*) AS n FROM _migrations").get()?.n, 2);
+    assert.equal(native.prepare("SELECT title FROM projects LIMIT 1").get()?.title, null);
+  } finally {
+    native.close();
+  }
+  assert.equal(projectCounts([current])[current], 0);
+  assert.deepEqual(readFileSync(earlier), original);
 });

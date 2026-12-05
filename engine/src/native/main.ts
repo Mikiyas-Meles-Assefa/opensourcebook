@@ -35,7 +35,7 @@ async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
   const repoRoot = findRepoRoot();
   if (repoRoot && !process.env.OPENSOURCEBOOK_ROOT) process.env.OPENSOURCEBOOK_ROOT = repoRoot;
 
-  const wranglerV3 = resolveWranglerV3(repoRoot);
+  const wranglerV3 = resolveWranglerV3(dataDir);
   if (wranglerV3) {
     migrateFromWrangler({ dataDir: paths.root, wranglerV3 });
   }
@@ -80,19 +80,11 @@ async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
   }
 }
 
-function resolveWranglerV3(repoRoot: string | undefined): string | undefined {
+function resolveWranglerV3(dataDir: string): string | undefined {
   const named = process.env.OPENSOURCEBOOK_WRANGLER_V3?.trim();
   if (named) return resolve(named);
-  if (process.env.OPENSOURCEBOOK_APP_DATA?.trim()) {
-    const app = join(process.env.OPENSOURCEBOOK_APP_DATA, "data", "v3");
-    if (existsSync(app)) return app;
-  }
-  if (repoRoot) {
-    const beside = join(repoRoot, "engine", ".wrangler", "state", "v3");
-    if (existsSync(beside)) return beside;
-  }
-  const cwd = join(process.cwd(), ".wrangler", "state", "v3");
-  return existsSync(cwd) ? cwd : undefined;
+  const local = join(dataDir, "v3");
+  return existsSync(local) ? local : undefined;
 }
 
 /** Copies string env vars the Worker reads; bindings are set separately. */

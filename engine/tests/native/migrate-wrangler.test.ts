@@ -48,9 +48,10 @@ describe("migrate from wrangler", () => {
       .run();
     source.close();
 
-    const metaPath = r2MetaFileInWrangler(wranglerV3, DEFAULT_BUCKET_NAME);
+    const previewBucket = `${DEFAULT_BUCKET_NAME}-preview`;
+    const metaPath = r2MetaFileInWrangler(wranglerV3, previewBucket);
     mkdirSync(join(metaPath, ".."), { recursive: true });
-    const blobs = r2BlobDirInWrangler(wranglerV3, DEFAULT_BUCKET_NAME);
+    const blobs = r2BlobDirInWrangler(wranglerV3, previewBucket);
     mkdirSync(blobs, { recursive: true });
     writeFileSync(join(blobs, "blob-1"), "figure-bytes");
     const meta = new DatabaseSync(metaPath);
@@ -103,7 +104,7 @@ describe("migrate from wrangler", () => {
     expect(JSON.parse(readFileSync(join(dataDir, MIGRATED_FROM_WRANGLER), "utf8"))).toMatchObject({
       database: true,
       objects: 1,
-      bucketName: DEFAULT_BUCKET_NAME,
+      bucketName: previewBucket,
     });
 
     const second = migrateFromWrangler({ dataDir, wranglerV3 });

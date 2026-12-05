@@ -1,8 +1,7 @@
 /**
  * The engine's local database on native Node 24: its migrations (engine/migrations) applied with `node:sqlite` into
  * `db.sqlite` under the engine data folder, on the first start and again whenever a migration file appears that the
- * last run did not apply. An older Miniflare D1 file under `.wrangler/state/v3/` is left alone; the engine copies it
- * into `db.sqlite` once on its own first start.
+ * last run did not apply. On upgrade, the launcher copies the earlier database and files before applying SQL.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
@@ -223,6 +222,26 @@ try { if (copy.prepare("PRAGMA quick_check").get().quick_check !== "ok") throw n
 export function earlierLine(engineDir: string, root: string, earlier: Earlier[]): string | undefined {
   if (!earlier.length) return undefined;
   return `  Open Sourcebook uses engine/${engineConfig(engineDir)} for the shared local database; earlier projects remain in ${earlier.map((e) => `${showPath(root, e.file)} (${e.projects} project${e.projects === 1 ? "" : "s"}${e.id ? `, database id ${e.id}` : ""})`).join("; ")}; nothing was merged or deleted.`;
+}
+
+/** Import saved work before the native migration runner can create an empty database. */
+export async function importLocalDatabase(engineDir: string, root: string, ids: string[], say: (line: string) => void): Promise<void> {
+  const dataDir = engineState(engineDir);
+  const wranglerV3 = join(dataDir, "v3");
+  if (!existsSync(wranglerV3)) return;
+  const { migrateFromWrangler, MIGRATED_FROM_WRANGLER } = await import("../engine/src/native/migrate-wrangler.ts");
+  if (existsSync(join(dataDir, MIGRATED_FROM_WRANGLER))) return;
+  const earlier = existsSync(nativeDbPath(engineDir)) ? [] : earlierDatabases(engineDir, ids);
+  if (earlier.length > 1) {
+    throw new Error(earlierLine(engineDir, root, earlier));
+  }
+  migrateFromWrangler({
+    dataDir,
+    wranglerV3,
+    databaseId: databaseId(engineDir),
+    ...(earlier[0] ? { databaseFile: earlier[0].file } : {}),
+    log: say,
+  });
 }
 
 /**
