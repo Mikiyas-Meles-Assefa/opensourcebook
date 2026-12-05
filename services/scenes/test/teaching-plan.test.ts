@@ -15,6 +15,7 @@ import { DEFAULT_LIMITS } from "../src/script.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, pausesForApproval, type Draft, type ToolContext } from "../src/tools.ts";
 import { PLAN_CAP, PLAN_TOOLS } from "../src/teaching-plan.ts";
+import { slices } from "../src/skills.ts";
 import { silentVoice } from "../src/voice.ts";
 import { scenePlan, step, videoPlan } from "./fixtures/opened.ts";
 import { passages } from "./fixtures/scenes.ts";
@@ -100,6 +101,35 @@ test("the chain: video plan, then each scene's plan, then the scenes, each refus
     ctx.draft.videoPlan!.scenes.push({ idea: "A third." });
     assert.match((await callTool("write_beat", { beat: "s1", narration: "A lever." }, ctx)).text, /plan_scene: scene 3/);
     assert.equal((await callTool("write_beat", { beat: "s3", remove: true }, ctx)).isError, undefined);
+  }));
+
+test("the first taken plan_video carries one whole scene plan from each slice of a style that has some, once; a style without slices gets none", () =>
+  on(async () => {
+    const own = slices("whiteboard");
+    assert.ok(own.length >= 1);
+    const ctx = context(opened(), { ...request, style: "whiteboard" });
+    assert.equal((await callTool("plan_video", { ...twoScenes, goal: "" }, ctx)).isError, true);
+    assert.equal(ctx.draft.examplePlansShown, undefined);
+    const first = await callTool("plan_video", twoScenes, ctx);
+    assert.equal(first.isError, undefined);
+    for (const s of own.slice(0, 2)) {
+      const n = s.scenes[0]!.scene;
+      assert.ok(first.text.includes(`From another video, on ${s.title}: the plan of one of its scenes, as sent to plan_scene.`), s.name);
+      assert.ok(first.text.includes(`read_skill make-a-video ${s.path}`), s.name);
+      assert.ok(first.text.includes(s.plans[n]!), `${s.name}: scene ${n}'s plan as written`);
+      assert.match(s.plans[n]!, /^\*\*opens:\*\*[\s\S]*why[\s\S]*\*\*leaves:\*\* .+$/i);
+    }
+    assert.equal(first.text.match(/From another video/g)?.length, Math.min(own.length, 2));
+    assert.equal(ctx.draft.examplePlansShown, true);
+    const again = await callTool("plan_video", twoScenes, ctx);
+    assert.doesNotMatch(again.text, /From another video/);
+
+    for (const style of listStyles().map((s) => s.id).filter((id) => !slices(id).length)) {
+      const bare = context(opened(), { ...request, style });
+      const answer = await callTool("plan_video", twoScenes, bare);
+      assert.doesNotMatch(answer.text, /From another video|examples\//, style);
+      assert.equal(bare.draft.examplePlansShown, undefined);
+    }
   }));
 
 test("plans can be sent again: a scene plan changes, and the scenes still in the video plan keep theirs", () =>

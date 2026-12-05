@@ -89,10 +89,17 @@ export interface Slice {
   about: string;
   /** The scenes with code, in order; each after the one before it. */
   scenes: SliceScene[];
+  /** Each scene's plan as written in the slice, by its number; every scene with code has one. */
+  plans: Record<number, string>;
+  /** The slice's path inside the make-a-video skill, as read_skill names it. */
+  path: string;
   text: string;
 }
 
-/** Reads one slice: a `# Title`, a paragraph on what it shows, and `scene` blocks, each after its `Scene N narration: "..."` line. */
+/**
+ * Reads one slice: a `# Title`, a paragraph on what it shows, each scene's plan between `<!-- scene plan N -->` and
+ * `<!-- end scene plan -->`, and `scene` blocks, each after its `Scene N narration: "..."` line.
+ */
 export function readSlice(style: string, name: string, text: string): Slice {
   const title = /^# (.+)$/m.exec(text)?.[1]?.trim() ?? name;
   const about = /^# .+\n\n(.+)$/m.exec(text)?.[1]?.trim() ?? "";
@@ -102,7 +109,9 @@ export function readSlice(style: string, name: string, text: string): Slice {
     return { scene: Number(said[1]), narration: said[2]!.trim(), source: m[1]! };
   });
   if (scenes.length < 2) throw new Error(`slice ${style}/${name} needs two scene blocks in a row`);
-  return { style, name, title, about, scenes, text };
+  const plans = Object.fromEntries([...text.matchAll(/^<!-- scene plan (\d+) -->\n([\s\S]*?)\n<!-- end scene plan -->$/gm)].map((m) => [Number(m[1]), m[2]!.trim()]));
+  for (const s of scenes) if (!plans[s.scene]) throw new Error(`slice ${style}/${name} needs scene ${s.scene}'s plan between <!-- scene plan ${s.scene} --> and <!-- end scene plan -->`);
+  return { style, name, title, about, scenes, plans, path: `references/examples/${style}/${name}.md`, text };
 }
 
 /** The slices of a style, from the folder named by its id; none for a style without one. */

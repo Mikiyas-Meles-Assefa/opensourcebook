@@ -9,9 +9,12 @@
  * there and not empty, under sane caps, never what a plan says or how long it is. Both can be sent again at any time.
  * `write_beat` takes no scene until the video plan exists and every scene in it has a plan; that check is existence
  * only. The owner decided this as a named exception to "no gates on the agent". Each taken beat's answer carries its
- * scene's plan and the next one's. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
+ * scene's plan and the next one's. The first taken `plan_video` ends with one whole scene plan from each slice of the
+ * video's style (at most two), as written there, so the agent sees how fully a step is written before it plans its own;
+ * a style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
  */
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
+import { slices } from "./skills.ts";
 import type { Draft, Tool, ToolAnswer, ToolContext } from "./tools.ts";
 
 /** One scene of the video plan. */
@@ -56,6 +59,8 @@ export interface PlanDraft {
   videoPlan?: VideoPlan;
   /** Each scene's plan, by its number in the video plan (1 is the first). */
   scenePlans?: Record<string, ScenePlan>;
+  /** True once a plan_video answer carried the example scene plans, so they are shown only once. */
+  examplePlansShown?: boolean;
 }
 
 export const teachingPlanOn = (flags?: Partial<FeatureFlags>, env?: FeatureEnv) => featureEnabled("teachingPlan", flags, env);
@@ -201,6 +206,27 @@ export function readyForApproval(ctx: ToolContext): boolean {
   return true;
 }
 
+/** The video's style as it stands (styleOf in tools.ts, which this module cannot import without a cycle). */
+const styleNow = (ctx: ToolContext) => (ctx.request.style !== "auto" ? ctx.request.style : (ctx.draft.style ?? ctx.draft.script?.style ?? ctx.styles[0]?.id ?? ""));
+
+/**
+ * One whole scene plan from each slice of the style (at most two), as written there: per slice, the first scene that
+ * has code in it. Empty for a style without slices.
+ */
+export function examplePlans(style: string): string[] {
+  return slices(style)
+    .slice(0, 2)
+    .flatMap((s) => {
+      const plan = s.plans[s.scenes[0]!.scene];
+      if (!plan) return [];
+      return [
+        `From another video, on ${s.title}: the plan of one of its scenes, as sent to plan_scene. It is one example among many, on another subject: what to take from it is how fully each step is written, not what it says. The whole video is read_skill make-a-video ${s.path}.`,
+        "",
+        plan,
+      ].join("\n");
+    });
+}
+
 /** A required text field: its value, or what is wrong with it pushed onto `problems`. */
 function field(problems: string[], where: string, v: unknown, cap: number): string {
   const s = text(v);
@@ -265,6 +291,8 @@ export const planVideo: Tool = {
     // Scene plans of scenes that are still in the plan are kept.
     if (d.scenePlans) for (const k of Object.keys(d.scenePlans)) if (Number(k) > scenes.length) delete d.scenePlans[k];
     const pause = readyForApproval(ctx);
+    const shown = d.examplePlansShown ? [] : examplePlans(styleNow(ctx));
+    if (shown.length) d.examplePlansShown = true;
     ctx.save();
     const owed = unplanned(d);
     return {
@@ -280,6 +308,7 @@ export const planVideo: Tool = {
           : owed.length
             ? `Next, plan scene ${owed[0]} with plan_scene, one step for every change the viewer sees. ${pageLine()}`
             : "Every scene still has its plan; send plan_scene for any scene whose plan should change.",
+        ...shown.flatMap((e) => ["", e]),
       ].join("\n"),
     };
   },
