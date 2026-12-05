@@ -144,6 +144,7 @@ Read your narration beside the passages it cites. A sentence that would sit in t
 
 ## More in this skill
 
+- `references/planning.md`: planning how a video teaches, whole video then each scene, before anything is drawn.
 - `references/craft.md`: telling it - openings, a thread through the video, explaining over listing, numbers, endings, length.
 - `references/demonstrate.md`: showing an idea working on a concrete example - choosing it, its size, its values, its tempo.
 - `references/art-direction.md`: one look across the video - emphasis, scale, motifs, what carries across cuts, caption key words.
