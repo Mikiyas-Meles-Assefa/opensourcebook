@@ -7,6 +7,7 @@ The lines are kept under the day they landed and are never reordered, because an
 ## 2026-12-05
 
 - You can use an API key instead of a coding agent: in Setup or Settings › Providers pick API key, choose who it is from (OpenRouter, DeepSeek, OpenAI, Anthropic and more) and paste it, or try free models with no key; Open Sourcebook sets up the rest by itself and the pickers list that key's models.
+- A web page you add keeps its figures and pictures: they are saved beside the page and its Markdown, which point to them, and videos and guides can show them like a PDF's figures.
 - A new docs page, How cite-checking works, says exactly what the word-for-word check on a cite compares, what happens when a cite fails in the chat and in each thing made, and what the check does not prove.
 - Open Sourcebook on your computer now runs the engine and the web app as plain Node programs, so starting no longer needs the Workers local runtime.
 - Large PDFs, spreadsheets and uploads are read further: figures from long PDFs, every sheet and row of a spreadsheet, and files up to 512 MB; long sources keep up to a million characters, and makers still read a compact outline rather than the whole text at once.
