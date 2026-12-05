@@ -11,10 +11,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const engineDir = fileURLToPath(new URL("..", import.meta.url));
+const register = join(engineDir, "src", "native", "register.mjs");
 const main = join(engineDir, "src", "native", "main.ts");
 const child = spawn(
   process.execPath,
-  ["--experimental-strip-types", "--watch", "--no-warnings", main, ...process.argv.slice(2)],
+  ["--import", register, "--experimental-strip-types", "--experimental-transform-types", "--watch", "--no-warnings", main, ...process.argv.slice(2)],
   { cwd: engineDir, stdio: "inherit", windowsHide: true },
 );
 child.on("exit", (code, signal) => {

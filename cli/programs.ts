@@ -140,10 +140,13 @@ export function engineDataDir(w: Wiring): string {
 /** Starts the engine on native Node 24 (`src/native/main.ts`). */
 function engineNativeArgs(w: Wiring, watch: boolean): { args: string[]; env: Record<string, string> } {
   const settings = writeEngineSettings(w);
+  const register = node("src", "native", "register.mjs");
   return {
     args: [
       ...(watch ? ["--watch"] : []),
+      "--import", register,
       "--experimental-strip-types",
+      "--experimental-transform-types",
       "--no-warnings",
       node("src", "native", "main.ts"),
       "--ip", "127.0.0.1",

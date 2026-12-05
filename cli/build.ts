@@ -71,7 +71,7 @@ export interface Plan {
 }
 
 /** The launcher's own files that shape every build and how it runs, so a launcher update builds again. */
-const BUILDER_FILES = ["cli/touch-ready.ts", "cli/build.ts", "cli/database.ts", "cli/programs.ts", "web/server.ts"];
+const BUILDER_FILES = ["cli/touch-ready.ts", "cli/build.ts", "cli/database.ts", "cli/programs.ts", "web/server.ts", "engine/src/native/register.mjs", "engine/src/native/node-loader.mjs"];
 
 export function planBuild(w: Wiring, program: Program): Plan | undefined {
   if (!program.built) return undefined;
