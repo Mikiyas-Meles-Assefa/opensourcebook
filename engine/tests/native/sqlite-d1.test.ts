@@ -61,4 +61,20 @@ describe("persistent sqlite D1", () => {
     expect(rows.results.map((row) => row.id)).toEqual(["a", "b"]);
     db.close();
   });
+
+  it("keeps overlapping batches and single writes in their own transactions", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "osb-d1-"));
+    dirs.push(dir);
+    const db = openSqliteD1(join(dir, "db.sqlite"));
+    db.raw.exec("CREATE TABLE entries (id INTEGER PRIMARY KEY)");
+    const insert = (id: number) => db.prepare("INSERT INTO entries (id) VALUES (?)").bind(id);
+    const failing = db.batch!([insert(1), insert(1)]);
+    const succeeding = db.batch!([insert(2), insert(3)]);
+    const single = insert(4).run();
+    await expect(failing).rejects.toThrow(/UNIQUE/);
+    await succeeding;
+    await single;
+    expect(db.raw.prepare("SELECT id FROM entries ORDER BY id").all().map((row) => row.id)).toEqual([2, 3, 4]);
+    db.close();
+  });
 });

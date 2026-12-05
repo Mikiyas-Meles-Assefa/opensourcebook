@@ -58,8 +58,10 @@ export function openSqliteD1(path: string, options: OpenSqliteD1Options = {}): P
 }
 
 function wrap(path: string, raw: DatabaseSync): PersistentSqliteD1 {
+  const readRows = new WeakMap<D1PreparedStatementLike, () => { results: unknown[] }>();
   const prepare = (query: string): D1PreparedStatementLike => {
     let params: SQLInputValue[] = [];
+    const read = () => ({ results: raw.prepare(query).all(...params).map((row) => ({ ...row })) });
     const statement: D1PreparedStatementLike = {
       bind(...values: unknown[]) {
         params = values.map(toSqlValue);
@@ -71,14 +73,14 @@ function wrap(path: string, raw: DatabaseSync): PersistentSqliteD1 {
         return (column ? row[column] : { ...row }) as T;
       },
       async all<T>(): Promise<{ results: T[] }> {
-        const rows = raw.prepare(query).all(...params) as Record<string, unknown>[];
-        return { results: rows.map((row) => ({ ...row }) as T) };
+        return read() as { results: T[] };
       },
       async run() {
         const result = raw.prepare(query).run(...params);
         return { success: true, meta: { changes: Number(result.changes) } };
       },
     };
+    readRows.set(statement, read);
     return statement;
   };
 
@@ -88,10 +90,15 @@ function wrap(path: string, raw: DatabaseSync): PersistentSqliteD1 {
     prepare,
     withConstraint: () => db,
     async batch(prepared: D1PreparedStatementLike[]) {
+      const reads = prepared.map((statement) => {
+        const read = readRows.get(statement);
+        if (!read) throw new Error("Batch statements must come from the same SQLite connection");
+        return read;
+      });
       raw.exec("BEGIN");
       try {
-        const results = [];
-        for (const statement of prepared) results.push(await statement.all());
+        // Keep the whole transaction in one turn so another request cannot write into it.
+        const results = reads.map((read) => read());
         raw.exec("COMMIT");
         return results;
       } catch (error) {
