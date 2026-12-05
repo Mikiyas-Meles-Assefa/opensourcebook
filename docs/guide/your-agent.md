@@ -43,7 +43,7 @@ This has not been tried with Open Sourcebook yet. A small local model may manage
 
 ## No plan? A key works too
 
-No API key is needed when your agent is signed in on a plan. If you would rather use a key, there are three ways, described in [Install › An API key instead of a plan](../INSTALL.md#an-api-key-instead-of-a-plan). No plan and no key: OpenCode's free models work too ([Free, and what it costs](cost.md)).
+No API key is needed when your agent is signed in on a plan. A key of your own, or no plan and no key at all, works through OpenCode: [Free, and what it costs](cost.md).
 
 ## Your plan's limits
 

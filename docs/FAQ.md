@@ -40,7 +40,7 @@ Yes, through OpenCode ([OpenRouter](guide/cost.md#openrouter)).
 
 ### Can I use an API key?
 
-Yes, today through a settings file; a Use an API key option in the app is coming in 0.3.1 ([Use an API key](guide/cost.md#use-an-api-key)).
+Yes, through OpenCode as your agent. A Use an API key option, where you paste a key (OpenRouter and others) in the app, is coming in 0.3.1; today you connect the key inside OpenCode yourself ([Use an API key](guide/cost.md#use-an-api-key)).
 
 ### How long does a video take, and how much of my plan does it use?
 

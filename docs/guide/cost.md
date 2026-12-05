@@ -7,7 +7,7 @@ Open Sourcebook itself is free and open source under MIT. There is no paid tier,
 | Part | Free way | Paid way |
 |---|---|---|
 | Open Sourcebook | Always free | None |
-| The AI that makes things | [OpenCode's free models](#no-paid-plan-use-opencode) | The plan you already pay for (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot), or [an API key](#use-an-api-key) |
+| The AI that makes things | [OpenCode's free models](#no-paid-plan-use-opencode) | The plan you already pay for (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot), or [an API key through OpenCode](#use-an-api-key) |
 | A voice for videos and audio | Kokoro, a free voice on your computer | An ElevenLabs or Speechify key ([A voice](../VOICE.md)) |
 
 On a plan you already pay for, Open Sourcebook adds no extra charge: the work counts against your plan's usage like anything else your agent does ([Your plan's limits](your-agent.md#your-plans-limits)).
@@ -24,9 +24,10 @@ OpenRouter works through OpenCode. Connect OpenRouter inside OpenCode with your 
 
 ## Use an API key
 
-You do not need a key when your agent is signed in on a plan. A key of your own works too, billed to you by its provider as API use. Today a key goes in a settings file in the app's folder; the three ways are in [Install › An API key instead of a plan](../INSTALL.md#an-api-key-instead-of-a-plan).
+You do not need a key when your agent is signed in on a plan. A key of your own works too, billed to you by its provider as API use. A key runs through OpenCode as your agent, so it makes everything, videos included.
 
-A **Use an API key** option in the app, where you paste a key from OpenRouter, DeepSeek, OpenAI, Anthropic or others and the app sets up the rest, is coming in 0.3.1 ([Roadmap](../ROADMAP.md#031-fixes-now)).
+- **Coming in 0.3.1: Use an API key.** Paste a key from OpenRouter, DeepSeek, OpenAI, Anthropic or others in the app, and it sets up OpenCode with that key's models in the picker ([Roadmap](../ROADMAP.md#031-fixes-now)).
+- **Today.** Connect the key's provider inside OpenCode yourself, as in [OpenRouter](#openrouter) above, and pick OpenCode as your agent.
 
 ## Local models
 
