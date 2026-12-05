@@ -102,7 +102,7 @@ Yes. Each of the four styles looks very different; pick one on the sheet ([The f
 
 ### Can I translate it into my language?
 
-The app's words are being moved into one English file that anyone can translate, in 0.3.1 ([Roadmap](ROADMAP.md#031-fixes-now)).
+Yes, soon. The app's words are being moved into one English file that anyone can translate, in 0.3.1 ([Roadmap](ROADMAP.md#031-fixes-now)). Say which language you want to add on the [Translate the app](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/154) issue, and you will hear when the file is ready.
 
 ### Something broke, or I want a feature
 
