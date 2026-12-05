@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { after, test } from "node:test";
-import { databaseFile, databaseFiles, databaseId, databaseIdIn, earlierDatabases, earlierLine, localOverrideDatabaseId, pastDatabaseIds, migrationFiles, needsMigrations, projectCounts, reconcileLocalDatabases, recoveryMarker } from "../database.ts";
+import { databaseFile, databaseFiles, databaseId, databaseIdIn, earlierDatabases, earlierLine, localOverrideDatabaseId, pastDatabaseIds, migrationFiles, nativeDbPath, needsMigrations, projectCounts, reconcileLocalDatabases, recoveryMarker } from "../database.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "opensourcebook-database-"));
 const previousData = process.env.OPENSOURCEBOOK_APP_DATA;
@@ -72,16 +72,15 @@ test("the file local D1 keeps an id in is named the way the Workers runtime name
 
 test("migrations are kept per database id, and a database that is not there is never taken as set up", () => {
   const e = engine("per-id", "old-id");
-  database(e, "old-id", 1);
+  mkdirSync(join(e, ".wrangler", "state"), { recursive: true });
+  writeFileSync(nativeDbPath(e), "");
   const applied = { "old-id": ["0001_a.sql"] };
   assert.equal(needsMigrations(e, applied), false);
   // The settings file's id changes (an update's placeholder): the record of the old id says nothing about it.
   writeFileSync(join(e, "wrangler.toml"), toml("new-id"));
   assert.equal(databaseId(e), "new-id");
   assert.equal(needsMigrations(e, applied), true);
-  assert.equal(needsMigrations(e, { ...applied, "new-id": ["0001_a.sql"] }), true, "recorded, but its file is gone: set up again");
-  database(e, "new-id", 0);
-  assert.equal(needsMigrations(e, { ...applied, "new-id": ["0001_a.sql"] }), false);
+  assert.equal(needsMigrations(e, { ...applied, "new-id": ["0001_a.sql"] }), false, "native db is there and the new id's migrations are recorded");
   // A deploy config never changes the local database.
   writeFileSync(join(e, "wrangler.local.toml"), toml("old-id"));
   assert.equal(databaseId(e), "new-id");
@@ -323,6 +322,9 @@ test("recovery keeps an empty destination's committed WAL and requires migration
     assert.deepEqual(reconcileLocalDatabases(e, dir, { say: assert.fail }), { copied: false });
     assert.equal(needsMigrations(e, applied), true, "a later start still must migrate");
     rmSync(recoveryMarker(e));
+    assert.equal(needsMigrations(e, applied), true, "native database is still missing until migrate runs");
+    mkdirSync(dirname(nativeDbPath(e)), { recursive: true });
+    writeFileSync(nativeDbPath(e), "");
     assert.equal(needsMigrations(e, applied), false);
   }
 });
