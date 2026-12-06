@@ -18,7 +18,7 @@ Hampstead and Islington lie off the edge of Snow's map, so scene 4 uses the shel
 
 `goal`: Can say why Snow's map pointed at one pump and not at the air of Soho: the dead lived nearest that pump, people beside it who drank other water were spared, and a woman miles away who drank it died.
 
-`path`: The video stands on one real document, Snow's own map, kept as a picture and seen whole in four of the five scenes, at the same place and size each time. Scene 1 teaches how to read it on one house before the whole map: each black bar is one death, counted under a dot the viewer watches arrive, then the camera steps back and the bars are seen crowding round one pump. Scene 2 is the one slow case, with Snow's own numbers for the first week: 89 deaths, only 10 in houses clearly nearer another pump, and 8 of those 10 had a reason to drink Broad Street water anyway. Each number gets a sentence and a pause. Scenes 3 and 4 run the same test on the exceptions, each in about half the time: the people beside the pump who stayed well (scene 3), and the woman far from it who fell ill (scene 4, a cut to a drawn map, because Hampstead is off Snow's paper). Scene 5 gives the cause that was found later under the street, and the closing claim is spoken over the map, never written. Terms: "street pump" in scene 1, on the dot as it lands; "cesspool" in scene 5, on the thing as it is lit. "Foul air" is the doctors' idea in plain words; the word for it is not used.
+`path`: The video stands on one real document, Snow's own map, kept as a picture and seen whole in four of the five scenes, at the same place and size each time. Scene 1 teaches how to read it on one house before the whole map: each black bar is one death, counted under a dot the viewer watches arrive, then the camera steps back and the bars are seen crowding round one pump. Scene 2 is the one slow case, with Snow's own numbers for the outbreak's first three days: 83 deaths, only 10 in houses clearly nearer another pump, and 7 of those 10 known to drink Broad Street water anyway, an eighth probably. Each number gets a sentence and a pause. Scenes 3 and 4 run the same test on the exceptions, each in about half the time: the people beside the pump who stayed well (scene 3), and the woman far from it who fell ill (scene 4, a cut to a drawn map, because Hampstead is off Snow's paper). Scene 5 gives the cause that was found later under the street, and the closing claim is spoken over the map, never written. Terms: "street pump" in scene 1, on the dot as it lands; "cesspool" in scene 5, on the thing as it is lit. "Foul air" is the doctors' idea in plain words; the word for it is not used.
 
 `leftOut`: Snow's comparison of two South London water companies, the curve of deaths by day, the cholera germ found thirty years later, and the old word "miasma". All true and famous; each is a second story, and none is needed to see why this map points at this pump.
 
@@ -29,7 +29,7 @@ Hampstead and Islington lie off the edge of Snow's map, so scene 4 uses the shel
 | # | idea | needs | newTerms |
 |---|---|---|---|
 | 1 | Each bar on Snow's map is one death in that house, and the bars crowd round one pump. | nothing | street pump |
-| 2 | The walking test: most of the week's dead lived nearest the Broad Street pump, and 8 of the 10 who did not had a reason to drink from it anyway. | reading a bar from 1; the pump dot | |
+| 2 | The walking test: nearly all of the first days' dead lived nearest the Broad Street pump, and of the 10 who did not, 7 drank from it anyway and an eighth probably did. | reading a bar from 1; the pump dot | |
 | 3 | People beside the pump who did not use it stayed well: a workhouse and a brewery, each with its own well. | the test of 2, "who drank from it" | |
 | 4 | The test run the other way: a widow miles away who drank Broad Street water died, and so did her niece. | the test of 2 and 3; the pump dot | |
 | 5 | The cause was under the street: the pump's well lay a few feet from a cesspool where a sick baby's washing had been emptied. | the map, the pump dot | cesspool |
@@ -92,10 +92,10 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
 
 **opens:** Scene 1's map, whole, with the brass dot on the pump.
 
-1. `say` "Snow took the list of deaths for the first week"
-   `show` The number 89 in brass, very large, and under it "deaths, first week" in grey.
+1. `say` "Snow took the list of deaths from the outbreak's first three days"
+   `show` The number 83 in brass, very large, and under it "deaths, first three days" in grey.
    `where` Under the map, centred, in the dark band the map leaves free.
-   `move` The number counts up from nothing to 89 over about two seconds.
+   `move` The number counts up from nothing to 83 over about two seconds.
    `why` The count is what the rest of the scene divides up, so it arrives first and alone.
 2. `say` "and walked from each house to the nearest pump"
    `show` A thin brass path along the streets, from one house in the cluster to the pump dot; the other pumps on the map get small grey dots.
@@ -107,26 +107,26 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
    `where` Round the cluster, passing between the pump dot and each grey dot.
    `move` Drawn round in one sweep over about three seconds.
    `why` The line turns "nearest" into an area, and nearly all the bars lie inside it, which the viewer sees without a word.
-4. `say` "Only ten lived nearer another pump"
-   `show` 89 becomes 79, in brass, on the left; "10" in grey appears on the right with "nearer another pump" under it.
-   `where` The two numbers side by side under the map, where 89 was.
-   `move` 89 changes in place to 79; then 10 fades in. Two seconds of stillness after.
+4. `say` "Only ten lived clearly nearer another pump"
+   `show` 83 becomes 73, in brass, on the left; "10" in grey appears on the right with "nearer another pump" under it.
+   `where` The two numbers side by side under the map, where 83 was.
+   `move` 83 changes in place to 73; then 10 fades in. Two seconds of stillness after.
    `why` The ten are the cases that could break the idea, so they are set apart where the viewer can look at them.
 5. `say` "Five of those families sent to Broad Street anyway; they liked its water"
    `show` Ten short black bars in a row, like the map's own, under the grey 10; the first five turn brass.
    `where` Under the 10, filling its column.
    `move` The ten bars draw on together, then five turn brass one after another.
    `why` The same mark as the map, so a bar still reads as one person, now sorted by what they drank.
-6. `say` "Three were children whose school was near the pump"
-   `show` The next three bars turn brass.
+6. `say` "Three were children at school beside the pump; two were known to drink from it"
+   `show` The next two bars turn brass, and the one after them gets a brass outline.
    `where` In the same row.
    `move` The same move as step 5, in half the time.
    `why` The move is known now; only the count is new.
-7. `say` "Eight of the ten were tied to that pump after all"
-   `show` Nothing new: eight brass bars and two black.
+7. `say` "Seven of the ten drank from it for certain, and an eighth probably did"
+   `show` Nothing new: seven brass bars, one outlined, two black.
    `where` The row under the 10.
    `move` Everything holds for about three seconds.
-   `why` The viewer counts the eight themselves; the two left black stay as Snow left them, unexplained.
+   `why` The viewer counts them themselves; the outline keeps "probably" apart from "for certain". The two left black Snow put down to the cholera already about before the outbreak.
 8. `say` "So even most of the exceptions led back to the pump"
    `show` The numbers, the row of bars, the dotted line and the grey dots go.
    `where` The map, with only the pump dot left.
@@ -134,8 +134,8 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
    `why` Scene 3 asks a new question of the same map, and it starts clean.
 
 **chosen:** Snow's own walking test on his own map, with his numbers, the exceptions drawn as the map's bars.
-**turnedDown:** A pie of 79 against 10. It gives the share and hides the ten people, and the ten are where the argument is won.
-**pace:** The slowest scene: a pause after 89, after 79 and 10, and after the eight. Steps 5 and 6 run together.
+**turnedDown:** A pie of 73 against 10. It gives the share and hides the ten people, and the ten are where the argument is won.
+**pace:** The slowest scene: a pause after 83, after 73 and 10, and after the count of the ten. Steps 5 and 6 run together.
 **leaves:** The whole map with the pump dot, nothing else.
 
 <!-- end scene plan -->
@@ -156,14 +156,14 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
    `where` The band covers the large building above and a little left of the pump, an empty block with no bars in it; the tag sits on its upper edge.
    `move` The band sweeps across in about half a second; the tag fades in with it.
    `why` A building with no bars in the middle of the cluster is itself the evidence, so it is lit where it is.
-3. `say` "about a hundred should have died"
-   `show` "100" in grey, very large, with "should have died" under it.
+3. `say` "more than a hundred would have died"
+   `show` "100+" in grey, very large, with "would have died" under it.
    `where` Under the map, in the left half.
    `move` Fades in; then nothing moves for the rest of the sentence.
    `why` Grey is for what was expected; it is shown alone first, so the next number lands against it.
 4. `say` "Five did."
    `show` "5" in brass, the same size, with "died" under it.
-   `where` In the right half, level with the 100.
+   `where` In the right half, level with the 100+.
    `move` Pops on, then two seconds of stillness.
    `why` The gap between the two numbers is the finding, and it needs a moment to be seen.
 5. `say` "It had its own well."
@@ -172,7 +172,7 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
    `move` The words change in place.
    `why` The reason sits on the building it belongs to, not in a sentence elsewhere.
 6. `say` "Just past the pump stood a brewery"
-   `show` The workhouse band, its tag and the grey 100 go; a band across the brewery and the tag "brewery".
+   `show` The workhouse band, its tag and the grey 100+ go; a band across the brewery and the tag "brewery".
    `where` The band covers the small building just right of and above the pump; the tag on its upper edge.
    `move` The old marks fade as the new band sweeps on.
    `why` One test case at a time; the second gets the same marks, so it reads as the same question.
@@ -194,7 +194,7 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
 
 **chosen:** Light the two buildings inside the cluster on the map, with the expected and real deaths under it.
 **turnedDown:** A bar chart of death rates for the workhouse, the brewery and the streets around them. It compares well, but it takes the buildings off the map, and their being beside the pump is the point.
-**pace:** Slow on the workhouse: the 100 alone for a sentence, then the 5 and a hold. The brewery takes about half the time, since it repeats the move.
+**pace:** Slow on the workhouse: the 100+ alone for a sentence, then the 5 and a hold. The brewery takes about half the time, since it repeats the move.
 **leaves:** The map with both buildings banded and the pump dot lit. Scene 4 cuts away from it.
 
 <!-- end scene plan -->
@@ -250,12 +250,12 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
 **opens:** A cut back to Snow's map as scene 2 left it: the whole map and the pump dot.
 
 1. `say` "On the eighth of September, the parish had the handle taken off the pump"
-   `show` A newspaper-like clipping of Snow's own sentence, "The handle of the pump was removed on the following day", with his name and 1855 as its source.
+   `show` A newspaper-like clipping of Snow's own sentence, "In consequence of what I said, the handle of the pump was removed on the following day.", with his name and 1855 as its source.
    `where` Under the map, across the frame's width.
    `move` The clipping fades in; a highlighter sweeps under "handle" and "removed" as they are read.
    `why` The event is given in the witness's own words, as a record, which is the style's way.
-2. `say` "The next spring, a curate named Henry Whitehead found the first case"
-   `show` The clipping goes; the camera pushes in on the pump and the house in front of which it stood, number 40.
+2. `say` "Months later, a curate named Henry Whitehead found the first case"
+   `show` The clipping goes; the camera pushes in on the pump and the house close beside it, number 40.
    `where` The house on the map directly behind the pump dot.
    `move` A slow push over about three seconds, then drift.
    `why` The answer is in the same place the map has pointed at all video, only closer.
@@ -264,7 +264,7 @@ The slow scene of the video. Each number gets its own sentence, and the picture 
    `where` On the house, beside the pump dot.
    `move` The band sweeps on; the tag fades in.
    `why` The house is a test case like the workhouse and the brewery, so it is marked the same way.
-4. `say` "Her washing was emptied into a cesspool at the front of the house"
+4. `say` "Her washing water was tipped into a leaking cesspool"
    `show` A short brass arrow from the house to the pump dot, and the tag's words become "cesspool".
    `where` The arrow spans the short gap between the house front and the dot.
    `move` The arrow draws from the house toward the pump in about a second.
@@ -293,7 +293,7 @@ Code is shown for scenes 3 and 4 only; scenes 1, 2 and 5 were drawn the same way
 
 A highlight on a picture in this style is the style's own mark unless the line names a color or a role; with `color=highlight` it is a see-through band laid across the place.
 
-Scene 3 narration: "Then Snow looked for the opposite: people close to the pump who stayed well. The workhouse on Poland Street held five hundred and thirty-five people. At the rate of the streets around it, about a hundred should have died. Five did. It had its own well. Just past the pump stood a brewery with seventy workmen. Not one died. They were given beer, and the brewery had a well of its own. Neither had drawn water from the pump."
+Scene 3 narration: "Then Snow looked for the opposite: people close to the pump who stayed well. The workhouse on Poland Street held five hundred and thirty-five people. At the rate of the streets around it, more than a hundred would have died. Five did. It had its own well. Just past the pump stood a brewery with more than seventy workmen. Not one died. They were given beer, and the brewery had a well of its own. Neither had drawn water from the pump."
 
 ```scene
 @0 carry enter=none
@@ -305,8 +305,8 @@ camera zoom=1
 mark highlight soho at=0.39,0.26,0.525,0.36 color=highlight id=house
 tag soho "workhouse" at=0.46,0.21 size=normal id=whtag
 @33 keep enter=fade
-text exp "100" size=huge role=muted at=28,84 into=page
-text expl "should have died" size=normal role=note at=28,93 into=page
+text exp "100+" size=huge role=muted at=28,84 into=page
+text expl "would have died" size=normal role=note at=28,93 into=page
 @39 keep enter=pop
 text died "5" size=huge role=key at=72,84 into=page
 text diedl "died" size=normal role=note at=72,93 into=page
