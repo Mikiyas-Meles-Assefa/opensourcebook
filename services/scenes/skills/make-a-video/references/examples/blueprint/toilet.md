@@ -251,7 +251,10 @@ program loo draw=-1 water=-1 line=-1 pour=-1 flush=-1 full=-1 doc="A toilet cut 
   const drain = spline([[258, floor], [258, 1380], [310, 1440], [420, 1450], [980, 1450]], 8);
   const crest = trap.reduce((m, p, i) => (p[1] < trap[m][1] ? i : m), 0), weir = trap[crest][1] + r, mouth = bottom - 2 * r;
   const up = trap.slice(0, crest + 1), down = trap.slice(crest), dip = up.reduce((m, p, i) => (p[1] > up[m][1] ? i : m), 0);
-  const area = (L) => { let s = 0; for (let y = Math.max(L, rim); y < bottom; y += 2) s += 4 * half(y); return s; };
+  // The water held above each height, added up once in 2-unit slices; between two slices it is read in proportion.
+  const n = Math.ceil((bottom - rim) / 2), held = [0];
+  for (let i = n - 1; i >= 0; i--) held.unshift(held[0] + 4 * half(rim + 2 * i));
+  const area = (L) => { const t = Math.min(n, (Math.max(L, rim) - rim) / 2), i = Math.floor(t); return i >= n ? 0 : held[i] - (t - i) * (held[i] - held[i + 1]); };
   const levelOf = (V) => { let lo = rim, hi = bottom; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (area(m) > V) lo = m; else hi = m; } return (lo + hi) / 2; };
   // The rules, one frame at a time: water above the weir runs over it at a rate set by how far above it stands, and drains
   // out of the far leg as it goes. Only a stream faster than that drain fills the far leg; once full, it pulls.
@@ -378,7 +381,10 @@ program loo draw=-1 water=-1 line=-1 pour=-1 flush=-1 full=-1 doc="A toilet cut 
   const drain = spline([[258, floor], [258, 1380], [310, 1440], [420, 1450], [980, 1450]], 8);
   const crest = trap.reduce((m, p, i) => (p[1] < trap[m][1] ? i : m), 0), weir = trap[crest][1] + r, mouth = bottom - 2 * r;
   const up = trap.slice(0, crest + 1), down = trap.slice(crest), dip = up.reduce((m, p, i) => (p[1] > up[m][1] ? i : m), 0);
-  const area = (L) => { let s = 0; for (let y = Math.max(L, rim); y < bottom; y += 2) s += 4 * half(y); return s; };
+  // The water held above each height, added up once in 2-unit slices; between two slices it is read in proportion.
+  const n = Math.ceil((bottom - rim) / 2), held = [0];
+  for (let i = n - 1; i >= 0; i--) held.unshift(held[0] + 4 * half(rim + 2 * i));
+  const area = (L) => { const t = Math.min(n, (Math.max(L, rim) - rim) / 2), i = Math.floor(t); return i >= n ? 0 : held[i] - (t - i) * (held[i] - held[i + 1]); };
   const levelOf = (V) => { let lo = rim, hi = bottom; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (area(m) > V) lo = m; else hi = m; } return (lo + hi) / 2; };
   // The rules, one frame at a time: water above the weir runs over it at a rate set by how far above it stands, and drains
   // out of the far leg as it goes. Only a stream faster than that drain fills the far leg; once full, it pulls.
