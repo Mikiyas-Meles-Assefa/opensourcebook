@@ -9,10 +9,11 @@
  * there and not empty, under sane caps, never what a plan says or how long it is. Both can be sent again at any time.
  * `write_beat` takes no scene until the video plan exists and every scene in it has a plan; that check is existence
  * only. The owner decided this as a named exception to "no gates on the agent". Each taken beat's answer carries its
- * scene's plan and the next one's. The first taken `plan_video` ends with one whole scene plan from each slice of the
- * video's style (at most two), as written there, so the agent sees how fully a step is written before it plans its own;
- * the answer that completes the plans then ends, once, with those same scenes' narration and code, so it sees what each
- * plan became as drawing starts. A style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
+ * scene's plan and the next one's. The examples come in the answers, as written in the slices of the video's style:
+ * the first `about_video` ends with every slice's whole-video plan, so the agent sees a whole plan before it writes
+ * its own; the first taken `plan_video` ends with one whole scene plan from each slice (at most two), so it sees how
+ * fully a step is written; the answer that completes the plans then ends, once, with those same scenes' narration and
+ * code, so it sees what each plan became as drawing starts. A style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
  */
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { slices } from "./skills.ts";
@@ -60,6 +61,8 @@ export interface PlanDraft {
   videoPlan?: VideoPlan;
   /** Each scene's plan, by its number in the video plan (1 is the first). */
   scenePlans?: Record<string, ScenePlan>;
+  /** True once an about_video answer carried the example video plans, so they are shown only once. */
+  exampleVideoPlansShown?: boolean;
   /** True once a plan_video answer carried the example scene plans, so they are shown only once. */
   examplePlansShown?: boolean;
   /** True once the answer that completed the plans carried the example scenes' code, so it is shown only once. */
@@ -211,6 +214,30 @@ export function readyForApproval(ctx: ToolContext): boolean {
 
 /** The video's style as it stands (styleOf in tools.ts, which this module cannot import without a cycle). */
 const styleNow = (ctx: ToolContext) => (ctx.request.style !== "auto" ? ctx.request.style : (ctx.draft.style ?? ctx.draft.script?.style ?? ctx.styles[0]?.id ?? ""));
+
+/**
+ * Every slice's whole-video plan for the style, as written there, after one line saying they are examples on other
+ * topics. Empty for a style whose slices mark none.
+ */
+export function exampleVideoPlans(style: string): string[] {
+  const own = slices(style).filter((s) => s.videoPlan);
+  if (!own.length) return [];
+  return [
+    `Before you plan this video with plan_video: how other videos in the ${style} style were planned, each on a topic unrelated to yours. They are examples, not a template. Learn from them the shape of a whole-video plan and how much it decides before anything is drawn; do not copy their subject, their scenes, their wording or how many scenes they have.`,
+    ...own.map((s) => [`The video plan of "${s.title}", as sent to plan_video (the whole video is read_skill make-a-video ${s.path}):`, "", s.videoPlan!].join("\n")),
+  ];
+}
+
+/**
+ * What the about_video answer ends with, once per job with the switch on: every slice's whole-video plan for the
+ * style. Not marked shown while the style has none, so a later style with some still shows them.
+ */
+export function videoPlansAfterAbout(draft: Draft & PlanDraft, style: string): string[] {
+  if (!teachingPlanOn() || draft.exampleVideoPlansShown) return [];
+  const shown = exampleVideoPlans(style);
+  if (shown.length) draft.exampleVideoPlansShown = true;
+  return shown;
+}
 
 /**
  * One whole scene plan from each slice of the style (at most two), as written there: per slice, the first scene that

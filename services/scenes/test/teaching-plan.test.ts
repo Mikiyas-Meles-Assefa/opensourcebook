@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { Connector } from "../src/connector.ts";
 import { Jobs, view } from "../src/jobs.ts";
 import { emptyMaking } from "../src/making.ts";
-import { DEFAULT_LIMITS } from "../src/script.ts";
+import { DEFAULT_LIMITS, FIXED } from "../src/script.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, pausesForApproval, type Draft, type ToolContext } from "../src/tools.ts";
 import { PLAN_CAP, PLAN_TOOLS } from "../src/teaching-plan.ts";
@@ -102,6 +102,45 @@ test("the chain: video plan, then each scene's plan, then the scenes, each refus
     assert.match((await callTool("write_beat", { beat: "s1", narration: "A lever." }, ctx)).text, /plan_scene: scene 3/);
     assert.equal((await callTool("write_beat", { beat: "s3", remove: true }, ctx)).isError, undefined);
   }));
+
+test("the first taken about_video ends with every slice's whole-video plan for the style, once; a style without slices, or the switch off, gets none", async () => {
+  const own = slices("whiteboard").filter((s) => s.videoPlan);
+  assert.ok(own.length >= 1);
+  const sentAs = (s: (typeof own)[number]) => `The video plan of "${s.title}", as sent to plan_video (the whole video is read_skill make-a-video ${s.path}):`;
+  await on(async () => {
+    const ctx = context(opened(), { ...request, style: "whiteboard" });
+    const refused = await callTool("about_video", { title: "x".repeat(FIXED.titleChars + 1) }, ctx);
+    assert.equal(refused.isError, true);
+    assert.doesNotMatch(refused.text, /as sent to plan_video/);
+    assert.equal(ctx.draft.exampleVideoPlansShown, undefined);
+    const first = await callTool("about_video", { title: "Levers" }, ctx);
+    assert.equal(first.isError, undefined);
+    assert.match(first.text, /unrelated to yours\. They are examples, not a template\./);
+    for (const s of own) {
+      assert.ok(first.text.includes(`${sentAs(s)}\n\n${s.videoPlan}`), `${s.name}: its whole-video plan as written`);
+      assert.ok(!first.text.includes(s.plans[s.scenes[0]!.scene]!), `${s.name}: no scene plan yet`);
+    }
+    assert.equal(first.text.match(/as sent to plan_video/g)?.length, own.length);
+    assert.ok(first.text.indexOf(sentAs(own[0]!)) > first.text.indexOf('The video: "Levers"'), "after the answer itself");
+    assert.equal(ctx.draft.exampleVideoPlansShown, true);
+    assert.doesNotMatch((await callTool("about_video", { title: "Levers, again" }, ctx)).text, /as sent to plan_video/);
+
+    // A style the agent picks is the one whose plans are shown.
+    const picked = context(opened(), request);
+    assert.ok((await callTool("about_video", { style: "whiteboard" }, picked)).text.includes(own[0]!.videoPlan!));
+
+    for (const style of listStyles().map((s) => s.id).filter((id) => !slices(id).some((s) => s.videoPlan))) {
+      const bare = context(opened(), { ...request, style });
+      assert.doesNotMatch((await callTool("about_video", { title: "Levers" }, bare)).text, /as sent to plan_video|examples\//, style);
+      assert.equal(bare.draft.exampleVideoPlansShown, undefined);
+    }
+  });
+  await off(async () => {
+    const ctx = context(opened(), { ...request, style: "whiteboard" });
+    assert.doesNotMatch((await callTool("about_video", { title: "Levers" }, ctx)).text, /as sent to plan_video/);
+    assert.equal(ctx.draft.exampleVideoPlansShown, undefined);
+  });
+});
 
 test("the first taken plan_video carries one whole scene plan from each slice of a style that has some, once; a style without slices gets none", () =>
   on(async () => {

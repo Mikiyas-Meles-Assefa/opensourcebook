@@ -45,7 +45,7 @@ import { shelf } from "./shelf.ts";
 import { FACTS_HEAD, emptyMaking, noteCall, piecesIn, reviewSummary, seenByCut, withDefaults, type Making, type MakingLog, type Seen } from "./making.ts";
 import type { ReviewRecord } from "./review.ts";
 import { beatFrames, beatFramesOn, describeBeatFrames, judgeBefore, keepShown, type FramesShown, type Judgment } from "./beat-frames.ts";
-import { PLAN_TOOLS, allPlanned, planOwed, plansBeside, teachingPlanOn, type PlanDraft } from "./teaching-plan.ts";
+import { PLAN_TOOLS, allPlanned, planOwed, plansBeside, teachingPlanOn, videoPlansAfterAbout, type PlanDraft } from "./teaching-plan.ts";
 
 export interface SceneDraft {
   source?: string;
@@ -1259,6 +1259,11 @@ export async function callTool(name: string, input: unknown, ctx: ToolContext): 
   if (name === "write_beat" && !answer.isError && beat && args.remove !== true) {
     const plans = plansBeside(ctx.draft, beat);
     if (plans.length) answer = { ...answer, text: [answer.text, "", ...plans].join("\n") };
+  }
+  // The first taken about_video ends with the style's example video plans, once (src/teaching-plan.ts).
+  if (name === "about_video" && !answer.isError) {
+    const plans = videoPlansAfterAbout(ctx.draft, styleOf(ctx));
+    if (plans.length) answer = { ...answer, text: [answer.text, ...plans.flatMap((p) => ["", p])].join("\n") };
   }
   noteCall((ctx.draft.made ??= emptyMaking()), name, args, answer, beat);
   ctx.save();
