@@ -105,19 +105,31 @@ export function agentEnv(env: NodeJS.ProcessEnv = process.env, extra: NodeJS.Pro
   return { ...Object.fromEntries(Object.entries(env).filter(([key]) => !isOwnSetting(key))), ...extra };
 }
 
-/** A value that is asked for again only once it is older than `ms`. */
+/**
+ * A value that is asked for again only once it is older than `ms`. An empty list, a value `good` turns down, or a failed
+ * load is not remembered: the last good value stays if there is one, otherwise the next `get` asks again.
+ */
 export class Remembered<T> {
   private value?: { at: number; value: T };
   private readonly ms: number;
+  private readonly good: (value: T) => boolean;
 
-  constructor(ms: number) {
+  constructor(ms: number, good: (value: T) => boolean = value => !Array.isArray(value) || value.length > 0) {
     this.ms = ms;
+    this.good = good;
   }
 
   async get(load: () => Promise<T>): Promise<T> {
     if (this.value && Date.now() - this.value.at < this.ms) return this.value.value;
-    const value = await load();
-    this.value = { at: Date.now(), value };
+    let value: T;
+    try {
+      value = await load();
+    } catch (error) {
+      if (this.value) return this.value.value;
+      throw error;
+    }
+    if (this.good(value)) this.value = { at: Date.now(), value };
+    else if (this.value) return this.value.value;
     return value;
   }
 
