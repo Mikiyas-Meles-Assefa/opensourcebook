@@ -15,6 +15,7 @@ import { emptyToolbox } from "../engine/language/toolbox.ts";
 import { bannedDefaultsPromptSection } from "./banned.ts";
 import { featureEnabled } from "./features.ts";
 import { extraSkills, skillFiles, skillIndex, type ForVideo } from "./skills.ts";
+import { plansText, teachingPlanOn } from "./teaching-plan.ts";
 import { givenPages, knowledgeText, type Knowledge } from "./knowledge.ts";
 import { sceneProject } from "./scene.ts";
 import { allStyles, styleFile, type Style } from "./styles.ts";
@@ -142,12 +143,23 @@ export function carryOnText(request: VideoRequest, carry: CarryOn): string {
     script ? `- The video: "${script.title}"${script.idea ? `, ${script.idea.replace(/[.!?]+$/, "")}` : ", no idea said yet"}.` : "- No title or idea said yet.",
     `- Style: ${style ? `${style}${request.style === "auto" ? " (your pick)" : " (set by the request)"}` : "none picked yet"}.`,
     ...(beats.length ? [`- ${beats.length} beat${beats.length === 1 ? "" : "s"}:`, ...beats.map((b) => `  ${b}`)] : ["- No beat written yet."]),
+    ...planned(request, d),
     d.sound ? `- Sound placed: ${d.sound.music.length ? `music ${d.sound.music.map((c) => c.name).join(", ")}` : "no music"}, ${d.sound.effects.length} effect${d.sound.effects.length === 1 ? "" : "s"}.` : "",
     d.cut ? `- A cut was rendered (cut ${d.cut.number}, ${(d.cut.durationMs / 1000).toFixed(1)} s); render says whether it is still the video as it stands.` : "- No cut rendered yet.",
     d.finished ? "- You had called finish." : "",
     "To read it back: write_beat with only a beat's id answers with that beat's words and times and the whole video so far, look shows a beat's picture, about_video with no fields says the title and style, and watch shows the last cut, or each beat's opening and end from the builds.",
   ];
   return lines.filter(Boolean).join("\n");
+}
+
+/**
+ * The video plan and scene plans as they were left (src/teaching-plan.ts), whole, while planning is on: the Nth beat is
+ * scene N of it, and its scenes are written from it. None before plan_video was sent.
+ */
+function planned(request: VideoRequest, d: Draft): string[] {
+  if (!teachingPlanOn() || !d.videoPlan) return [];
+  const approved = request.approveScenes && d.sceneListApproved ? " The person approved it before drawing." : "";
+  return [`- The plan you made with plan_video and plan_scene, as you left it; the Nth beat is scene N of it.${approved} Send either again to change it.`, ...plansText(d).split("\n").map((l) => (l ? `  ${l}` : l))];
 }
 
 /** A remake of one scene of a finished video: the beat the person asked to be made again, their note, and the draft as it was. */

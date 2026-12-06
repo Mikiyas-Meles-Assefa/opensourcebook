@@ -363,5 +363,11 @@ test("a live job asked for approval pauses once every scene is planned, before a
       assert.deepEqual(draft.scenes, {});
       assert.deepEqual(draft.scenePlans, { 1: said("First."), 2: said("Second.") });
       await new Promise((resolve) => setTimeout(resolve, 20));
+      // Approved, the video carries on in a new turn that is told the plans it approved.
+      const paused = start;
+      jobs.resume(req.id, { approveScenes: true });
+      for (let i = 0; i < 100 && start === paused; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+      assert.notEqual(start, paused);
+      assert.match(start.prompt, /The person approved it before drawing\.[\s\S]*The video plan:[\s\S]*Say: First\.[\s\S]*Say: Second\./);
     } finally { await jobs.stop(req.id); rmSync(dir, { recursive: true, force: true }); }
   }));
