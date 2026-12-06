@@ -284,6 +284,24 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     return b && { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 };
   };
   const droppedEarlier = new Set<string>();
+  // What an earlier scene wrote may still be on screen, but a scene works only with the things its own lines write.
+  // Asked for by id, such a thing is answered once with what to do, however many lines name its parts.
+  const wroteEarlier = new Map((opts.previous?.elements ?? []).map((e) => [e.id, e.props]));
+  const toldEarlier = new Set<string>();
+  const writtenHere = new Set<string>();
+  const noteWritten = (items: Item[]) => items.forEach((i) => (writtenHere.add(i.id), noteWritten(i.children)));
+  doc.states.forEach((st) => noteWritten(st.items));
+  const earlierAdvice = (id: string): string | undefined => {
+    const top = id.split(".")[0]!;
+    const props = wroteEarlier.get(top);
+    if (writtenHere.has(top) || (!props && !earlierIds.has(top))) return undefined;
+    if (toldEarlier.has(top)) return "";
+    toldEarlier.add(top);
+    const kind = typeof props?.truth === "string" ? props.truth : undefined;
+    const played = Number(props?.played ?? 0);
+    const line = kind ? `${kind} ${top} … with the same settings${played > 0 ? ` and done=${played}, the steps it has already played` : ""}` : `the line that makes ${top}, as the earlier scene wrote it`;
+    return `${id === top ? `${top} was` : `"${id}" is a part of ${top}, which was`} written by an earlier scene, and a scene can use only what its own lines write. Write ${top}'s line again in this scene (${line}) in a first state that reads "@0 carry": it stays where the last scene left it, and its parts are here to light, tag, change and play. This holds for every line here that names ${top} or a part of it.`;
+  };
   // Each drawn thing on the board, by the id it was written with (a part is named after its thing), for telling when
   // new writing lands on it.
   const earlierLeaves = (earlier?.things ?? []).filter((t) => t.kind !== "group").flatMap((t) => {
@@ -299,6 +317,12 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   problems.unshift(...held.problems, ...unlabeledTotals(doc), ...stackedColumns(doc));
   const stats = { states: doc.states.length, parts: 0, programs: 0, programMs: 0 };
   const notes: string[] = [];
+  // A behavior written as a line of its own (pulse a) is the right word in the wrong place: say where it goes.
+  const doable = new Set(["act", ...Object.keys(BEHAVIORS), ...(ctx.kits ?? []).flatMap((k) => Object.keys(k.behaviors ?? {}))]);
+  for (const p of problems) {
+    const m = /^Unknown line\.(?: Did you mean [^?]*\?)? The line reads: ((\S+).*)$/s.exec(p.message);
+    if (m && doable.has(m[2]!)) p.message = `Unknown line. ${m[2]} is something a thing does, so it is written after "do": do ${m[1]}`;
+  }
   if (problems.length) return { problems, stats };
 
   const behaviors = new Set(["act", ...Object.keys(BEHAVIORS), ...allKits.flatMap((k) => Object.keys(k.behaviors ?? {}))]);
@@ -857,7 +881,11 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     };
     const needBox = (id: string, line: number): Box | undefined => {
       const b = boxOf(id);
-      if (!b && !fromFailed(id)) report(line, `"${id}" is not on the board at this state.${suggest(id, [...parts.keys(), ...laid.boxes.keys()])}`);
+      if (!b && !fromFailed(id)) {
+        const earlierFix = earlierAdvice(id);
+        if (earlierFix === undefined) report(line, `"${id}" is not on the board at this state.${suggest(id, [...parts.keys(), ...laid.boxes.keys()])}`);
+        else if (earlierFix) report(line, earlierFix);
+      }
       return b;
     };
     // A share of a thing's box, from its top left (0,0) to its bottom right (1,1): x,y pairs in its own coordinates.
@@ -1626,7 +1654,11 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       const under = [...parts.keys()].filter((k) => k === id || k.startsWith(`${id}.`));
       for (const k of [...under]) for (const q of parts.values()) if (q.parent === k && !under.includes(q.id)) under.push(q.id); // a group a program made
       const out = [...new Set([...hit.flatMap((m) => [...parts.keys()].filter((k) => k === m || k.startsWith(`${m}.`))), ...under])];
-      if (!out.length && !fromFailed(id)) report(line, `"${id}" is not on the board at this state.${suggest(id, [...parts.keys(), ...laid.members.keys()])}`);
+      if (!out.length && !fromFailed(id)) {
+        const earlierFix = earlierAdvice(id);
+        if (earlierFix === undefined) report(line, `"${id}" is not on the board at this state.${suggest(id, [...parts.keys(), ...laid.members.keys()])}`);
+        else if (earlierFix) report(line, earlierFix);
+      }
       return out;
     };
     // Sends a property to the part that really holds it, so `set a fill=accent` works on a shape with a label.
@@ -1778,6 +1810,14 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         const args = Object.fromEntries(Object.entries(c.attrs).map(([k, v]) => [k, argValue(v, (t) => momentOf(t, c.line))]));
         if (typeof args.color === "string" && c.behavior !== "change" && c.behavior !== "act") colorOk(args.color, c.line);
         for (const t of c.targets) {
+          // Steps are computed from the thing's own line, so an earlier scene's thing has none to play here.
+          if (c.behavior === "steps" && !parts.has(t) && !laid.members.has(t)) {
+            const earlierFix = earlierAdvice(t);
+            if (earlierFix !== undefined) {
+              if (earlierFix) report(c.line, earlierFix);
+              continue;
+            }
+          }
           const list = parts.has(t) ? [t] : earlierIds.has(t) && !droppedEarlier.has(t) && !laid.members.has(t) ? [t] : expandTarget(t, c.line).filter((id) => !parts.get(id)?.parent);
           for (const id of list) play.push({ behavior: c.behavior === "act" && programActions.has(id) ? `action.${id}` : c.behavior, target: id, args });
         }
@@ -2376,7 +2416,19 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       for (let t = shot.at + shot.frames; t < until; t += Math.max(1, Math.round(ctx.fps / 3))) {
         const cut = subjectOff(scene, t, target, ctx);
         if (!cut) continue;
-        report(shot.line, `The camera on line ${shot.line} frames ${target}, but at ${(t / ctx.fps).toFixed(1)} s ${target} runs past the edge of that view (${cut}), so part of it is cut. Frame it with a lower zoom or no drift, or frame it as it is at its largest.`);
+        // zoom= multiplies the view that just fits the thing, so the zoom that keeps it whole is this line's own zoom
+        // times how much of the thing the view holds, with a little air; a drift keeps pushing in after that.
+        // Read at every frame from here on, so the advice holds at the thing's largest and not only where it first ran over.
+        for (let f = t + 1, n = 0; f < until && n < 600; f++, n++) cut.holds = Math.min(cut.holds, subjectOff(scene, f, target, ctx)?.holds ?? 1);
+        const keeps = Math.floor(shot.zoomBy * cut.holds * 0.97 * 100) / 100;
+        const why = shot.drift > 0
+          ? `drift=${shot.drift} keeps pushing closer every second after the camera lands, until the edges of ${target} fall outside`
+          : shot.zoomBy > 1.0001 && cut.holds * shot.zoomBy > 0.99
+            ? `zoom=${shot.zoomBy} goes ${shot.zoomBy} times closer than the view that just fits ${target}, so its edges fall outside`
+            : `${target} is larger then than the view was made for (something grows it after the camera lands: a pulse, a swell, a longer value, a new part)`;
+        const zoomFix = keeps >= 1 ? `Leave zoom out of this camera line and all of ${target} stays in view` : `zoom=${keeps} on this camera line keeps all of ${target} in view`;
+        const fix = shot.drift > 0 ? `Take drift off this camera line, or keep it and start wider: ${keeps >= 1 ? "leave zoom out" : `zoom=${keeps}`} holds all of ${target} to the end of this view` : zoomFix;
+        report(shot.line, `The camera on line ${shot.line} frames ${target}, but at ${(t / ctx.fps).toFixed(1)} s ${target} runs past the edge of that view (${cut.edges}), so part of it is cut: ${why}. ${fix}. To go closer than the whole of it, frame a place inside it with at=.`);
         break;
       }
     });
@@ -2426,7 +2478,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
 }
 
 // Whether a thing and everything visible in it sits whole on screen at a frame; when it does not, which edge it crosses.
-function subjectOff(scene: Scene, frame: number, target: string, ctx: CompileContext): string | undefined {
+// `holds`: the share of the thing's size, about its own middle, that the frame holds, so a view that much wider shows all of it.
+function subjectOff(scene: Scene, frame: number, target: string, ctx: CompileContext): { edges: string; holds: number } | undefined {
   let [l, r, t, d] = [Infinity, -Infinity, Infinity, -Infinity];
   // Full transforms, so a camera that turns or leans the board (rotate, skew, uneven scale) is read as it draws.
   const add = (m: Mat, px: number, py: number) => {
@@ -2455,7 +2508,10 @@ function subjectOff(scene: Scene, frame: number, target: string, ctx: CompileCon
   walk(evaluate(scene, frame), IDENTITY, 1, false);
   if (!Number.isFinite(l)) return undefined;
   const edges = [l < -2 ? "left" : "", r > ctx.width + 2 ? "right" : "", t < -2 ? "top" : "", d > ctx.height + 2 ? "bottom" : ""].filter(Boolean);
-  return edges.length ? `past the ${edges.join(" and ")} edge` : undefined;
+  if (!edges.length) return undefined;
+  const [cx, cy] = [Math.min(Math.max((l + r) / 2, 1), ctx.width - 1), Math.min(Math.max((t + d) / 2, 1), ctx.height - 1)];
+  const holds = Math.min(1, cx / Math.max(1, cx - l), (ctx.width - cx) / Math.max(1, r - cx), cy / Math.max(1, cy - t), (ctx.height - cy) / Math.max(1, d - cy));
+  return { edges: `past the ${edges.join(" and ")} edge`, holds };
 }
 
 // Values of a computed thing that are off the screen at a frame: cut by its edge, or, when `whole`, out of it at all.
