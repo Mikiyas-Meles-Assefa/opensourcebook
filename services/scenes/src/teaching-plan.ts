@@ -14,7 +14,10 @@
  * its own; the first taken `plan_video` ends with every scene plan of the slice whose plans are shortest and one whole
  * scene plan from each other slice, so it sees how fully a step is written; the answer that completes the plans then
  * ends, once, with each slice's first coded scene's narration and code, so it sees what a plan became as drawing
- * starts. A style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
+ * starts. A style without slices adds nothing. A taken beat's answer also says what the viewer has by its scene, read
+ * from the video plan's ideas and new terms, and a frame it shows stands beside its plan's step (src/beat-frames.ts); a
+ * carry-on turn is told the plans again (src/prompt.ts). All of it is behind the `teachingPlan` switch; off, nothing
+ * here is offered or checked.
  */
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
 import { slices, type Slice } from "./skills.ts";
@@ -202,17 +205,54 @@ export function planOfBeat(draft: Draft & PlanDraft, beatId: string): ScenePlan 
   return plan && typeof plan === "object" ? plan : undefined;
 }
 
+/** True when a text has the term as a whole word or phrase, in any case. */
+const hasTerm = (text: string, term: string) => new RegExp(`(?<![\\p{L}\\p{N}])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu").test(text);
+
 /**
- * What a taken beat's answer ends with: the plan of the scene it is (the Nth beat is scene N), in full, and the next
- * scene's plan in short. Empty when the beat is not a planned scene.
+ * What the viewer has by scene `n`, read from the video plan alone: what they came with, then each earlier scene's idea
+ * and new terms; then what scene `n` needs, for the writer to hold against that list. A term the plan first introduces
+ * in a later scene, found as a whole word in this scene's narration, idea or needs, is said as a note. Nothing else is
+ * matched: whether a need is met is the writer's to judge.
+ */
+export function viewerLedger(v: VideoPlan, n: number, narration = ""): string {
+  const scene = v.scenes[n - 1];
+  if (!scene) return "";
+  const first = new Map<string, { term: string; at: number }>();
+  v.scenes.forEach((s, i) => s.newTerms?.forEach((term) => first.has(term.toLowerCase()) || first.set(term.toLowerCase(), { term, at: i + 1 })));
+  const places: [string, string][] = [["this beat's narration", narration], ["its idea", scene.idea], ["what it needs", scene.needs ?? ""]];
+  const early = [...first.values()]
+    .filter(({ at }) => at > n)
+    .flatMap(({ term, at }) => {
+      const where = places.filter(([, text]) => text && hasTerm(text, term)).map(([name]) => name);
+      return where.length ? [`- "${term}" is in ${where.join(" and ")}, but the plan first introduces it in scene ${at}.`] : [];
+    });
+  return [
+    `What the viewer has before scene ${n}, by the video plan:`,
+    labelled("- What they came with", v.viewer),
+    ...v.scenes.slice(0, n - 1).map((s, i) => `- From ${sceneLine(i + 1, { idea: s.idea, ...(s.newTerms ? { newTerms: s.newTerms } : {}) }).replace(/^(\d+)\. /, "scene $1: ")}`),
+    scene.needs
+      ? `${labelled(`Scene ${n} needs`, scene.needs)}\nIs each of those in the list above? One that is not is given by no earlier scene: give it in this scene, or plan it into an earlier one.`
+      : `Scene ${n} needs nothing from earlier scenes, by the plan.`,
+    ...(early.length ? ["Note, on the order of new terms:", ...early] : []),
+  ].join("\n");
+}
+
+/**
+ * What a taken beat's answer ends with: the plan of the scene it is (the Nth beat is scene N), in full, what the viewer
+ * has by then from the video plan, and the next scene's plan in short. Empty when the beat is not a planned scene.
  */
 export function plansBeside(draft: Draft & PlanDraft, beatId: string): string[] {
   if (!teachingPlanOn() || !draft.videoPlan) return [];
-  const n = (draft.script?.scenes.findIndex((s) => s.id === beatId) ?? -1) + 1;
+  const at = draft.script?.scenes.findIndex((s) => s.id === beatId) ?? -1;
+  const n = at + 1;
   const plan = n > 0 ? draft.scenePlans?.[n] : undefined;
   if (!plan) return [];
   const next = draft.scenePlans?.[n + 1];
-  return [`This beat is scene ${n} of the plan. Its plan:\n${scenePlanText(plan)}`, ...(next ? [`Next, scene ${n + 1}'s plan, in short:\n${scenePlanBrief(next)}`] : [])];
+  return [
+    `This beat is scene ${n} of the plan. Its plan:\n${scenePlanText(plan)}`,
+    viewerLedger(draft.videoPlan, n, draft.script?.scenes[at]?.narration ?? ""),
+    ...(next ? [`Next, scene ${n + 1}'s plan, in short:\n${scenePlanBrief(next)}`] : []),
+  ].filter(Boolean);
 }
 
 /**

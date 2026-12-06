@@ -14,7 +14,7 @@ import { emptyMaking } from "../src/making.ts";
 import { DEFAULT_LIMITS, FIXED } from "../src/script.ts";
 import { listStyles } from "../src/styles.ts";
 import { callTool, emptyDraft, listing, pausesForApproval, type Draft, type ToolContext } from "../src/tools.ts";
-import { PLAN_CAP, PLAN_TOOLS } from "../src/teaching-plan.ts";
+import { PLAN_CAP, PLAN_TOOLS, viewerLedger } from "../src/teaching-plan.ts";
 import { slices } from "../src/skills.ts";
 import { silentVoice } from "../src/voice.ts";
 import { scenePlan, step, videoPlan } from "./fixtures/opened.ts";
@@ -101,6 +101,40 @@ test("the chain: video plan, then each scene's plan, then the scenes, each refus
     ctx.draft.videoPlan!.scenes.push({ idea: "A third." });
     assert.match((await callTool("write_beat", { beat: "s1", narration: "A lever." }, ctx)).text, /plan_scene: scene 3/);
     assert.equal((await callTool("write_beat", { beat: "s3", remove: true }, ctx)).isError, undefined);
+  }));
+
+test("a taken beat says what the viewer has by its scene from the video plan, and notes a term used before the plan introduces it, never refusing", () =>
+  on(async () => {
+    const plan = videoPlan([
+      { idea: "A lever is a bar on a fulcrum.", newTerms: ["fulcrum"] },
+      { idea: "A long arm trades distance for force.", needs: "the lever and its fulcrum" },
+      { idea: "Turning force is force times distance.", needs: "the long arm", newTerms: ["torque", "Moment arm"] },
+    ]);
+    assert.equal(
+      viewerLedger(plan, 2),
+      [
+        "What the viewer has before scene 2, by the video plan:",
+        "- What they came with: Someone who has never used a lever.",
+        "- From scene 1: A lever is a bar on a fulcrum. (new terms: fulcrum)",
+        "Scene 2 needs: the lever and its fulcrum",
+        "Is each of those in the list above? One that is not is given by no earlier scene: give it in this scene, or plan it into an earlier one.",
+      ].join("\n"),
+    );
+    assert.match(viewerLedger(plan, 1), /before scene 1, by the video plan:\n- What they came with: .+\nScene 1 needs nothing from earlier scenes, by the plan\.$/);
+    // Only a later scene's new term, as a whole word in any case, is noted; the scene's own and earlier ones are not.
+    assert.match(viewerLedger(plan, 2, "The fulcrum gives TORQUE, and the moment arm is long; torques add."), /Note, on the order of new terms:\n- "torque" is in this beat's narration, but the plan first introduces it in scene 3\.\n- "Moment arm" is in this beat's narration, but the plan first introduces it in scene 3\.$/);
+    assert.doesNotMatch(viewerLedger(plan, 2, "Torques add up."), /Note/);
+    assert.doesNotMatch(viewerLedger(plan, 3, "torque is force times the moment arm, on the fulcrum"), /Note/);
+    assert.match(viewerLedger({ ...plan, scenes: [plan.scenes[0]!, { idea: "Torque turns it.", needs: "torque" }, plan.scenes[2]!] }, 2), /- "torque" is in its idea and what it needs, but the plan first introduces it in scene 3\./);
+
+    // In write_beat's answer, after the scene's own plan, and a beat that says a later term is still taken.
+    const ctx = context();
+    await callTool("plan_video", plan, ctx);
+    for (const n of [1, 2, 3]) await callTool("plan_scene", { scene: n, ...said(`Step of scene ${n}.`) }, ctx);
+    await callTool("write_beat", beat("A lever is a bar resting on a fulcrum."), ctx);
+    const s2 = await callTool("write_beat", beat("Push far out: that is torque at work."), ctx);
+    assert.equal(s2.isError, undefined, s2.text);
+    assert.match(s2.text, /This beat is scene 2 of the plan\. Its plan:[\s\S]*Leaves: .+\nWhat the viewer has before scene 2, by the video plan:\n[\s\S]*- From scene 1: A lever is a bar on a fulcrum\. \(new terms: fulcrum\)\nScene 2 needs: the lever and its fulcrum\n[\s\S]*- "torque" is in this beat's narration, but the plan first introduces it in scene 3\.\nNext, scene 3's plan, in short:/);
   }));
 
 test("the first taken about_video ends with every slice's whole-video plan for the style, once; a style without slices, or the switch off, gets none", async () => {
