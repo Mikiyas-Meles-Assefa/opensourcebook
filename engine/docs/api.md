@@ -1098,6 +1098,23 @@ of the video is kept, and the old one stays (and plays) until the new one is rea
   is not running. A remake job that finds the draft gone after all fails
   with the failure code `draft_gone`.
 
+### A plan's videos in one zip (Dec 2026; #147)
+
+`GET /v1/plans/:id/videos` answers `200 { videos: { fileName, total,
+notFinished, included: [{ itemId, outputId, title, fileName }] } }`: which
+of the plan's videos its zip holds. `total` counts the plan's ticked video
+items that were not skipped; each gives its newest finished video (a render
+that is not a scene list, whose file is still kept), and `notFinished` is
+the rest. `fileName` is the plan's title as a file name (`<title>.zip`);
+each video's is its title (`<title>.mp4`), with what a file system refuses
+taken out, and ` (2)`, ` (3)` added to a title that repeats.
+
+`GET /v1/plans/:id/videos/zip` streams that zip (entries stored, as a
+backup's are) with `content-disposition: attachment` under the plan's name,
+and `x-videos-included` and `x-videos-total`. `409 no_finished_videos` when
+none is finished, `503 files_unavailable` with no store for files, `404`
+for a plan that is not yours.
+
 ### Assets
 
 `GET /v1/assets/:id` (public, no token) answers a `Range: bytes=…` header

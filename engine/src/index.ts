@@ -23,6 +23,7 @@
  *   POST /v1/plans/:id/items   PATCH|DELETE /v1/plans/:id/items/:itemId   POST /v1/plans/:id/reorder
  *   POST|DELETE /v1/plans/:id/edges   POST /v1/plans/:id/(approve|start|cancel|resume)   POST /v1/plans/:id/maker
  *   GET /v1/outputs   GET /v1/outputs/:id   GET /v1/(projects|plans)/:id/(outputs|usage)
+ *   GET /v1/plans/:id/videos   GET /v1/plans/:id/videos/zip   (a plan's finished videos, in one zip)
  *   POST /v1/outputs/:id/scenes/:scene/remake   (one scene of a made thing made again, as a new output)
  *   GET|POST /v1/projects/:id/chats   GET|PATCH|DELETE /v1/chats/:id   POST /v1/chats/:id/messages
  *   GET /v1/chats/:id/usage   GET /v1/skills   POST /v1/chats/:id/stop   GET /v1/agent
@@ -77,7 +78,7 @@ import {
   updateItem,
   updatePlan,
 } from "./routes/plan-edits";
-import { editOutput, getOutput, listOutputs, listPlanOutputs, listProjectOutputs, planUsage, projectUsage } from "./routes/outputs";
+import { downloadPlanVideos, editOutput, getOutput, listOutputs, listPlanOutputs, listPlanVideos, listProjectOutputs, planUsage, projectUsage } from "./routes/outputs";
 import { remakeScene } from "./routes/remake";
 import { makeInProject } from "./routes/make";
 import { answerItem, changePlanMaker, getPlanProgress, keepProgress, tickItem } from "./routes/plans";
@@ -215,6 +216,11 @@ async function route(request: Request, deps: EngineDeps | undefined, ctx: Worker
     if ((project[2] === "archive" || project[2] === "unarchive") && method === "POST") return archiveProject(request, id, project[2] === "archive", deps);
   }
 
+  const planVideos = /^\/v1\/plans\/([^/]+)\/videos(\/zip)?$/.exec(path);
+  if (method === "GET" && planVideos) {
+    const id = decodeURIComponent(planVideos[1]!);
+    return planVideos[2] ? downloadPlanVideos(request, id, deps, ctx) : listPlanVideos(request, id, deps);
+  }
   const planMaker = /^\/v1\/plans\/([^/]+)\/maker$/.exec(path);
   if (method === "POST" && planMaker) return changePlanMaker(request, decodeURIComponent(planMaker[1]!), deps);
   const plan = /^\/v1\/plans\/([^/]+)(?:\/(progress|items|reorder|edges|approve|start|cancel|resume|outputs|usage))?$/.exec(path);
