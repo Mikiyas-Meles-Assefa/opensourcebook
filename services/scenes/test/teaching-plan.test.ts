@@ -142,23 +142,34 @@ test("the first taken about_video ends with every slice's whole-video plan for t
   });
 });
 
-test("the first taken plan_video carries one whole scene plan from each slice of a style that has some, once; a style without slices gets none", () =>
+test("the first taken plan_video carries every scene plan of the slice whose plans are shortest and one from each other slice, once; a style without slices gets none", () =>
   on(async () => {
     const own = slices("whiteboard");
     assert.ok(own.length >= 1);
+    const size = (s: (typeof own)[number]) => Object.values(s.plans).join("").length;
+    const whole = own.reduce((a, b) => (size(b) < size(a) ? b : a));
     const ctx = context(opened(), { ...request, style: "whiteboard" });
     assert.equal((await callTool("plan_video", { ...twoScenes, goal: "" }, ctx)).isError, true);
     assert.equal(ctx.draft.examplePlansShown, undefined);
     const first = await callTool("plan_video", twoScenes, ctx);
     assert.equal(first.isError, undefined);
-    for (const s of own.slice(0, 2)) {
+    for (const s of own) {
       const n = s.scenes[0]!.scene;
-      assert.ok(first.text.includes(`From another video, on ${s.title}: the plan of one of its scenes, as sent to plan_scene.`), s.name);
       assert.ok(first.text.includes(`read_skill make-a-video ${s.path}`), s.name);
       assert.ok(first.text.includes(s.plans[n]!), `${s.name}: scene ${n}'s plan as written`);
       assert.match(s.plans[n]!, /^\*\*opens:\*\*[\s\S]*why[\s\S]*\*\*leaves:\*\* .+$/i);
+      if (s === whole) {
+        assert.ok(first.text.includes(`From another video, on ${s.title}: the plan of every one of its scenes, in order, as each was sent to plan_scene.`), s.name);
+        const at = Object.entries(s.plans).map(([k, plan]) => first.text.indexOf(`Scene ${k}:\n${plan}`));
+        assert.ok(at.every((i) => i >= 0), `${s.name}: every scene plan, each under its number`);
+        assert.deepEqual(at, [...at].sort((a, b) => a - b), `${s.name}: in order`);
+      } else {
+        assert.ok(first.text.includes(`From another video, on ${s.title}: the plan of one of its scenes, as sent to plan_scene.`), s.name);
+        for (const [k, plan] of Object.entries(s.plans)) if (Number(k) !== n) assert.ok(!first.text.includes(plan), `${s.name}: only scene ${n}'s plan`);
+      }
     }
-    assert.equal(first.text.match(/From another video/g)?.length, Math.min(own.length, 2));
+    assert.equal(first.text.match(/From another video/g)?.length, own.length);
+    assert.equal(first.text.match(/the plan of every one of its scenes/g)?.length, 1);
     assert.equal(ctx.draft.examplePlansShown, true);
     const again = await callTool("plan_video", twoScenes, ctx);
     assert.doesNotMatch(again.text, /From another video/);
@@ -173,7 +184,7 @@ test("the first taken plan_video carries one whole scene plan from each slice of
 
 test("the answer that completes the plans carries the shown example scenes' narration and code, once; a style without slices gets none", () =>
   on(async () => {
-    const own = slices("whiteboard").slice(0, 2);
+    const own = slices("whiteboard");
     assert.ok(own.length >= 1);
     const ctx = context(opened(), { ...request, style: "whiteboard" });
     await callTool("plan_video", twoScenes, ctx);

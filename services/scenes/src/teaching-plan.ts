@@ -11,12 +11,13 @@
  * only. The owner decided this as a named exception to "no gates on the agent". Each taken beat's answer carries its
  * scene's plan and the next one's. The examples come in the answers, as written in the slices of the video's style:
  * the first `about_video` ends with every slice's whole-video plan, so the agent sees a whole plan before it writes
- * its own; the first taken `plan_video` ends with one whole scene plan from each slice (at most two), so it sees how
- * fully a step is written; the answer that completes the plans then ends, once, with those same scenes' narration and
- * code, so it sees what each plan became as drawing starts. A style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
+ * its own; the first taken `plan_video` ends with every scene plan of the slice whose plans are shortest and one whole
+ * scene plan from each other slice, so it sees how fully a step is written; the answer that completes the plans then
+ * ends, once, with each slice's first coded scene's narration and code, so it sees what a plan became as drawing
+ * starts. A style without slices adds nothing. All of it is behind the `teachingPlan` switch; off, nothing here is offered or checked.
  */
 import { featureEnabled, type FeatureEnv, type FeatureFlags } from "./features.ts";
-import { slices } from "./skills.ts";
+import { slices, type Slice } from "./skills.ts";
 import type { Draft, Tool, ToolAnswer, ToolContext } from "./tools.ts";
 
 /** One scene of the video plan. */
@@ -215,6 +216,9 @@ export function readyForApproval(ctx: ToolContext): boolean {
 /** The video's style as it stands (styleOf in tools.ts, which this module cannot import without a cycle). */
 const styleNow = (ctx: ToolContext) => (ctx.request.style !== "auto" ? ctx.request.style : (ctx.draft.style ?? ctx.draft.script?.style ?? ctx.styles[0]?.id ?? ""));
 
+/** The slice's scene plans in order, by scene number. */
+const plansInOrder = (s: Slice) => Object.entries(s.plans).map(([n, plan]) => [Number(n), plan] as const).sort(([a], [b]) => a - b);
+
 /**
  * Every slice's whole-video plan for the style, as written there, after one line saying they are examples on other
  * topics. Empty for a style whose slices mark none.
@@ -240,42 +244,46 @@ export function videoPlansAfterAbout(draft: Draft & PlanDraft, style: string): s
 }
 
 /**
- * One whole scene plan from each slice of the style (at most two), as written there: per slice, the first scene that
- * has code in it. Empty for a style without slices.
+ * The example scene plans of the style, as written in its slices: every scene plan of the slice whose plans are
+ * shortest in all, and one whole scene plan from each other slice (the first scene that has code in it). Empty for a
+ * style without slices.
  */
 export function examplePlans(style: string): string[] {
-  return slices(style)
-    .slice(0, 2)
-    .flatMap((s) => {
-      const plan = s.plans[s.scenes[0]!.scene];
-      if (!plan) return [];
+  const all = slices(style).filter((s) => s.plans[s.scenes[0]!.scene]);
+  if (!all.length) return [];
+  const size = (s: Slice) => Object.values(s.plans).join("").length;
+  const whole = all.reduce((a, b) => (size(b) < size(a) ? b : a));
+  return all.map((s) => {
+    if (s === whole)
       return [
-        `From another video, on ${s.title}: the plan of one of its scenes, as sent to plan_scene. It is one example among many, on another subject: what to take from it is how fully each step is written, not what it says. The whole video is read_skill make-a-video ${s.path}.`,
-        "",
-        plan,
+        `From another video, on ${s.title}: the plan of every one of its scenes, in order, as each was sent to plan_scene. It is one example among many, on another subject: what to take from it is how fully each step is written and how each scene opens on what the one before it left, not what it says. The whole video is read_skill make-a-video ${s.path}.`,
+        ...plansInOrder(s).flatMap(([n, plan]) => ["", `Scene ${n}:`, plan]),
       ].join("\n");
-    });
+    return [
+      `From another video, on ${s.title}: the plan of one of its scenes, as sent to plan_scene. It is one example among many, on another subject: what to take from it is how fully each step is written, not what it says. The whole video is read_skill make-a-video ${s.path}.`,
+      "",
+      s.plans[s.scenes[0]!.scene]!,
+    ].join("\n");
+  });
 }
 
 /**
- * The scenes whose plans examplePlans showed, as written in their slices: per slice, a line on what it is, then its
- * narration line and its scene code exactly as there. Empty for a style without slices.
+ * The first scene with code in each slice, whose plan examplePlans showed, as written there: per slice, a line on what
+ * it is, then its narration line and its scene code exactly as there. Empty for a style without slices.
  */
 export function exampleCode(style: string): string[] {
-  return slices(style)
-    .slice(0, 2)
-    .flatMap((s) => {
-      const scene = s.scenes[0]!;
-      if (!s.plans[scene.scene]) return [];
-      return [
-        `The scene whose plan you were shown, from the video on ${s.title}, as it was then written: its words, and the picture made from that plan. One example among many, on another subject: what to take from it is how each step of the plan became something drawn and moved on its words, not its subject.`,
-        "",
-        `Scene ${scene.scene} narration: "${scene.narration}"`,
-        "",
-        "```scene",
-        scene.source.replace(/\n?$/, "\n") + "```",
-      ].join("\n");
-    });
+  return slices(style).flatMap((s) => {
+    const scene = s.scenes[0]!;
+    if (!s.plans[scene.scene]) return [];
+    return [
+      `The scene whose plan you were shown, from the video on ${s.title}, as it was then written: its words, and the picture made from that plan. One example among many, on another subject: what to take from it is how each step of the plan became something drawn and moved on its words, not its subject.`,
+      "",
+      `Scene ${scene.scene} narration: "${scene.narration}"`,
+      "",
+      "```scene",
+      scene.source.replace(/\n?$/, "\n") + "```",
+    ].join("\n");
+  });
 }
 
 /** A required text field: its value, or what is wrong with it pushed onto `problems`. */
