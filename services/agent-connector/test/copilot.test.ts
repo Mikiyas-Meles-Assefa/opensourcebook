@@ -335,8 +335,8 @@ test("a locked turn for real files: its rules written in a settings folder of it
     const envOf = (name: string) => cli.env().find((line) => line.startsWith(`${name}=`))?.slice(name.length + 1);
     const home = envOf("COPILOT_HOME")!;
     const tmp = envOf("TMPDIR")!;
-    assert.match(home, /opensourcebook-copilot-[^/]+\/home$/);
-    assert.match(tmp, /opensourcebook-copilot-[^/]+\/tmp$/);
+    assert.match(home, /opensourcebook-copilot-[^/\\]+[/\\]home$/);
+    assert.match(tmp, /opensourcebook-copilot-[^/\\]+[/\\]tmp$/);
     assert.ok(!existsSync(home) && !existsSync(tmp), "gone with the turn");
     assert.ok(!existsSync(state), "nothing kept without a session");
     assert.ok(cli.calls()[0]!.includes(`--sandbox --allow-all-tools --allow-all-urls --add-dir ${tmp} --add-dir ${join(root, "job")}`));
