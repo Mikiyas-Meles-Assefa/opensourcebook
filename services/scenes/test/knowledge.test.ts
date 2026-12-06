@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { useChrome } from "../src/chrome.ts";
 import { featureEnabled } from "../src/features.ts";
-import { DESIGN_FROM_IDEA_PAGE, GIVEN_PAGES, OPENED, PROMPT_BYTES, firstPartOf, givenPages, knowledgeFromEnv, knowledgeText, partsOf, replaceSection, shelfNames } from "../src/knowledge.ts";
+import { DESIGN_FROM_IDEA_PAGE, GIVEN_PAGES, OPENED, PLANNING_POINTER, PROMPT_BYTES, firstPartOf, givenPages, knowledgeFromEnv, knowledgeText, partsOf, replaceSection, shelfNames, withoutStep } from "../src/knowledge.ts";
+import { LOOK_STEP_OFF, LOOK_STEP_ON } from "../src/beat-frames.ts";
 import { forVideo, notGiven, systemPrompt, turnPrompt } from "../src/prompt.ts";
 import { INLINE_PROMPT_BYTES } from "../src/prompt-pages.ts";
 import { shelf } from "../src/shelf.ts";
@@ -54,6 +55,23 @@ test("the design-from-idea pointer and building-blocks shelf framing respond cle
   assert.ok(!withoutIdea.includes("## Designing from the idea"));
   assert.ok(!shelfPartOff.includes("inspectable building block"));
   assert.ok(notGiven(video).includes(DESIGN_FROM_IDEA_PAGE), "a file to open, listed with the rest");
+});
+
+test("with teachingPlan off, the pages given whole never send the agent to plan_video or plan_scene, and the steps run on in order", () => {
+  const style = listStyles()[0]!.id;
+  const video = forVideo(request(style), style);
+  const steps = (text: string) => [...text.matchAll(/^(\d+)\. \*\*/gm)].map((m) => Number(m[1]));
+  for (const beatFrames of [true, false]) {
+    const on = knowledgeText(video, { style, open: false, features: { teachingPlan: true, beatFrames } });
+    const off = knowledgeText(video, { style, open: false, features: { teachingPlan: false, beatFrames } });
+    assert.match(on, /`plan_video`/);
+    assert.ok(on.includes(PLANNING_POINTER));
+    assert.doesNotMatch(off, /plan_video|plan_scene|references\/planning\.md/);
+    assert.equal(steps(off).length, steps(on).length - 1, "one step fewer");
+    assert.deepEqual(steps(off), steps(off).map((_, i) => i + 1), "numbered on");
+    assert.ok(off.includes(beatFrames ? LOOK_STEP_ON : LOOK_STEP_OFF), "the step on looking, whatever its number");
+  }
+  assert.equal(withoutStep("1. **a** x\n2. **b** y\n3. **c** z\n\nafter", "b"), "1. **a** x\n2. **c** z\n\nafter");
 });
 
 test("the pages come in the order that serves the agent: viewers, the tools, how to explain, then where the rest is", () => {
