@@ -138,3 +138,21 @@ test("an index or a power typed into words on screen is named, since the viewer 
   assert.ok(built.ok, built.problems.join("\n"));
   assert.ok(built.serious.some((w) => /Typed markup shows as itself: "N_A", "x\^2"/.test(w)), built.serious.join("\n"));
 });
+
+test("words written on other words fail the scene, named with where and when; words on a shape, or words that replace words, do not", async () => {
+  const narration = "Light covers a distance in a time, and the speed is the distance over the time it took to get there.";
+  const scene = { id: "s1", narration, onScreenText: [], visual: "two words", cites: [] };
+  const build = (source: string, name: string, style = "chalkboard", previous?: Handoff) =>
+    buildScene({ title: "t", idea: "i", brief: "", style, frame: { width: 1080, height: 1920 }, scene, timing: estimate(narration), toolbox: emptyToolbox(), ...(previous ? { previous } : {}) }, source, join(folder, "words-on-words", name));
+  const stacked = await build('program p doc="Two words in one place."\n  text("one", { x: W / 2, y: H / 2, text: "Speed of light", size: 90 });\n  text("two", { x: W / 2, y: H / 2 + 10, text: "Distance travelled", size: 90 });\nend\n\n@0\nrun p thing w=900 h=900\n', "stacked");
+  assert.equal(stacked.ok, false);
+  assert.match(stacked.problems.join("\n"), /^line 7: "Speed of light" \(thing\.one, line 7\) and "Distance travelled" \(thing\.two, line 7\) are written on top of each other from \d+\.\d s to \d+\.\d s, at x 0\.\d\d–0\.\d\d, y 0\.\d\d–0\.\d\d of the frame/);
+  assert.ok((await build('@0\nbox b "Speed of light" w=600 h=300\n', "label")).ok);
+  // On one board, words an earlier scene left are covered by new words unless they are dropped first.
+  const first = await build('@0\nboard b1 w=1 h=1\n  circle A "A" at=18,13 w=230 h=230\n  text t1 "Speed of light" size=big at=50,50\n', "board1", "whiteboard");
+  assert.ok(first.ok, first.problems.join("\n"));
+  const over = await build('@0\nboard b1 w=1 h=1\n  text t2 "Distance travelled" size=big at=50,50\n', "board2", "whiteboard", first.handoff);
+  assert.match(over.problems.join("\n"), /"Speed of light" \(t1, left by an earlier scene\) and "Distance travelled" \(t2, line 3\)/);
+  const replaced = await build('@0\nboard b1 w=1 h=1\n  text t1 "Speed of light" size=big at=50,50\n@6 keep\ndrop t1\n  text t2 "Distance travelled" size=big at=50,50 into=b1\n', "board3", "whiteboard", first.handoff);
+  assert.ok(replaced.ok, replaced.problems.join("\n"));
+});
