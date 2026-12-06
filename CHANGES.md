@@ -6,7 +6,7 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-06
 
-- More agents take the effort you pick: an API key (as OpenCode does), Cursor, Qwen Code and Gemini CLI (low or high), and Mistral Vibe offers extra high and max too. GitHub Copilot's effort goes by the flag its CLI names today.
+- More agents take the effort you pick: an API key (as OpenCode does), Qwen Code and Gemini CLI (low or high), and Mistral Vibe offers extra high and max too. GitHub Copilot's effort goes by the flag its CLI names today.
 - Cursor and GitHub Copilot can be signed in from the app's sign-in button, and Antigravity now shows whether it is signed in.
 - Antigravity's chat no longer asks for a model it does not have, and the model picker shows the models your account really lists.
 - GitHub Copilot's model picker shows the models its CLI knows, and its token counts no longer count cached input twice.

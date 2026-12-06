@@ -22,9 +22,9 @@
  * that leads out of it, or a `.cursor` folder (settings, rules, hooks or MCP servers it would read as the folder's
  * own), is refused at the start.
  *
- * Its effort goes on the model's name, in brackets (`--model 'name[effort=high]'`, as its own help gives it for the
- * models that take settings), so an effort needs a model picked. Read from the help of 2026.12.04; not tried on a
- * signed-in account yet, so which models take which levels is left to Cursor, whose words end the turn when one does not.
+ * It has no effort of its own to set: a model's effort is part of the model's id (`grok-4.7-low`, `grok-4.7-high`),
+ * and `cursor-agent models` lists each, so picking the model picks it. The bracket form its help gives
+ * (`--model 'name[effort=high]'`) was refused for every model on a real sign-in (2026.12.04), so it is not sent.
  *
  * Whether it is signed in it says itself (`cursor-agent status --format json`, reading only `isAuthenticated`). Its
  * JSON events give each tool call once it is made, not while it is written, so there are no drafts; each call to a
@@ -38,7 +38,7 @@ import { linksOut } from "./folder.ts";
 import { heardLimit } from "./limit.ts";
 import { agentEnv, allLines, firstLine, ownToolLine, Remembered, run, saidOf, stop } from "./process.ts";
 import { marks } from "./marks.ts";
-import type { AgentAdapter, AgentEffort, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
+import type { AgentAdapter, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
 
 export interface CursorOptions {
   bin?: string;
@@ -46,13 +46,6 @@ export interface CursorOptions {
 
 export const CURSOR_NOTE = "Answers with the Cursor account (or Cursor API key) Cursor's CLI agent is signed in with on this computer.";
 export const CURSOR_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on what Cursor's agent signs in with: no shell or web of its own.";
-
-/** The levels offered for `effort=` on a model's name, lightest first; a model may take only some of them, or none. */
-export const CURSOR_EFFORTS: readonly AgentEffort[] = [
-  { id: "low", label: "Low", weight: "light" },
-  { id: "medium", label: "Medium", weight: "medium" },
-  { id: "high", label: "High", weight: "high" },
-];
 
 /** Its tools in every turn, by the names of its own tool calls: calling one of Open Sourcebook's tools, and listing them. */
 export const CURSOR_MCP_TOOLS = ["mcp_tool_call", "get_mcp_tools_tool_call"];
@@ -75,8 +68,6 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
     // From its own install page.
     install: { command: "curl https://cursor.com/install -fsS | bash", url: "https://cursor.com/docs/cli/installation" },
     filesOnly: { note: CURSOR_FILES },
-    // None by default: an effort only when one is picked, as not every model takes one.
-    efforts: CURSOR_EFFORTS,
     async info(): Promise<AgentInfo> {
       const bin = where();
       const version = await firstLine(bin, ["--version"]);
@@ -95,11 +86,6 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
       if (spec.workspace?.access === "files") {
         const refused = cursorFolderProblem(spec.cwd);
         if (refused) return { done: Promise.resolve({ ok: false, problem: "error", detail: refused }), kill: () => undefined };
-      }
-      // An effort is a setting of a model, so it needs one named.
-      if (spec.effort && !spec.model) {
-        const said = `Cursor takes the "${spec.effort}" effort only with a model picked: pick one of its models, or no effort.`;
-        return { done: Promise.resolve({ ok: false, problem: "error", said, detail: said }), kill: () => undefined };
       }
       const own = mkdtempSync(join(tmpdir(), "opensourcebook-cursor-"));
       const files = writeCursorFiles(spec, own);
@@ -159,19 +145,8 @@ export function cursorArgs(spec: TurnSpec, pluginDir: string): string[] {
     pluginDir,
     "--allowed-tools",
     [...CURSOR_MCP_TOOLS, ...(files ? CURSOR_FILE_TOOLS : [])].join(","),
-    ...(spec.model ? ["--model", cursorModel(spec.model, spec.effort)] : []),
+    ...(spec.model ? ["--model", spec.model] : []),
   ];
-}
-
-/**
- * A model's name with the effort in its brackets (`name[effort=high]`), beside any settings the name already carries
- * (`name[context=1m]` becomes `name[context=1m,effort=high]`); an effort the name already sets is replaced.
- */
-export function cursorModel(model: string, effort?: string): string {
-  if (!effort) return model;
-  const found = /^([^[\]]+)\[([^\]]*)\]$/.exec(model);
-  const kept = found ? found[2]!.split(",").map((part) => part.trim()).filter((part) => part && !/^effort\s*=/.test(part)) : [];
-  return `${found ? found[1] : model}[${[...kept, `effort=${effort}`].join(",")}]`;
 }
 
 /** Its settings for one turn (`cli-config.json` in `CURSOR_CONFIG_DIR`): only Open Sourcebook's tools allowed, the rest refused. */

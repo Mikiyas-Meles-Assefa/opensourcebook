@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { classifyCursor, CURSOR_EFFORTS, CURSOR_FILE_TOOLS, CURSOR_FILES, CURSOR_MCP_TOOLS, CURSOR_NOTE, cursorAdapter, cursorArgs, cursorConfig, cursorEnv, cursorFolderProblem, cursorModel, cursorOwnTool, cursorPlugin, cursorPrompt, parseCursorModels, readCursorLine } from "../src/agents/cursor.ts";
+import { classifyCursor, CURSOR_FILE_TOOLS, CURSOR_FILES, CURSOR_MCP_TOOLS, CURSOR_NOTE, cursorAdapter, cursorArgs, cursorConfig, cursorEnv, cursorFolderProblem, cursorOwnTool, cursorPlugin, cursorPrompt, parseCursorModels, readCursorLine } from "../src/agents/cursor.ts";
 import { fakeCli } from "./fake-cli.ts";
 
 const base = { turnId: "t1", systemPrompt: "You are Open Sourcebook's chat.", prompt: "hi", cwd: "/tmp/opensourcebook-agent-x", mcp: { name: "opensourcebook", url: "http://127.0.0.1:8650/mcp/t1", headers: { Authorization: "Bearer s3cret" } } };
@@ -171,18 +171,9 @@ test("a files-only folder holding a link out of it, or a .cursor folder, is refu
   }
 });
 
-test("its effort: on the model's name in brackets, beside what the name already sets, and only with a model picked", async () => {
-  assert.equal(cursorModel("gpt-5"), "gpt-5");
-  assert.equal(cursorModel("claude-opus-4-8", "high"), "claude-opus-4-8[effort=high]");
-  assert.equal(cursorModel("claude-opus-4-8[context=1m,fast=false]", "low"), "claude-opus-4-8[context=1m,fast=false,effort=low]");
-  assert.equal(cursorModel("claude-opus-4-8[effort=low,context=1m]", "high"), "claude-opus-4-8[context=1m,effort=high]", "an effort the name sets is replaced");
-  assert.deepEqual(cursorArgs({ ...base, model: "sonnet-4.6", effort: "medium" }, "/p").slice(-2), ["--model", "sonnet-4.6[effort=medium]"]);
-  const adapter = cursorAdapter({ bin: "/nonexistent/cursor-agent" });
-  assert.equal(adapter.efforts, CURSOR_EFFORTS);
-  assert.equal(adapter.defaultEfforts, undefined, "none unless picked");
-  const end = await adapter.run({ ...base, effort: "high" }).done;
-  assert.equal(end.ok, false);
-  assert.match(end.said ?? "", /only with a model picked/);
+test("it offers no effort of its own: a model's effort is in the model's id, which goes as picked", () => {
+  assert.equal(cursorAdapter({ bin: "/nonexistent/cursor-agent" }).efforts, undefined);
+  assert.deepEqual(cursorArgs({ ...base, model: "grok-4.7-high", effort: "low" }, "/p").slice(-2), ["--model", "grok-4.7-high"]);
 });
 
 test("its sign-in starts from the button: its own login, which ends in the browser by itself", () => {
