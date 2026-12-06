@@ -21,6 +21,10 @@
  * make one itself. It has no box: its private server talks to itself over this computer's own address, which the
  * box shuts, so its own rules are the only wall. Its JSON output gives each tool call once it is made, not while it
  * is written, so there are no drafts.
+ *
+ * Its effort is a variant of the model it runs (`-m provider/model#variant`). Which variants a model has depends on
+ * the model, and OpenCode does not list them without running a server of its own, so the common ones are offered and
+ * one the model lacks ends the turn saying so in plain words (`variantUnavailable`). No effort names no variant.
  */
 import { programOf } from "./locate.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -31,7 +35,7 @@ import { MCP_SERVER } from "../names.ts";
 import { heardLimit } from "./limit.ts";
 import { marks } from "./marks.ts";
 import { agentEnv, allLines, firstLine, Remembered, run, saidOf, stop } from "./process.ts";
-import type { AgentAdapter, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
+import type { AgentAdapter, AgentEffort, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
 
 /** Kept here too for the tests that read it from OpenCode's adapter. */
 export { linksOut };
@@ -43,6 +47,14 @@ export interface OpenCodeOptions {
 /** Its own file tools in a files-only folder, as its rules name them. */
 export const FILE_ACTIONS = ["read", "edit", "glob", "grep"];
 export const OPENCODE_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on what OpenCode signs in with: no shell or web of its own.";
+/** Its variants as most models name them, lightest first; a model may have only some of them, or none. */
+export const OPENCODE_EFFORTS: readonly AgentEffort[] = [
+  { id: "low", label: "Low", weight: "light" },
+  { id: "medium", label: "Medium", weight: "medium" },
+  { id: "high", label: "High", weight: "high" },
+  { id: "xhigh", label: "Extra high", weight: "max" },
+  { id: "max", label: "Max", weight: "max" },
+];
 export const OPENCODE_NOTE ="Answers with the models OpenCode offers on this computer: its free ones without an account, and more once you connect a provider in OpenCode.";
 
 /** Open Sourcebook's own agent in OpenCode for a turn. */
@@ -61,6 +73,8 @@ export function openCodeAdapter(options: OpenCodeOptions = {}): AgentAdapter {
     // From its own install page.
     install: { command: "curl -fsSL https://opencode.ai/v2/install | bash", url: "https://opencode.ai/docs" },
     filesOnly: { note: OPENCODE_FILES },
+    // None by default: a variant only when one is picked, as not every model has one.
+    efforts: OPENCODE_EFFORTS,
     async info(): Promise<AgentInfo> {
       const bin = where();
       const version = await firstLine(bin, ["--version"]);
@@ -98,6 +112,12 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
   const promptFile = join(extraDir, "opensourcebook.md");
   const named = extra.model ?? (spec.model ? modelName(spec.model) : undefined);
   const turn = { ...spec, ...(named ? { model: named } : {}) };
+  // An effort is a variant of a model, so it needs one named.
+  if (spec.effort && !named) {
+    rmSync(extraDir, { recursive: true, force: true });
+    const said = `OpenCode takes the "${spec.effort}" effort only with a model picked: pick one of its models, or no effort.`;
+    return { done: Promise.resolve({ ok: false, problem: "error", said, detail: said }), kill: () => undefined };
+  }
   let spawned: ReturnType<typeof run>;
   const seen: OpenCodeFacts = {};
   try {
@@ -138,9 +158,13 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
   };
 }
 
-/** The command line for one turn. The prompt goes on stdin; the settings go in through the environment (`openCodeEnv`). */
+/**
+ * The command line for one turn. The prompt goes on stdin; the settings go in through the environment (`openCodeEnv`).
+ * The effort goes on the model as its variant (`provider/model#variant`).
+ */
 export function openCodeArgs(spec: TurnSpec): string[] {
-  return ["run", "--standalone", "--format", "json", "--agent", AGENT, "--archived", ...(spec.model ? ["-m", modelName(spec.model)] : [])];
+  const model = spec.model ? `${modelName(spec.model)}${spec.effort ? `#${spec.effort}` : ""}` : undefined;
+  return ["run", "--standalone", "--format", "json", "--agent", AGENT, "--archived", ...(model ? ["-m", model] : [])];
 }
 
 /**
@@ -255,11 +279,22 @@ export function readOpenCodeLine(line: string, seen: OpenCodeFacts): void {
     const error = (event.error ?? {}) as Record<string, unknown>;
     const kind = typeof error.type === "string" ? error.type : "";
     seen.error = `${kind}: ${typeof error.message === "string" ? error.message : "error"}`;
-    if (typeof error.message === "string" && error.message.trim()) seen.errorMessage = error.message;
+    if (typeof error.message === "string" && error.message.trim()) seen.errorMessage = variantUnavailable(error.message) ?? error.message;
     const status = typeof error.status === "number" ? error.status : undefined;
     if (status === 429 || /limit/i.test(kind)) seen.errorProblem = "agentLimit";
     else if (status === 401 || status === 403 || /auth/i.test(kind)) seen.errorProblem = "agentSignedOut";
   }
+}
+
+/**
+ * OpenCode's words when the model has no such variant (`Variant unavailable for provider/model: variant`), said
+ * plainly with the effort and the model; undefined for any other message.
+ */
+export function variantUnavailable(message: string): string | undefined {
+  const found = /Variant unavailable for ([^\s/]+)\/(\S+): (\S+)/.exec(message);
+  if (!found) return undefined;
+  const [, provider, model, variant] = found;
+  return `OpenCode's model ${model} (${provider}) has no "${variant}" effort. Pick another effort for it, or no effort.`;
 }
 
 export function classifyOpenCode(said: string): Problem {

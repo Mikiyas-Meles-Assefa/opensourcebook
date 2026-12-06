@@ -4,6 +4,10 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 The lines are kept under the day they landed and are never reordered, because an update compares them. Each version's notes, grouped and in short, are in [`docs/RELEASES.md`](docs/RELEASES.md): **0.3.0** (2026-12-01) is everything from 2026-12-01 down to the 0.2.0 lines of 2026-11-28.
 
+## 2026-12-06
+
+- The effort you pick for OpenCode now reaches it, as the model's own variant. A model without that effort stops and says which effort and which model, so you can pick another.
+
 ## 2026-12-05
 
 - Every word the app shows is now in one file, so the app can be translated: a new language is a copy of that file with the words translated (docs/TRANSLATING.md says how). Once there is more than one language, Settings › Appearance has a Language list to pick from.
