@@ -37,4 +37,17 @@ describe("strings", () => {
       }
     }
   });
+
+  it("offers Brazilian Portuguese, with only keys English has", () => {
+    expect(pickLanguage(null, ["pt-BR"])).toBe("pt-BR");
+    const pt = LANGUAGES["pt-BR"]!.strings as Record<string, Record<string, string>>;
+    for (const [section, words] of Object.entries(pt)) {
+      for (const [name, value] of Object.entries(words)) {
+        expect((en as Record<string, Record<string, string>>)[section]?.[name], `${section}.${name}`).toBeTypeOf("string");
+        expect(value.length, `${section}.${name}`).toBeGreaterThan(0);
+        const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+        expect(holes(value), `${section}.${name}`).toBe(holes((en as Record<string, Record<string, string>>)[section]![name]!));
+      }
+    }
+  });
 });

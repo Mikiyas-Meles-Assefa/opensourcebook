@@ -16,8 +16,14 @@ describe("LanguageChoice", () => {
   });
 
   it("is not shown while English is the only language", () => {
-    const { container } = render(<LanguageChoice />);
-    expect(container).toBeEmptyDOMElement();
+    const others = Object.entries(LANGUAGES).filter(([code]) => code !== "en");
+    for (const [code] of others) delete LANGUAGES[code];
+    try {
+      const { container } = render(<LanguageChoice />);
+      expect(container).toBeEmptyDOMElement();
+    } finally {
+      for (const [code, one] of others) LANGUAGES[code] = one;
+    }
   });
 
   it("lists every language by its own name and switches at once", async () => {
