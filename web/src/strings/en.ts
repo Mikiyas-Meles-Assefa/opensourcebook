@@ -1590,6 +1590,7 @@ export const en = {
     skip: "Don't add",
     skipped: "Not added",
     littleText: "Only a little text could be read from this page. It may be built by scripts.",
+    redditTitleOnly: "Reddit only lets us read the title of this post. Paste the post's text instead to use all of it.",
   },
   // "What can I add?": what sources can be, under the drop area
   canAdd: {

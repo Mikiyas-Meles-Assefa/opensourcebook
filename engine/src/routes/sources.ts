@@ -12,6 +12,7 @@
  *
  * `extraction.littleText` is true when only a little text could be read from
  * a link (a page built by scripts, most often), so the adder can say so.
+ * `extraction.titleOnly` is true when Reddit gave only a post's title.
  *
  * Without `projectId` the source sits in the Inbox; an archived project
  * takes none (409 project_archived). Extraction runs in the
@@ -36,6 +37,7 @@ import type { SourceEnvelope, SourceKind } from "../types/source";
 import type { EngineDeps } from "../wiring";
 import { LITTLE_TEXT } from "../extract/web";
 import { NEEDS_A_BROWSER } from "../extract/ladders/web";
+import { REDDIT_TITLE_ONLY } from "../extract/ladders/social";
 import { FieldError, clearableText, readFields } from "./fields";
 
 const MAX_TITLE = 200;
@@ -220,7 +222,7 @@ export async function listedSourceView(deps: EngineDeps, source: Source): Promis
 
 interface SourceView {
   source: Source;
-  extraction: Omit<SourceExtraction, "envelope"> & { title?: string; text?: string; limitations?: string[]; littleText?: true } & Pick<SourceEnvelope, "files" | "assets">;
+  extraction: Omit<SourceExtraction, "envelope"> & { title?: string; text?: string; limitations?: string[]; littleText?: true; titleOnly?: true } & Pick<SourceEnvelope, "files" | "assets">;
   chunkCount: number;
 }
 
@@ -237,6 +239,7 @@ async function sourceView(deps: EngineDeps, source: Source): Promise<SourceView>
       ...(envelope?.title ? { title: envelope.title } : {}),
       ...(envelope ? { text: envelope.text, limitations: envelope.limitations } : {}),
       ...(envelope && readLittle(envelope) ? { littleText: true as const } : {}),
+      ...(envelope?.limitations.includes(REDDIT_TITLE_ONLY) ? { titleOnly: true as const } : {}),
     },
     chunkCount: chunks.length,
   };

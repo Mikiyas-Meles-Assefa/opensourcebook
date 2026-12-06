@@ -121,6 +121,6 @@ export async function addEntry(
 /** How an added source stands: read, being read, or not readable. */
 export function readStatus(a: SourceDetail): EntryStatus {
   if (a.extraction.status === "failed") return { state: "failed", text: t("addQueue.unreadable") };
-  if (a.extraction.status === "ready") return { state: "done", text: t("addQueue.read"), ...(a.extraction.littleText ? { note: t("addQueue.littleText") } : {}) };
+  if (a.extraction.status === "ready") return { state: "done", text: t("addQueue.read"), ...(a.extraction.titleOnly ? { note: t("addQueue.redditTitleOnly") } : a.extraction.littleText ? { note: t("addQueue.littleText") } : {}) };
   return { state: "reading", text: t("addQueue.reading") };
 }

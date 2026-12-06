@@ -3,6 +3,7 @@
  * added, by its status code alone; a working page never is. Adding it again with `useAnyway` saves it. A link
  * from which only a little text could be read says so when it is added.
  */
+import { REDDIT_TITLE_ONLY } from "../src/extract/ladders/social";
 import { describe, expect, it } from "vitest";
 import { handleRequest } from "../src/index";
 import { SourceExtractor } from "../src/extract";
@@ -111,5 +112,14 @@ describe("POST /v1/sources with a link", () => {
       const body = await bodyOf(await handleRequest(add({ url }), engine.deps));
       expect(body.extraction).toMatchObject({ status: "ready", littleText: true });
     }
+  });
+
+  it("says when Reddit gave only the title of a post", async () => {
+    const extractor = new StatusExtractor({}, {
+      "https://www.reddit.com/r/test/comments/abc/a_post/": { accessLevel: "metadata", limitations: [REDDIT_TITLE_ONLY] },
+    });
+    const engine = createTestEngine({ extractor });
+    const body = await bodyOf(await handleRequest(add({ url: "https://www.reddit.com/r/test/comments/abc/a_post/" }), engine.deps));
+    expect(body.extraction).toMatchObject({ status: "ready", titleOnly: true });
   });
 });

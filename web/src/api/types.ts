@@ -214,6 +214,7 @@ export interface SourceExtraction {
   limitations?: string[];
   /** Only a little text could be read from this link (a page built by scripts, most often). */
   littleText?: boolean;
+  titleOnly?: boolean;
   /** Real files the engine kept for a source read from a link; absent from an engine that keeps none. */
   files?: SourceFile[];
   /** Pictures, sounds and videos kept from the source (a podcast episode's audio); absent when none were. */
