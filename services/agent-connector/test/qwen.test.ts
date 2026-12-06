@@ -183,7 +183,8 @@ test("its environment never decides about the sandbox in place of the turn", () 
   assert.deepEqual(qwenLockEnv({ runtime: "/o/runtime", tmp: "/o/tmp" }), { SEATBELT_PROFILE: QWEN_LOCK_PROFILE, QWEN_RUNTIME_DIR: "/o/runtime", TMPDIR: "/o/tmp/", TMP: "/o/tmp", TEMP: "/o/tmp" });
 });
 
-test("its sandbox profile: the folder to write, what is named beside it and its own folder to read, the rest of the home folder shut", () => {
+// A macOS sandbox profile, of macOS paths: not built on Windows.
+test("its sandbox profile: the folder to write, what is named beside it and its own folder to read, the rest of the home folder shut", { skip: process.platform === "win32" }, () => {
   const profile = qwenLockProfile({ bin: "/opt/qwen/bin/qwen", cwd: "/osb-test/p/osb/job/work", own: "/t/own", home: "/osb-test/p", connectorPort: 8650, env: { PATH: "/usr/bin" }, reach: { write: ["/osb-test/p/osb/job/work"], folders: ["/osb-test/p/osb/job/sources"], files: ["/osb-test/p/osb/job/README.md"] } });
   // A home folder that is not there, so it is named as given (/home is another path on a Mac).
   const lines = profile.split("\n");
