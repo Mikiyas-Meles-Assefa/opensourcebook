@@ -157,7 +157,7 @@ export function workspaceAccess(agent: AgentAdapter, box: Box | undefined, off =
   // What is named beside the folder is opened read only only where the box holds it (`FilesOnly.reads`).
   if (box && agent.boxing && !unready) return { access: "full", note: agent.boxing.note, reads: true };
   const why = unready ? { unavailable: unready } : {};
-  return agent.filesOnly ? { access: "files", note: agent.filesOnly.note, ...why, ...(box && agent.filesOnly.reads ? { reads: true } : {}) } : why;
+  return agent.filesOnly ? { access: "files", note: agent.filesOnly.note, ...why, ...((box && agent.filesOnly.reads) || agent.filesOnly.ownReads ? { reads: true } : {}) } : why;
 }
 
 /** When the caller does not say how long a turn may run. */
