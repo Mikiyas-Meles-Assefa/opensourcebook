@@ -51,6 +51,9 @@ export interface SceneDraft {
   source?: string;
   /** The source builds on the scene's current timing. */
   built: boolean;
+  /** Its source is as written, but what it was built on has changed since (an earlier scene, the style): the engine
+   * builds it again itself, at the next render, finish or look. Only set while `built` is false. */
+  stale?: boolean;
   /** Stills were looked at since the source last changed. */
   looked: boolean;
   /** What the last build measured that a viewer would notice (a subset of open). */
@@ -309,7 +312,7 @@ const aboutVideo: Tool = {
         restyled = Object.keys(ctx.draft.scenes).length > 0;
         script.style = style;
         ctx.draft.style = style;
-        for (const d of Object.values(ctx.draft.scenes)) Object.assign(d, { built: false, looked: false, serious: [] });
+        for (const d of Object.values(ctx.draft.scenes)) Object.assign(d, { built: false, looked: false, serious: [] }, d.source ? { stale: true } : {});
       } else script.style = style;
     }
     delete ctx.draft.finished;
@@ -339,7 +342,7 @@ const aboutVideo: Tool = {
         `The video: "${script.title}"${script.idea ? `, ${script.idea}` : ", no idea said yet"}. Style: ${now}${ctx.request.style === "auto" ? (script.style ? " (your pick)" : " (none picked yet, so the first style)") : " (set by the request)"}.${leansText(theme)}`,
         ...(worldLine ? [`Configured ${worldLine}`] : []),
         ...(ideaDesign && preBeat ? [`Enabled capabilities: ${MOTION_FEATURE_NAMES.filter((name) => featureEnabled(name)).join(", ") || "none"}. World settings describe the style; only enabled capabilities apply.`] : []),
-        ...(restyled ? ["The style changed, so every beat with a picture is built again the next time you write it (write_beat with its beat id rebuilds it as it is)."] : []),
+        ...(restyled ? ["The style changed, so every beat with a picture is built again in it when the video renders, with nothing to send; write_beat with a beat's id builds that one now and shows it."] : []),
         ...(ctx.draft.designPlan ? [`Design plan: ${ctx.draft.designPlan}`] : []),
         ...(ctx.draft.short ? [`Shorter because: ${ctx.draft.short}`] : []),
         ...(craftPointer ? [craftPointer] : []),
@@ -505,28 +508,8 @@ const writeBeat: Tool = {
       }
       d.looked = false;
       const built = await buildScene(sceneContext(ctx, beatId)!, source, join(ctx.folder, "build"));
-      d.built = built.ok;
-      d.open = built.ok ? built.warnings : [];
-      d.serious = built.serious;
-      const prevHandoff = JSON.stringify(d.handoff ?? null);
-      if (built.ok) d.handoff = built.handoff;
-      else delete d.handoff;
-      const handoffNotes: string[] = [];
-      if (featureEnabled("continuity") && JSON.stringify(d.handoff ?? null) !== prevHandoff) {
-        const pos = script.scenes.findIndex((s) => s.id === beatId);
-        const continuousBoard = Boolean(d.handoff?.board);
-        if (pos >= 0) {
-          const affected: string[] = [];
-          for (const later of script.scenes.slice(pos + 1)) {
-            const ld = ctx.draft.scenes[later.id];
-            if (ld?.source && (continuousBoard || /\bcarry\b/i.test(ld.source))) {
-              ld.built = false;
-              affected.push(later.id);
-            }
-          }
-          if (affected.length) handoffNotes.push(`Downstream beat${affected.length === 1 ? "" : "s"} (${affected.join(", ")}) should be rebuilt with write_beat to pick up the updated handoff.`);
-        }
-      }
+      const affected = takeBuild(ctx, beatId, built);
+      const handoffNotes = affected.length ? [`${affected.join(", ")} come${affected.length === 1 ? "s" : ""} after ${beatId} and ${affected.length === 1 ? "is" : "are"} built again on it when the video renders, with nothing to send; a beat that then fails to build is named with its reason.`] : [];
       ctx.save();
       const took = depicted.taken.length ? `Kept the depictions of ${depicted.taken.join(", ")}.` : "";
       const wrong = depicted.problems.length ? [`These depictions were not kept; fix them and send them again:`, ...depicted.problems.map((p) => `- ${p}`)] : [];
@@ -628,6 +611,69 @@ function namedFirst(id: string, scene: Scene, timing: SceneTiming, theme?: Theme
   return observe(facts, heard).observations.filter((o) => o.kind === "named-first").map((o) => o.text);
 }
 
+/**
+ * Keeps what a build of a beat found. When what the beat leaves for the next one changed, the later beats built on it
+ * are out of date though their sources are as written: they are marked stale, for the engine to build again itself
+ * (`rebuildStale`), and their ids come back.
+ */
+function takeBuild(ctx: ToolContext, beatId: string, built: Awaited<ReturnType<typeof buildScene>>): string[] {
+  const d = ctx.draft.scenes[beatId]!;
+  d.built = built.ok;
+  delete d.stale;
+  d.open = built.ok ? built.warnings : [];
+  d.serious = built.serious;
+  const before = JSON.stringify(d.handoff ?? null);
+  if (built.ok) d.handoff = built.handoff;
+  else delete d.handoff;
+  if (!featureEnabled("continuity") || JSON.stringify(d.handoff ?? null) === before) return [];
+  const scenes = ctx.draft.script!.scenes;
+  const pos = scenes.findIndex((s) => s.id === beatId);
+  if (pos < 0) return [];
+  const oneBoard = Boolean(d.handoff?.board);
+  const affected: string[] = [];
+  for (const later of scenes.slice(pos + 1)) {
+    const ld = ctx.draft.scenes[later.id];
+    if (!ld?.source || !(oneBoard || /\bcarry\b/i.test(ld.source))) continue;
+    // A beat that did not build on its own account stays the writer's to fix.
+    if (!ld.built && !ld.stale) continue;
+    Object.assign(ld, { built: false, stale: true });
+    affected.push(later.id);
+  }
+  return affected;
+}
+
+/**
+ * Builds again, in order, every beat marked stale: its source is as written, and only what came before it changed. A
+ * beat that builds is as good as written; one that does not comes back with its problems, and is then the writer's.
+ */
+export async function rebuildStale(ctx: ToolContext): Promise<Record<string, string[]>> {
+  const broken: Record<string, string[]> = {};
+  for (const s of ctx.draft.script?.scenes ?? []) {
+    const d = ctx.draft.scenes[s.id];
+    if (!d?.stale || !d.source) continue;
+    const c = sceneContext(ctx, s.id);
+    if (!c) continue;
+    ctx.step(`Drawing scene ${stepNumber(ctx.draft, s.id)} again`);
+    const built = await buildScene(c, d.source, join(ctx.folder, "build"));
+    takeBuild(ctx, s.id, built);
+    if (built.ok) continue;
+    // The beats after a broken one wait, still stale, for it to be fixed: built on nothing, they would fail for no reason of their own.
+    broken[s.id] = built.problems;
+    break;
+  }
+  if (ctx.draft.script) ctx.save();
+  return broken;
+}
+
+/** Why the writing cannot go on to a render or an end: `unfinished`, after the engine has built the stale beats again itself. */
+async function notReady(ctx: ToolContext): Promise<string[]> {
+  const broken = await rebuildStale(ctx);
+  return unfinished(ctx.draft).map((line) => {
+    const id = Object.keys(broken).find((b) => line.startsWith(`${b}'s picture`));
+    return id ? `${id}'s picture no longer builds on what now comes before it. Its source is as you wrote it; fix it with write_beat:\n${broken[id]!.slice(0, 8).map((p) => `  - ${p}`).join("\n")}` : line;
+  });
+}
+
 /** The whole video so far in a line: its beats, and its spoken length against the length asked for. */
 function videoSoFar(ctx: ToolContext): string {
   const script = ctx.draft.script!;
@@ -637,7 +683,7 @@ function videoSoFar(ctx: ToolContext): string {
   const state = (id: string) => {
     const d = ctx.draft.scenes[id];
     if (!d?.source) return " (no picture)";
-    if (!d.built) return " (does not build)";
+    if (!d.built) return d.stale ? " (built again when the video renders)" : " (does not build)";
     const facts = [d.serious?.length ? `${d.serious.length} measured that a viewer would notice` : "", d.looked ? "" : "not looked at"].filter(Boolean);
     return facts.length ? ` (${facts.join(", ")})` : "";
   };
@@ -677,9 +723,11 @@ const look: Tool = {
     const c = sceneContext(ctx, id);
     const d = ctx.draft.scenes[id];
     if (!c || !d?.source) return fail(`Write ${id || "the beat"}'s picture first (write_beat with source).`);
-    if (!d.built) return fail(`${id}'s picture does not build yet; fix it with write_beat first.`);
+    if (!d.built && !d.stale) return fail(`${id}'s picture does not build yet; fix it with write_beat first.`);
     ctx.step(`Checking scene ${stepNumber(ctx.draft, id)}`);
     const built = await buildScene(c, d.source, join(ctx.folder, "build"));
+    // A stale beat is built again here as it would be at the render.
+    if (d.stale) takeBuild(ctx, id, built);
     if (!built.ok || !built.scene) return fail(`${id} no longer builds:\n- ${built.problems.join("\n- ")}`);
     d.open = built.warnings;
     d.serious = built.serious;
@@ -766,10 +814,10 @@ function aboutCut(ctx: ToolContext, cut: Cut): string {
 const render: Tool = {
   name: "render",
   description:
-    "Make the real video, as the person will get it: the voice for every beat (spoken again where it changed), every scene built on its real word times, the music and effects, captions and the end card, mixed and rendered to the mp4. When it finishes within about 80 seconds, the answer carries phone-size frames of the cut and the top viewer-report findings; if it takes longer, it continues in the background while you keep working and watch or viewer_report waits for it. A beat that no longer builds on the real times is named with its problems, and no video is made.",
+    "Make the real video, as the person will get it: the voice for every beat (spoken again where it changed), every scene built on its real word times (a beat left out of date by a change to an earlier beat or to the style is built again here by itself, with nothing to send), the music and effects, captions and the end card, mixed and rendered to the mp4. When it finishes within about 80 seconds, the answer carries phone-size frames of the cut and the top viewer-report findings; if it takes longer, it continues in the background while you keep working and watch or viewer_report waits for it. A beat that no longer builds on the real times is named with its problems, and no video is made.",
   inputSchema: { type: "object", properties: {} },
   async run(_input, ctx) {
-    const why = unfinished(ctx.draft);
+    const why = await notReady(ctx);
     if (why.length) return fail(`Not yet:\n- ${why.join("\n- ")}`);
     if (ctx.draft.voiceDown) return fail(voiceOut(ctx));
     const running = renders.get(ctx.folder);
@@ -1037,7 +1085,7 @@ const finish: Tool = {
   inputSchema: { type: "object", properties: { note: { type: "string", description: "Anything the person should know, in one or two sentences." } } },
   async run(input, ctx) {
     // What Open Sourcebook would hold against the video at the end is said here, while the agent can still fix it.
-    const why = [...unfinished(ctx.draft), ...(ctx.draft.script && !ctx.draft.script.idea.trim() ? ["the video has no idea yet: say in a sentence what the viewer understands by the end, with about_video (idea)."] : [])];
+    const why = [...(await notReady(ctx)), ...(ctx.draft.script && !ctx.draft.script.idea.trim() ? ["the video has no idea yet: say in a sentence what the viewer understands by the end, with about_video (idea)."] : [])];
     if (why.length) return fail(`Not yet:\n- ${why.join("\n- ")}`);
     await settled(ctx.folder, 75_000);
     // Once a video, and only when Open Sourcebook's own record shows a step skipped: the facts, phone frames and findings if a cut exists, and the video not yet handed over.
@@ -1182,13 +1230,15 @@ async function reviewSheets(ctx: ToolContext, ids: string[]): Promise<string[]> 
   return sheets;
 }
 
-/** Why the writing cannot end yet: a scene with no source, or one the engine cannot build. Empty when it can. */
+/** Why the writing cannot end yet: a scene with no source, or one the engine cannot build. Empty when it can. A stale
+ * scene is not held against it: its source is as written, and the engine builds it again itself (`rebuildStale`, and
+ * the final build before the video is made). */
 export function unfinished(draft: Draft): string[] {
   if (!draft.script?.scenes.length) return ["there is no beat yet (write_beat)."];
   return draft.script.scenes.flatMap((s) => {
     const d = draft.scenes[s.id];
     if (!d?.source) return [`${s.id} has no picture (write_beat with source).`];
-    if (!d.built) return [`${s.id}'s picture does not build (write_beat).`];
+    if (!d.built && !d.stale) return [`${s.id}'s picture does not build (write_beat).`];
     return [];
   });
 }
