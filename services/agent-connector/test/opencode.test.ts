@@ -228,7 +228,7 @@ test("a files-only folder: its file tools allowed, every path outside the folder
   const work = "/Users/ann/opensourcebook/.data/v1/work";
   const config = openCodeConfig({ ...base, cwd: work, workspace: { access: "files", connectorPort: 8650 } }, "/tmp/x/opensourcebook.md", { XDG_DATA_HOME: "/Users/ann/.local/share" }) as any;
   const rules = config.agents.opensourcebook.permissions;
-  const kept = "/Users/ann/.local/share/opencode/tool-output";
+  const kept = join("/Users/ann/.local/share", "opencode", "tool-output");
   // The last rule that matches wins.
   assert.deepEqual(rules, [
     { action: "*", resource: "*", effect: "deny" },
@@ -282,7 +282,7 @@ test("a full folder's rules: its files, shell and web allowed, sub-agents not, a
   // The last rule that matches wins: every path outside refused, then these opened.
   const outside = rules.filter((r) => r.action === "external_directory");
   assert.deepEqual(outside[0], { action: "external_directory", resource: "*", effect: "deny" });
-  const kept = "/Users/ann/.local/share/opencode/tool-output";
+  const kept = join("/Users/ann/.local/share", "opencode", "tool-output");
   // A single file can't be named to its rules, so the folder that holds it is, and the sandbox opens the file alone.
   const opened = [work, kept, "/private/tmp/t1", `${job}/sources`, job, "/Users/ann/Papers"];
   assert.deepEqual(outside.slice(1).map((r) => r.resource), opened.flatMap((path) => [path, `${path}/*`]));
@@ -295,20 +295,20 @@ test("a full folder's rules: its files, shell and web allowed, sub-agents not, a
 
 test("the sandbox around a full folder: writes in the folder, its temporary folder and OpenCode's own files, reads of its settings and what is named beside it, one more port", () => {
   const home = "/Users/ann";
-  assert.deepEqual(openCodePaths({}, home), { config: `${home}/.config/opencode`, data: `${home}/.local/share/opencode`, cache: `${home}/.cache/opencode`, state: `${home}/.local/state/opencode`, toolOutput: `${home}/.local/share/opencode/tool-output` });
+  assert.deepEqual(openCodePaths({}, home), { config: join(home, ".config", "opencode"), data: join(home, ".local", "share", "opencode"), cache: join(home, ".cache", "opencode"), state: join(home, ".local", "state", "opencode"), toolOutput: join(home, ".local", "share", "opencode", "tool-output") });
   // A key's turns keep OpenCode's files in a folder of Open Sourcebook's own.
-  assert.equal(openCodePaths({ XDG_DATA_HOME: "/k/home/data", XDG_CONFIG_HOME: "/k/home/config" }, home).toolOutput, "/k/home/data/opencode/tool-output");
-  assert.equal(openCodePaths({ XDG_CONFIG_HOME: "/k/home/config" }, home).config, "/k/home/config/opencode");
+  assert.equal(openCodePaths({ XDG_DATA_HOME: "/k/home/data", XDG_CONFIG_HOME: "/k/home/config" }, home).toolOutput, join("/k/home/data", "opencode", "tool-output"));
+  assert.equal(openCodePaths({ XDG_CONFIG_HOME: "/k/home/config" }, home).config, join("/k/home/config", "opencode"));
   const work = `${home}/opensourcebook/.data/v1/work`;
   const reach = { write: [work], folders: [`${home}/opensourcebook/.data/v1/sources`], files: [`${home}/Papers/a.pdf`] };
   const spec = openCodeBoxSpec("/opt/homebrew/bin/opencode", { ...base, cwd: work, images: [{ path: "/private/var/folders/x/image-1.png", mediaType: "image/png" }], workspace: { access: "full", own: true, connectorPort: 8650, reach } }, "/private/tmp/t1", { PATH: "/usr/bin" }, home, ["/k/opencode"]);
   assert.equal(spec.workspace, work);
   assert.equal(spec.tmp, "/private/tmp/t1");
   assert.equal(spec.connectorPort, 8650);
-  assert.deepEqual(spec.write, [`${home}/.local/share/opencode`, `${home}/.cache/opencode`, `${home}/.local/state/opencode`]);
-  for (const path of [`${home}/.config/opencode`, ...reach.folders, ...reach.files, "/private/var/folders/x/image-1.png", "/k/opencode"]) assert.ok(spec.read.includes(path), path);
+  assert.deepEqual(spec.write, [join(home, ".local", "share", "opencode"), join(home, ".cache", "opencode"), join(home, ".local", "state", "opencode")]);
+  for (const path of [join(home, ".config", "opencode"), ...reach.folders, ...reach.files, "/private/var/folders/x/image-1.png", "/k/opencode"]) assert.ok(spec.read.includes(path), path);
   assert.equal(spec.own, undefined, "the keychains stay shut");
-  assert.ok(![...spec.read, ...spec.write].some((path) => path === home || path === `${home}/.config` || path === `${home}/.local`), "never the home folder or a whole settings folder");
+  assert.ok(![...spec.read, ...spec.write].some((path) => path === home || path === join(home, ".config") || path === join(home, ".local")), "never the home folder or a whole settings folder");
   // The box's own rules, then the one port of OpenCode's own server for the turn.
   const box: Box = { kind: "seatbelt", wrap: (bin, args) => ({ bin: "/usr/bin/sandbox-exec", args: ["-p", "(version 1)", bin, ...args] }) };
   const command = lockedCommand(box, "opencode", ["serve"], spec, 50123);
