@@ -110,7 +110,7 @@ test("a turn: Open Sourcebook's instructions and the prompt on stdin, its settin
 });
 
 test("its turns' own folders are in the connector's own folder in the home, never a temporary one its sandbox can write", () => {
-  assert.equal(cursorHome("/Users/ann"), "/Users/ann/.opensourcebook-agent-connector/cursor");
+  assert.equal(cursorHome("/Users/ann"), join("/Users/ann", ".opensourcebook-agent-connector", "cursor"));
 });
 
 test("a turn's end: out of usage, signed out, missing, or another error in its own words", async () => {
@@ -204,7 +204,7 @@ test("pictures go with the prompt, a session is kept in the connector's folder a
   assert.deepEqual(cursorArgs({ ...base, images: [{ path: "/i/a.png", mediaType: "image/png" }, { path: "/i/b.jpg", mediaType: "image/jpeg" }] }, "/p").filter((a, i, all) => a === "--image" || all[i - 1] === "--image"), ["--image", "/i/a.png", "--image", "/i/b.jpg"]);
   assert.deepEqual(cursorArgs({ ...base, session: { resume: sid } }, "/p").slice(-2), ["--resume", sid]);
   assert.equal(cursorSession("/h", "../../etc"), undefined);
-  assert.equal(cursorSession("/h", sid), `/h/sessions/${sid}`);
+  assert.equal(cursorSession("/h", sid), join("/h", "sessions", sid));
   const home = mkdtempSync(join(tmpdir(), "opensourcebook-cursor-home-"));
   const dir = mkdtempSync(join(tmpdir(), "opensourcebook-cursor-cli-"));
   // A stand-in that keeps its chats in the settings folder it is given, the way it does, and prints a turn.
