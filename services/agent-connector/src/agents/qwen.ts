@@ -92,6 +92,7 @@ export const QWEN_OWN_TOOLS = [
 export const QWEN_WORK_TOOLS = ["run_shell_command", "read_file", "write_file", "edit", "glob", "grep_search", "list_directory", "web_fetch", "web_search", "todo_write"];
 
 export const QWEN_OWN = "Works in each piece of work's own folder with its own shell, files and web, on the provider Qwen Code is set up with, held to that folder by Qwen Code's own sandbox.";
+export const QWEN_OPEN = "Works in each piece of work's own folder with its own shell, files and web, on the provider Qwen Code is set up with, with nothing holding it to that folder: you turned this on.";
 export const QWEN_NO_LOCK = "Qwen Code's own tools in a workspace need its sandbox on a Mac; here it works with Open Sourcebook's tools only.";
 export const QWEN_LOCK_BROKE = "Qwen Code did not say it had started inside its sandbox, so the turn was stopped before it could use its own tools.";
 
@@ -140,6 +141,8 @@ export function qwenAdapter(options: QwenOptions = {}): AgentAdapter {
     ],
     // Its own sandbox, on a Mac: no key and no box.
     ...(lockHere ? { ownLock: { note: QWEN_OWN } } : {}),
+    // Where its sandbox can't hold it, everything only when the person turns it on, with nothing holding it.
+    open: { note: QWEN_OPEN },
     // Its models are the provider's the person set up, so none is listed: its own default is used.
     async info(): Promise<AgentInfo> {
       const version = await firstLine(where(), ["--version"]);
@@ -149,8 +152,9 @@ export function qwenAdapter(options: QwenOptions = {}): AgentAdapter {
     run(spec: TurnSpec): RunningTurn {
       const bin = where();
       const locked = spec.workspace?.access === "full" && !!spec.workspace.own;
-      // Its own tools only inside its own sandbox: a workspace it can't be held in is refused, never run loose.
-      if (spec.workspace && !(locked && lockHere)) return { done: Promise.resolve({ ok: false, problem: "error", detail: QWEN_NO_LOCK }), kill: () => undefined };
+      // Its own tools only inside its own sandbox, or where the person turned its switch on: a workspace it can't be held
+      // in is otherwise refused, never run loose.
+      if (spec.workspace && !(locked && lockHere) && spec.workspace.access !== "open") return { done: Promise.resolve({ ok: false, problem: "error", detail: QWEN_NO_LOCK }), kill: () => undefined };
       const own = realpathSync(mkdtempSync(join(tmpdir(), "opensourcebook-qwen-")));
       const files = { mcp: join(own, "mcp.json"), systemPrompt: join(own, "system.md") };
       writeFileSync(files.mcp, JSON.stringify(qwenMcpConfig(spec), null, 2), { mode: 0o600 });
@@ -240,12 +244,14 @@ export function qwenAdapter(options: QwenOptions = {}): AgentAdapter {
  */
 export function qwenArgs(spec: Pick<TurnSpec, "mcp" | "model" | "workspace" | "keepAgentPrompt" | "systemPrompt">, mcpConfig: string): string[] {
   const locked = spec.workspace?.access === "full" && !!spec.workspace.own;
+  // Open (the person's switch): the same tools, approved, with no sandbox around them.
+  const open = spec.workspace?.access === "open";
   return [
     "--output-format",
     "stream-json",
     "--safe-mode",
     "--approval-mode",
-    locked ? "yolo" : "default",
+    locked || open ? "yolo" : "default",
     "--chat-recording",
     "false",
     ...(locked ? ["--sandbox", "sandbox-exec"] : []),
@@ -254,7 +260,7 @@ export function qwenArgs(spec: Pick<TurnSpec, "mcp" | "model" | "workspace" | "k
     "--allowed-mcp-server-names",
     spec.mcp.name,
     "--exclude-tools",
-    (locked ? QWEN_OWN_TOOLS.filter((tool) => !QWEN_WORK_TOOLS.includes(tool)) : QWEN_OWN_TOOLS).join(","),
+    (locked || open ? QWEN_OWN_TOOLS.filter((tool) => !QWEN_WORK_TOOLS.includes(tool)) : QWEN_OWN_TOOLS).join(","),
     ...(spec.keepAgentPrompt ? ["--append-system-prompt", spec.systemPrompt] : []),
     ...(spec.model ? ["--model", spec.model] : []),
   ];

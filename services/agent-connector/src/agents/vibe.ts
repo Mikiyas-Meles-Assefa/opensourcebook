@@ -40,6 +40,12 @@
  * provider takes pictures in tool answers (seen with a stand-in provider set to; not seen on Mistral's own).
  * All of this was tried with Vibe 3.2.1 against a stand-in model, not in a turn on a real Mistral model.
  *
+ * Open, when the person turned on its switch (nothing can hold Vibe, so the switch is its only way to its shell): the
+ * same folder, settings and instructions, with its shell, its file tools and its web on and every call approved
+ * (`--approval-policy auto-approve`). Nothing holds it to the folder then: its commands run anywhere as the person. Its
+ * path rule asks instead of refusing (`outside_workdir = "ask"`), which the policy approves, so it can open the sources
+ * beside the folder too. Sub-agents, its own skills and questions stay off, as in every turn.
+ *
  * What the run ended with (its outcome, error, token use and cost) it writes to a folder of the turn's own
  * (`--output-dir`, `export.json`). A prompt that starts with `/` would be read as one of its commands, so such a prompt
  * is sent with a space before it. It has no command that says whether it is signed in, so that is left unsaid until a
@@ -63,6 +69,11 @@ export const VIBE_FILES = "Works in each piece of work's own folder with its fil
 
 /** Its file tools, on in a folder of its own. */
 export const VIBE_FILE_TOOLS = ["read_file", "write_file", "edit"];
+
+/** Its shell and the tools that go with it, on only in an open folder (the person's switch). */
+export const VIBE_SHELL_TOOLS = ["bash", "powershell", "git_bash", "grep", "todo"];
+
+export const VIBE_OPEN = "Works in each piece of work's own folder with its own shell, files and web, on your own Mistral sign-in, with nothing holding it to that folder: you turned this on.";
 
 /** Its web tools, on in a folder of its own. */
 export const VIBE_WEB_TOOLS = ["web_fetch", "web_search"];
@@ -110,7 +121,9 @@ export function vibeAdapter(options: VibeOptions = {}): AgentAdapter {
       { id: "max", label: "Max", weight: "max" },
     ],
     // Its own rule holds what is named beside the folder to reading, with or without the box.
-    filesOnly: { note: VIBE_FILES, ownReads: true },
+    filesOnly: { note: VIBE_FILES, ownReads: true, web: true },
+    // Nothing in Vibe holds its shell, so its shell is on only when the person says so, with nothing holding it.
+    open: { note: VIBE_OPEN },
     async info(): Promise<AgentInfo> {
       const version = await firstLine(where(), ["--version"]);
       if (version.missing || !version.text) return { installed: false };
@@ -120,7 +133,7 @@ export function vibeAdapter(options: VibeOptions = {}): AgentAdapter {
       const bin = where();
       let killed = false;
       let child: ReturnType<typeof run>["child"] | undefined;
-      if (spec.workspace && spec.workspace.access !== "files") return { done: Promise.resolve({ ok: false, problem: "error", detail: "it has nothing to hold its shell, so it works in a folder with its file tools and web, no shell" }), kill: () => undefined };
+      if (spec.workspace && spec.workspace.access === "full") return { done: Promise.resolve({ ok: false, problem: "error", detail: "it has nothing to hold its shell, so it works in a folder with its file tools and web, no shell, unless the person turned its switch on" }), kill: () => undefined };
       const done = (async (): Promise<TurnEnd> => {
         // Its approvals name each tool, so Open Sourcebook's are asked for first.
         const tools = await mcpToolNames(spec.mcp);
@@ -130,7 +143,7 @@ export function vibeAdapter(options: VibeOptions = {}): AgentAdapter {
         writeFileSync(files.systemPrompt, spec.systemPrompt, { mode: 0o600 });
         mkdirSync(files.out, { mode: 0o700 });
         // Its long answers land in a temporary folder of the turn's own, which `read_file` may open.
-        const held: VibeHeld = { tmp: join(own, "tmp"), files: !!spec.workspace, ...(spec.workspace?.reach ? { reach: spec.workspace.reach } : {}) };
+        const held: VibeHeld = { tmp: join(own, "tmp"), files: !!spec.workspace, ...(spec.workspace?.access === "open" ? { open: true } : {}), ...(spec.workspace?.reach ? { reach: spec.workspace.reach } : {}) };
         mkdirSync(held.tmp, { mode: 0o700 });
         const seen: VibeFacts = {};
         const spawned = run(bin, vibeArgs(spec, files, held), { cwd: spec.cwd, stdin: slashSafe(spec.prompt), env: vibeEnv(spec, tools, process.env, held), onLine: (line) => readVibeLine(line, seen, spec.workspace ? spec.onOwnTool : undefined) });
@@ -189,14 +202,15 @@ export function vibeArgs(spec: Pick<TurnSpec, "mcp" | "model" | "effort">, files
     "streaming",
     "--trust",
     "--approval-policy",
-    "ask",
+    // Open (the person's switch): every call approved. Otherwise anything not approved by name is asked, and refused.
+    held?.open ? "auto-approve" : "ask",
     "--system-prompt-file",
     files.systemPrompt,
     "--output-dir",
     files.out,
     "--enabled-tools",
     `${spec.mcp.name}_*`,
-    ...(held ? (held.files ? [...VIBE_FILE_TOOLS, ...VIBE_WEB_TOOLS] : ["read_file"]).flatMap((tool) => ["--enabled-tools", tool]) : []),
+    ...(held ? (held.files ? [...VIBE_FILE_TOOLS, ...VIBE_WEB_TOOLS, ...(held.open ? VIBE_SHELL_TOOLS : [])] : ["read_file"]).flatMap((tool) => ["--enabled-tools", tool]) : []),
     ...(spec.model ? ["--model", spec.model] : []),
     ...(spec.effort ? ["--thinking", spec.effort] : []),
   ];
@@ -220,14 +234,16 @@ export function vibeSettings(spec: Pick<TurnSpec, "mcp">, tools: readonly string
     // Held by its path rule (below): reading its own saved long answers in every turn, and its file tools in a folder.
     ...(held ? { read_file: { permission: "always", allowlist: vibeReads(held) } } : {}),
     ...(held?.files ? Object.fromEntries(["write_file", "edit", ...VIBE_WEB_TOOLS].map((tool) => [tool, { permission: "always" }])) : {}),
+    // Open: its shell and file tools anywhere, nothing holding them.
+    ...(held?.open ? Object.fromEntries(["read_file", ...VIBE_SHELL_TOOLS].map((tool) => [tool, { permission: "always" }])) : {}),
     ...Object.fromEntries(VIBE_RUNNER_TOOLS.map((tool) => [tool, { permission: "always" }])),
     ...Object.fromEntries(tools.map((tool) => [`${spec.mcp.name}_${tool}`, { permission: "always" }])),
   };
   return {
     VIBE_MCP_SERVERS: JSON.stringify([server]),
     VIBE_TOOLS: JSON.stringify(permissions),
-    // A file tool's call to a path outside the folder is refused, not asked about.
-    VIBE_OUTSIDE_WORKDIR: "deny",
+    // A file tool's call to a path outside the folder is refused, not asked about; open, it is asked, and approved.
+    VIBE_OUTSIDE_WORKDIR: held?.open ? "ask" : "deny",
     VIBE_ENABLED_SKILLS: "[]",
     // Its web tools come with its connectors; `--enabled-tools` keeps every other connector's tools off.
     VIBE_ENABLE_CONNECTORS: held?.files ? "true" : "false",
@@ -255,6 +271,8 @@ export interface VibeHeld {
   tmp: string;
   /** Its file tools on in the folder it runs in. */
   files: boolean;
+  /** Its shell too, and nothing holding it to the folder: the person's switch. */
+  open?: boolean;
   /** What it may read beside the folder. */
   reach?: Reach;
 }

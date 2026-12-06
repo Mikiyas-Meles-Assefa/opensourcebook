@@ -79,6 +79,7 @@ export interface CursorOptions {
 
 export const CURSOR_NOTE = "Answers with the Cursor account (or Cursor API key) Cursor's CLI agent is signed in with on this computer.";
 export const CURSOR_OWN = "Works in each piece of work's own folder with its own shell, files and web search, on what Cursor's agent signs in with, held to that folder by Cursor's own sandbox.";
+export const CURSOR_OPEN = "Works in each piece of work's own folder with its own shell, files and web search, on what Cursor's agent signs in with, with nothing holding it to that folder: you turned this on.";
 export const CURSOR_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on what Cursor's agent signs in with: no shell or web of its own.";
 
 /** Its tools in every turn, by the names of its own tool calls: calling one of Open Sourcebook's tools, and listing them. */
@@ -124,6 +125,8 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
     // Its own sandbox where it has one (tried on a Mac, not yet on Linux): its shell, files and web search on the person's own sign-in.
     ...(CURSOR_LOCK_PLATFORMS.includes(options.platform ?? process.platform) ? { ownLock: { note: CURSOR_OWN } } : {}),
     filesOnly: { note: CURSOR_FILES },
+    // Where its sandbox is off (Windows), everything only when the person turns it on, with nothing holding it.
+    open: { note: CURSOR_OPEN },
     async info(): Promise<AgentInfo> {
       const bin = where();
       const version = await firstLine(bin, ["--version"]);
@@ -143,7 +146,7 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
       // Everything of its own only where its sandbox holds it, and only when the turn says so; never in a box.
       if (spec.workspace?.access === "full" && !held) return { done: Promise.resolve({ ok: false, problem: "error", detail: "Cursor's agent has no box; a full workspace is its own lock's" }), kill: () => undefined };
       if (spec.workspace) {
-        const refused = cursorFolderProblem(spec.cwd, !held);
+        const refused = cursorFolderProblem(spec.cwd, !held && !cursorOpen(spec));
         if (refused) return { done: Promise.resolve({ ok: false, problem: "error", detail: refused }), kill: () => undefined };
       }
       mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -198,6 +201,8 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
 
 /** True when the turn gets everything of its own in its folder, held by its own lock. */
 const cursorHeld = (spec: TurnSpec) => spec.workspace?.access === "full" && !!spec.workspace.own;
+/** True when the turn gets everything of its own with nothing holding it: the person's switch. */
+const cursorOpen = (spec: TurnSpec) => spec.workspace?.access === "open";
 
 /** Where a session kept between turns lives, by its id; undefined for an id that is not one of its own. */
 export function cursorSession(home: string, id: string): string | undefined {
@@ -217,8 +222,9 @@ export function cursorFolderProblem(dir: string, links = true): string | undefin
 
 /** The command line for one turn. The prompt goes on stdin; the settings in the folder the environment names. */
 export function cursorArgs(spec: TurnSpec, pluginDir: string): string[] {
+  const open = cursorOpen(spec);
   const held = cursorHeld(spec);
-  const files = held || spec.workspace?.access === "files";
+  const files = held || open || spec.workspace?.access === "files";
   return [
     "--print",
     "--output-format",
@@ -230,9 +236,9 @@ export function cursorArgs(spec: TurnSpec, pluginDir: string): string[] {
     "--plugin-dir",
     pluginDir,
     "--allowed-tools",
-    [...CURSOR_MCP_TOOLS, ...(files ? CURSOR_FILE_TOOLS : []), ...(held ? CURSOR_OWN_TOOLS : [])].join(","),
-    // Its sandbox on whatever its settings say, where its shell is on.
-    ...(held ? ["--sandbox", "enabled"] : []),
+    [...CURSOR_MCP_TOOLS, ...(files ? CURSOR_FILE_TOOLS : []), ...(held || open ? CURSOR_OWN_TOOLS : [])].join(","),
+    // Its sandbox on whatever its settings say, where its shell is held; off where the person let it run open.
+    ...(held ? ["--sandbox", "enabled"] : open ? ["--sandbox", "disabled"] : []),
     ...(spec.images ?? []).flatMap((image) => ["--image", image.path]),
     ...(spec.session?.resume ? ["--resume", spec.session.resume] : []),
     ...(spec.model ? ["--model", spec.model] : []),
@@ -251,8 +257,9 @@ export function cursorMcpRules(server: string, pluginDir = "plugin"): string[] {
  * by name besides, with the folder's `.cursor` and, held by its own lock, what is named beside the folder to read.
  */
 export function cursorConfig(spec: TurnSpec, own?: string): Record<string, unknown> {
+  const open = cursorOpen(spec);
   const held = cursorHeld(spec);
-  const files = held || spec.workspace?.access === "files";
+  const files = held || open || spec.workspace?.access === "files";
   const closed = [".cursor/**", "**/.cursor/**", ...(own ? [`${own}/**`] : []), ...(held ? [...(spec.workspace?.reach?.folders ?? []).map((dir) => `${dir}/**`), ...(spec.workspace?.reach?.files ?? [])] : [])];
   return {
     version: 1,
@@ -260,11 +267,12 @@ export function cursorConfig(spec: TurnSpec, own?: string): Record<string, unkno
     // Only what the list allows runs; a headless turn can't be asked.
     approvalMode: "allowlist",
     // Its web search asks before it runs unless this says not to.
-    ...(held ? { autoAcceptWebSearch: true } : {}),
+    ...(held || open ? { autoAcceptWebSearch: true } : {}),
     permissions: {
-      allow: cursorMcpRules(spec.mcp.name),
+      // Open: its shell, and its file tools anywhere (only its own settings and the folder's .cursor stay shut to writes).
+      allow: [...cursorMcpRules(spec.mcp.name), ...(open ? ["Shell(*)", "Read(**)", "Read(/**)", "Write(**)", "Write(/**)"] : [])],
       // Relative paths are the workspace's; `/**` is every absolute path. A refusal wins over anything allowed.
-      deny: held ? closed.map((path) => `Write(${path})`) : ["Shell(*)", "WebFetch(*)", ...(files ? closed.map((path) => `Write(${path})`) : ["Read(**)", "Read(/**)", "Write(**)", "Write(/**)"])],
+      deny: held || open ? closed.map((path) => `Write(${path})`) : ["Shell(*)", "WebFetch(*)", ...(files ? closed.map((path) => `Write(${path})`) : ["Read(**)", "Read(/**)", "Write(**)", "Write(/**)"])],
     },
     // Every command in its sandbox, which holds writes to the folder and lets it reach the web.
     ...(held ? { sandbox: { mode: "enabled", networkAccess: "allow_all" } } : {}),

@@ -88,6 +88,11 @@ export const GEMINI_LOCK_PLATFORMS: readonly NodeJS.Platform[] = ["darwin"];
 export const OWN_TOOLS = ["read_file", "write_file", "replace", "glob", "grep_search", "list_directory", "web_fetch", "google_web_search"];
 export const SHELL_TOOL = "run_shell_command";
 
+export const GEMINI_OPEN = "Works in each piece of work's own folder with its own shell, files and web, on what Gemini CLI is signed in with, with nothing holding it to that folder: you turned this on.";
+
+/** What an open turn (the person's switch) is told besides Open Sourcebook's instructions: how its own tools reach things here. */
+export const GEMINI_OPEN_FOLDER_NOTE = "# Your own tools here\nYour file tools (read_file, write_file, replace, glob, grep_search, list_directory) open only what is in your current folder. To open a file beside it, such as one in sources/ or extracted/, read it with your shell, or copy it into your folder with your shell and open the copy. A tool answer too long to show in full is saved to a file and you are given its path: read that file to see the rest.";
+
 /** What a turn in a workspace is told besides Open Sourcebook's instructions: how its own tools reach things here. */
 export const GEMINI_FOLDER_NOTE = "# Your own tools here\nYour file tools (read_file, write_file, replace, glob, grep_search, list_directory) open only what is in your current folder. To open a file beside it, such as one in sources/ or extracted/, read it with your shell, or copy it into your folder with your shell and open the copy. Your shell has no network: use your web tools for the web. A tool answer too long to show in full is saved to a file and you are given its path: read that file to see the rest.";
 
@@ -132,6 +137,8 @@ export function geminiAdapter(options: GeminiOptions = {}): AgentAdapter {
     ],
     // Its own lock where it is built: its shell, files and web in a work folder, on the person's own sign-in.
     ...(lockBuilt ? { ownLock: { note: GEMINI_OWN } } : {}),
+    // Where its lock is not built, everything only when the person turns it on, with nothing holding it.
+    open: { note: GEMINI_OPEN },
     async info(): Promise<AgentInfo> {
       const version = await firstLine(where(), ["--version"]);
       if (version.missing || !version.text) return { installed: false };
@@ -140,7 +147,8 @@ export function geminiAdapter(options: GeminiOptions = {}): AgentAdapter {
     run(spec: TurnSpec): RunningTurn {
       const bin = where();
       const ownTurn = spec.workspace?.access === "full" && !!spec.workspace.own;
-      if (spec.workspace && !(ownTurn && lockBuilt)) return { done: Promise.resolve({ ok: false, problem: "error", detail: "it has a workspace only under its own lock, on macOS" }), kill: () => undefined };
+      const openTurn = spec.workspace?.access === "open";
+      if (spec.workspace && !(ownTurn && lockBuilt) && !openTurn) return { done: Promise.resolve({ ok: false, problem: "error", detail: "it has a workspace only under its own lock, on macOS, or open by the person's switch" }), kill: () => undefined };
       const seen: GeminiFacts = {};
       let killed = false;
       let askedToSignIn = false;
@@ -307,10 +315,11 @@ type FilesSpec = Pick<TurnSpec, "cwd" | "mcp" | "effort" | "systemPrompt" | "wor
 /** A turn's own files: its policy and system prompt in `own`, its settings in the folder it runs in. */
 function writeGeminiFiles(spec: FilesSpec, own: string): GeminiFiles {
   const ownTurn = spec.workspace?.access === "full" && !!spec.workspace.own;
+  const openTurn = spec.workspace?.access === "open";
   const files = { policy: join(own, "policy"), systemPrompt: join(own, "system.md") };
   mkdirSync(files.policy, { mode: 0o700 });
-  writeFileSync(join(files.policy, "opensourcebook.toml"), geminiPolicy(spec.mcp.name, ownTurn), { mode: 0o600 });
-  writeFileSync(files.systemPrompt, ownTurn ? `${spec.systemPrompt}\n\n${GEMINI_FOLDER_NOTE}` : spec.systemPrompt, { mode: 0o600 });
+  writeFileSync(join(files.policy, "opensourcebook.toml"), geminiPolicy(spec.mcp.name, ownTurn || openTurn), { mode: 0o600 });
+  writeFileSync(files.systemPrompt, ownTurn ? `${spec.systemPrompt}\n\n${GEMINI_FOLDER_NOTE}` : openTurn ? `${spec.systemPrompt}\n\n${GEMINI_OPEN_FOLDER_NOTE}` : spec.systemPrompt, { mode: 0o600 });
   // A folder that stays between turns may still hold an earlier turn's settings, or whatever its shell left there.
   rmSync(join(spec.cwd, ".gemini"), { recursive: true, force: true });
   mkdirSync(join(spec.cwd, ".gemini"), { mode: 0o700 });

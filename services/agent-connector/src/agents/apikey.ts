@@ -146,6 +146,7 @@ export interface ApiKeyOptions {
 }
 
 export const KEY_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on your key: no shell or web of its own.";
+export const KEY_OPEN = "Works in each piece of work's own folder with its own shell, files and web, on your key, with nothing holding it to that folder: you turned this on.";
 export const KEY_OWN = "Works in each piece of work's own folder with its own shell, files and web, on your key, held to that folder by this Mac's own sandbox.";
 
 export function apiKeyAdapter(options: ApiKeyOptions = {}): AgentAdapter {
@@ -181,7 +182,9 @@ export function apiKeyAdapter(options: ApiKeyOptions = {}): AgentAdapter {
     efforts: OPENCODE_EFFORTS,
     filesOnly: { note: KEY_FILES },
     // As OpenCode's own adapter: everything where this computer has a sandbox to hold it in.
-    ...(box ? { ownLock: { note: KEY_OWN } } : {}),
+    ...(box ? { ownLock: { note: KEY_OWN, box: true } } : {}),
+    // Where there is no box, everything only when the person turns it on, with nothing holding it (as OpenCode's own).
+    open: { note: KEY_OPEN },
     async info(): Promise<AgentInfo> {
       if (!home) return { installed: false, unavailable: NO_KEY_HOME };
       const saved = readSavedKey(home);

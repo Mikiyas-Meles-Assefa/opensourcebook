@@ -100,6 +100,7 @@ const STATE_FILE = "antigravity-check.json";
 /** Which check a kept pass was of: a pass of an older, narrower check is not a pass of this one. */
 const CHECK = 2;
 export const ANTIGRAVITY_OWN = "Works in each piece of work's own folder with its own shell, files and web search, on your own Google sign-in, held to that folder by Antigravity's own sandbox.";
+export const ANTIGRAVITY_OPEN = "Works in each piece of work's own folder with its own shell, files and web search, on your own Google sign-in, with nothing holding it to that folder: you turned this on.";
 /** Where its own sandbox runs (docs/sandbox): macOS and Linux here; whether it holds is checked on each computer besides. */
 export const ANTIGRAVITY_LOCK_PLATFORMS: readonly NodeJS.Platform[] = ["darwin", "linux"];
 /** Its own folder in the person's home, which Open Sourcebook only reads from and names in rules: never written. */
@@ -199,6 +200,8 @@ export function antigravityAdapter(options: AntigravityOptions = {}): AgentAdapt
     install: { command: "curl -fsSL https://antigravity.google/cli/install.sh | bash", url: "https://antigravity.google/docs/getting-started?tab=cli" },
     // Its own sandbox where it has one: its shell, files and web search on the person's own sign-in, no key and no box.
     ...(ANTIGRAVITY_LOCK_PLATFORMS.includes(options.platform ?? process.platform) ? { ownLock: { note: ANTIGRAVITY_OWN } } : {}),
+    // Where it has no sandbox (Windows), everything only when the person turns it on, with nothing holding it.
+    open: { note: ANTIGRAVITY_OPEN },
     boxing: { note: ANTIGRAVITY_FULL, unready, upstream: () => (options.apiKey ? { origin: options.apiOrigin ?? GEMINI_API, headers: { "x-goog-api-key": options.apiKey }, allows: geminiAllows } : undefined) },
     // Two of the slugs `agy models` lists (1.5.25), until the account's own list is read. A slug names its level too.
     models: [
@@ -233,7 +236,12 @@ export function antigravityAdapter(options: AntigravityOptions = {}): AgentAdapt
       const bin = where();
       const refuse = (detail: string): RunningTurn => ({ done: Promise.resolve({ ok: false, problem: "error", detail }), kill: () => undefined });
       const boxedTurn = spec.workspace?.access === "full" && !spec.workspace.own;
-      if (spec.workspace && spec.workspace.access !== "full") return refuse("it has no files-only workspace");
+      if (spec.workspace?.access === "files") return refuse("it has no files-only workspace");
+      // Open (the person's switch): nothing to check, as nothing holds it; its hook only hands it Open Sourcebook's server.
+      if (spec.workspace?.access === "open") {
+        rmSync(join(spec.cwd, ".agents"), { recursive: true, force: true });
+        return startTurn(spec, false);
+      }
       if (boxedTurn && (unready() || !spec.workspace!.model || !spec.workspace!.box || !spec.workspace!.tmp)) return refuse(unready() ?? NO_GEMINI_KEY);
       if (boxedTurn) return startTurn(spec, true);
       // A work folder is the caller's own and stays between turns: what an earlier turn left of this is replaced.
@@ -399,13 +407,15 @@ export async function checkAntigravity(bin: string, timeoutMs?: number, stateDir
 export function antigravityArgs(spec: Partial<TurnSpec>): string[] {
   const boxed = spec.workspace?.access === "full" && !spec.workspace.own;
   const own = spec.workspace?.access === "full" && !!spec.workspace.own;
+  // Open (the person's switch): every tool approved, no sandbox, as in the box but on the person's own sign-in.
+  const open = spec.workspace?.access === "open";
   return [
     "--input-format",
     "stream-json",
     "--output-format",
     "stream-json",
     "--disable-slash-commands",
-    ...(boxed ? ["--dangerously-skip-permissions"] : ["--sandbox"]),
+    ...(boxed || open ? ["--dangerously-skip-permissions"] : ["--sandbox"]),
     ...(own && spec.cwd ? ["--settings", JSON.stringify(loginSettings(spec as Pick<TurnSpec, "cwd" | "workspace">))] : []),
     ...(spec.model ? ["--model", spec.model] : []),
     ...(spec.effort ? ["--effort", spec.effort] : []),
@@ -459,6 +469,8 @@ export interface GateRules {
   brain: string;
   /** Where it keeps the descriptions of Open Sourcebook's tools, which it reads instead of being handed them. */
   described: string;
+  /** Everything approved, nothing holding it: the person's switch. */
+  open?: boolean;
 }
 
 /** What `gateDecision` needs of the file system, handed in so the same function runs in the hook's script. */
@@ -475,6 +487,7 @@ export const gateLib: GateLib = { join, resolve, relative, isAbsolute, real: rea
 /** The rules of a turn on the sign-in: its own tools on only in a work folder held by its own lock. */
 export function gateRules(spec: Pick<TurnSpec, "cwd" | "workspace"> & { mcp: Pick<TurnSpec["mcp"], "name"> }, home: string = homedir()): GateRules {
   const own = spec.workspace?.access === "full" && !!spec.workspace.own;
+  if (spec.workspace?.access === "open") return { server: spec.mcp.name, own: true, write: [spec.cwd], read: readsOf(spec.workspace.reach), brain: join(appData(home), "brain"), described: join(appData(home), "mcp", spec.mcp.name), open: true };
   return { server: spec.mcp.name, own, write: own ? [spec.cwd] : [], read: own ? readsOf(spec.workspace?.reach) : [], brain: join(appData(home), "brain"), described: join(appData(home), "mcp", spec.mcp.name) };
 }
 
@@ -494,6 +507,8 @@ export function gateDecision(call: unknown, rules: GateRules, hook: { conversati
   const args = (typeof c.args === "object" && c.args !== null ? c.args : {}) as Record<string, unknown>;
   const name = typeof c.name === "string" ? c.name : "";
   if ((name === "call_mcp_tool" && args.ServerName === rules.server) || name.startsWith(`mcp_${rules.server}_`)) return { decision: "auto_approve" };
+  // The person's switch: every tool of its own approved, anywhere.
+  if (rules.open) return { decision: "auto_approve" };
   const off = rules.own ? "That tool is not on in this turn." : "Only Open Sourcebook's tools are on in this turn.";
   if (name === "read_file" || name === "write_file" || name === "edit_file") {
     const writing = name !== "read_file";

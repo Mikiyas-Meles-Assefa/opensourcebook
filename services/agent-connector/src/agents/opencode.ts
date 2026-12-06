@@ -74,6 +74,7 @@ export const FILE_ACTIONS = ["read", "edit", "glob", "grep"];
 /** Its own tools in a full folder: its files, its shell, and the web. Sub-agents, its own skills and questions stay refused. */
 export const FULL_ACTIONS = [...FILE_ACTIONS, "shell", "webfetch", "websearch"];
 export const OPENCODE_OWN = "Works in each piece of work's own folder with its own shell, files and web, on what OpenCode signs in with, held to that folder by this Mac's own sandbox around OpenCode.";
+export const OPENCODE_OPEN = "Works in each piece of work's own folder with its own shell, files and web, on what OpenCode signs in with, with nothing holding it to that folder: you turned this on.";
 export const OPENCODE_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on what OpenCode signs in with: no shell or web of its own.";
 /** Its variants as most models name them, lightest first; a model may have only some of them, or none. */
 export const OPENCODE_EFFORTS: readonly AgentEffort[] = [
@@ -103,7 +104,9 @@ export function openCodeAdapter(options: OpenCodeOptions = {}): AgentAdapter {
     install: { command: "curl -fsSL https://opencode.ai/v2/install | bash", url: "https://opencode.ai/docs" },
     filesOnly: { note: OPENCODE_FILES },
     // Its shell, files and web where this computer has a sandbox to hold all of OpenCode in (a Mac): it has none of its own.
-    ...(box ? { ownLock: { note: OPENCODE_OWN } } : {}),
+    ...(box ? { ownLock: { note: OPENCODE_OWN, box: true } } : {}),
+    // Where there is no box, everything only when the person turns it on, with nothing holding it.
+    open: { note: OPENCODE_OPEN },
     images: true,
     sessions: true,
     // None by default: a variant only when one is picked, as not every model has one.
@@ -337,8 +340,8 @@ export function openCodeConfig(spec: TurnSpec, promptFile: string, env: NodeJS.P
   return {
     share: "disabled",
     snapshots: false,
-    // Its web search only in a full folder.
-    ...(access === "full" ? {} : { websearch: false }),
+    // Its web search only in a full or open folder.
+    ...(access === "full" || access === "open" ? {} : { websearch: false }),
     ...(spec.keepAgentPrompt ? { instructions: [promptFile] } : {}),
     mcp: {
       servers: {
@@ -358,7 +361,10 @@ export function openCodeConfig(spec: TurnSpec, promptFile: string, env: NodeJS.P
           // A folder: its file tools (and its shell and the web in a full one, inside the sandbox), and no path outside
           // the folder but where it keeps long tool answers, and in a full one its temporary folder and what the caller
           // named beside the folder; none of those to edit except the temporary folder (the last rule that matches wins).
-          ...(access
+          // Open (the person's switch): its shell, files and web anywhere, nothing holding them.
+          ...(access === "open"
+            ? [...FULL_ACTIONS.map((action) => ({ action, resource: "*", effect: "allow" })), { action: "external_directory", resource: "*", effect: "allow" }]
+            : access
             ? [
                 ...(access === "full" ? FULL_ACTIONS : FILE_ACTIONS).map((action) => ({ action, resource: "*", effect: "allow" })),
                 { action: "external_directory", resource: "*", effect: "deny" },
