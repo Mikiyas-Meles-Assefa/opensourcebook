@@ -6,6 +6,7 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-06
 
+- An agent with no lock on your computer (Mistral Vibe everywhere; OpenCode, an API key, Gemini CLI and Qwen Code off a Mac; most agents on Windows) now has a Full access switch, in setup and in Settings › Providers. It is off until you turn it on; on, the agent works in a video's folder with its own commands, files and web, like the others, with nothing holding it there. Settings shows "Runs inside its own lock" for an agent that has one.
 - Antigravity now makes videos the way Claude Code and Codex do: it works in each video's own folder with its own shell, files and web search on your Google sign-in, held to that folder by Antigravity's own sandbox, and it can now read the skills, long answers and preview pictures it was missing before. The first time, Open Sourcebook checks on your computer that the sandbox holds (about a minute).
 - A video no longer stalls after one scene is changed: the scenes after it are built again by Open Sourcebook itself when the video renders, and only a scene that really stops building is sent back, with the reason.
 - When a scene points at something an earlier scene drew, the answer now says once what to do (write that thing's line again under `@0 carry`), instead of one "not on the board" line for every part.
