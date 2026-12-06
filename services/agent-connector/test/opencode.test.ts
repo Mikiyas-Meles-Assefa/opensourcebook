@@ -205,7 +205,7 @@ test("a turn ends with its last words and its tokens; a refusal it exits 0 on is
 test("its JSON events: tokens over every step, the last words, an error and why", () => {
   const seen: Parameters<typeof readOpenCodeLine>[1] = {};
   for (const line of ["INFO starting", ...TURN]) readOpenCodeLine(line, seen);
-  assert.deepEqual(seen, { steps: 2, tokensIn: 250, inputTokens: 220, cacheReadTokens: 30, cacheWriteTokens: 0, tokensOut: 12, costUsd: 0, text: "Done." });
+  assert.deepEqual(seen, { sessionId: "ses_1", steps: 2, tokensIn: 250, inputTokens: 220, cacheReadTokens: 30, cacheWriteTokens: 0, tokensOut: 12, costUsd: 0, text: "Done." });
   const priced: Parameters<typeof readOpenCodeLine>[1] = {};
   readOpenCodeLine('{"type":"step_finish","part":{"cost":0.0012,"tokens":{"input":50,"output":10,"reasoning":5,"cache":{"read":100,"write":20}}}}', priced);
   readOpenCodeLine('{"type":"step_finish","part":{"cost":0.0008,"tokens":{"input":10,"output":2,"cache":{"read":150,"write":0}}}}', priced);
@@ -260,5 +260,32 @@ test("a files-only folder that holds a link leading out of it is refused at the 
     assert.match(end.detail!, /links that lead out/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("its own tools in a folder: each call goes to the log once it is made, Open Sourcebook's own never", () => {
+  const heard: string[] = [];
+  const seen: Parameters<typeof readOpenCodeLine>[1] = {};
+  const hear = { onOwnTool: (what: string) => heard.push(what), server: "opensourcebook" };
+  const call = (tool: string, input: Record<string, unknown>) => JSON.stringify({ type: "tool_use", sessionID: "ses_1", part: { type: "tool", tool, state: { status: "completed", input, output: "ok" } } });
+  readOpenCodeLine(call("read", { path: "note.txt" }), seen, hear);
+  readOpenCodeLine(call("grep", { pattern: "KIWI" }), seen, hear);
+  readOpenCodeLine(call("opensourcebook_reply", { text: "pong" }), seen, hear);
+  assert.deepEqual(heard, ["read note.txt", "grep KIWI"]);
+  readOpenCodeLine(call("read", { path: "note.txt" }), seen);
+});
+
+test("pictures are attached to the message, and a kept session ends with its id and is gone on from by it", async () => {
+  assert.deepEqual(openCodeArgs({ ...base, model: "opencode__big-pickle", session: { resume: "ses_abc" }, images: [{ path: "/t/image-1.png", mediaType: "image/png" }] }), ["run", "--standalone", "--format", "json", "--agent", "opensourcebook", "--archived", "--session", "ses_abc", "--file", "/t/image-1.png", "-m", "opencode/big-pickle"]);
+  assert.ok(!openCodeArgs({ ...base, session: {} }).includes("--session"), "a first turn starts a new one");
+  const adapter = openCodeAdapter({ bin: "/nonexistent/opencode" });
+  assert.equal(adapter.images, true);
+  assert.equal(adapter.sessions, true);
+  const cli = fakeCli([{ args: "run --standalone", out: `${TURN.join("\n")}\n` }]);
+  try {
+    assert.equal((await openCodeAdapter({ bin: cli.bin }).run({ ...base, cwd: tmpdir(), session: {} }).done).sessionId, "ses_1");
+    assert.equal((await openCodeAdapter({ bin: cli.bin }).run({ ...base, cwd: tmpdir() }).done).sessionId, undefined, "only when the turn keeps its session");
+  } finally {
+    cli.remove();
   }
 });

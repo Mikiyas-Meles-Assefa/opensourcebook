@@ -20,7 +20,14 @@
  * that check, so a turn whose folder holds a link leading out of it is refused at the start; with no shell it can't
  * make one itself. It has no box: its private server talks to itself over this computer's own address, which the
  * box shuts, so its own rules are the only wall. Its JSON output gives each tool call once it is made, not while it
- * is written, so there are no drafts.
+ * is written, so there are no drafts; each call to a tool of its own in a folder goes to the log once it is made
+ * (`tool_use`).
+ *
+ * Pictures for a turn are attached to the message (`--file`), sent with it and read by none of its tools. It keeps
+ * every session (out of its lists, `--archived`), so a turn that asks ends with its id (`sessionID`) and a later turn
+ * goes on from it (`--session`); an id it does not know starts a new session, whose id the turn then ends with.
+ * OpenCode 2.4.1 takes both and its own record of the session shows the picture in the message; a model's answer to
+ * one has not been seen yet (its free models were at their limit when tried).
  *
  * Its effort is a variant of the model it runs (`-m provider/model#variant`). Which variants a model has depends on
  * the model, and OpenCode does not list them without running a server of its own, so the common ones are offered and
@@ -34,7 +41,7 @@ import { linksOut } from "./folder.ts";
 import { MCP_SERVER } from "../names.ts";
 import { heardLimit } from "./limit.ts";
 import { marks } from "./marks.ts";
-import { agentEnv, allLines, firstLine, Remembered, run, saidOf, stop } from "./process.ts";
+import { agentEnv, allLines, firstLine, ownToolLine, Remembered, run, saidOf, stop } from "./process.ts";
 import type { AgentAdapter, AgentEffort, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
 
 /** Kept here too for the tests that read it from OpenCode's adapter. */
@@ -73,6 +80,8 @@ export function openCodeAdapter(options: OpenCodeOptions = {}): AgentAdapter {
     // From its own install page.
     install: { command: "curl -fsSL https://opencode.ai/v2/install | bash", url: "https://opencode.ai/docs" },
     filesOnly: { note: OPENCODE_FILES },
+    images: true,
+    sessions: true,
     // None by default: a variant only when one is picked, as not every model has one.
     efforts: OPENCODE_EFFORTS,
     async info(): Promise<AgentInfo> {
@@ -100,6 +109,8 @@ export interface OpenCodeExtra {
   model?: string;
   /** Words never to keep in what the turn reports (a key, should the program ever print it). */
   hide?: string[];
+  /** The turn's words to the person leave OpenCode's name out (a turn on a pasted key, where it is not named on screen). */
+  unnamed?: boolean;
 }
 
 /** One turn of OpenCode's `run`, boxed in as this file says, ended by its JSON events. */
@@ -115,14 +126,14 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
   // An effort is a variant of a model, so it needs one named.
   if (spec.effort && !named) {
     rmSync(extraDir, { recursive: true, force: true });
-    const said = `OpenCode takes the "${spec.effort}" effort only with a model picked: pick one of its models, or no effort.`;
+    const said = extra.unnamed ? `The "${spec.effort}" effort needs a model picked: pick one of your key's models, or no effort.` : `OpenCode takes the "${spec.effort}" effort only with a model picked: pick one of its models, or no effort.`;
     return { done: Promise.resolve({ ok: false, problem: "error", said, detail: said }), kill: () => undefined };
   }
   let spawned: ReturnType<typeof run>;
   const seen: OpenCodeFacts = {};
   try {
     writeFileSync(promptFile, spec.systemPrompt, { mode: 0o600 });
-    spawned = run(bin, openCodeArgs(turn), { cwd: spec.cwd, stdin: spec.prompt, env: openCodeEnv(spec, process.env, promptFile, extra), onLine: (line) => readOpenCodeLine(line, seen) });
+    spawned = run(bin, openCodeArgs(turn), { cwd: spec.cwd, stdin: spec.prompt, env: openCodeEnv(spec, process.env, promptFile, extra), onLine: (line) => readOpenCodeLine(line, seen, { ...(spec.onOwnTool ? { onOwnTool: spec.onOwnTool } : {}), server: spec.mcp.name, ...(extra.unnamed ? { unnamed: true } : {}) }) });
   } catch (error) {
     rmSync(extraDir, { recursive: true, force: true });
     throw error;
@@ -134,6 +145,7 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
     if (missing) return { ok: false, problem: "agentMissing", detail: `${bin} was not found` };
     const facts = {
       ...(named ? { model: named } : {}),
+      ...(spec.session && seen.sessionId ? { sessionId: seen.sessionId } : {}),
       ...(seen.tokensIn !== undefined ? { tokensIn: seen.tokensIn } : {}),
       ...(seen.inputTokens !== undefined ? { inputTokens: seen.inputTokens } : {}),
       ...(seen.tokensOut !== undefined ? { tokensOut: seen.tokensOut } : {}),
@@ -164,7 +176,7 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
  */
 export function openCodeArgs(spec: TurnSpec): string[] {
   const model = spec.model ? `${modelName(spec.model)}${spec.effort ? `#${spec.effort}` : ""}` : undefined;
-  return ["run", "--standalone", "--format", "json", "--agent", AGENT, "--archived", ...(model ? ["-m", model] : [])];
+  return ["run", "--standalone", "--format", "json", "--agent", AGENT, "--archived", ...(spec.session?.resume ? ["--session", spec.session.resume] : []), ...(spec.images ?? []).flatMap((image) => ["--file", image.path]), ...(model ? ["-m", model] : [])];
 }
 
 /**
@@ -226,6 +238,8 @@ export function openCodeEnv(spec: TurnSpec, env: NodeJS.ProcessEnv, promptFile: 
 }
 
 interface OpenCodeFacts {
+  /** Its own id for the session, which every event carries. */
+  sessionId?: string;
   steps?: number;
   text?: string;
   error?: string;
@@ -241,7 +255,7 @@ interface OpenCodeFacts {
 }
 
 /** One line of `opencode run --format json`. Lines that are not JSON are ignored. */
-export function readOpenCodeLine(line: string, seen: OpenCodeFacts): void {
+export function readOpenCodeLine(line: string, seen: OpenCodeFacts, hear: { onOwnTool?: (what: string) => void; server?: string; unnamed?: boolean } = {}): void {
   let event: Record<string, unknown>;
   try {
     event = JSON.parse(line) as Record<string, unknown>;
@@ -249,7 +263,13 @@ export function readOpenCodeLine(line: string, seen: OpenCodeFacts): void {
     return;
   }
   const part = (event.part ?? {}) as Record<string, unknown>;
+  if (typeof event.sessionID === "string" && event.sessionID) seen.sessionId = event.sessionID;
   if (event.type === "text" && typeof part.text === "string" && part.text.trim()) seen.text = part.text;
+  // A tool of its own (Open Sourcebook's are named after its server): its name and what it touched.
+  if (event.type === "tool_use" && hear.onOwnTool && typeof part.tool === "string" && !part.tool.startsWith(`${hear.server ?? MCP_SERVER}_`)) {
+    const state = (part.state ?? {}) as { input?: unknown };
+    hear.onOwnTool(ownToolLine(part.tool, (typeof state.input === "object" && state.input !== null ? state.input : {}) as Record<string, unknown>));
+  }
   if (event.type === "step_finish") {
     seen.steps = (seen.steps ?? 0) + 1;
     const tokens = typeof part.tokens === "object" && part.tokens !== null ? (part.tokens as Record<string, unknown>) : undefined;
@@ -279,7 +299,7 @@ export function readOpenCodeLine(line: string, seen: OpenCodeFacts): void {
     const error = (event.error ?? {}) as Record<string, unknown>;
     const kind = typeof error.type === "string" ? error.type : "";
     seen.error = `${kind}: ${typeof error.message === "string" ? error.message : "error"}`;
-    if (typeof error.message === "string" && error.message.trim()) seen.errorMessage = variantUnavailable(error.message) ?? error.message;
+    if (typeof error.message === "string" && error.message.trim()) seen.errorMessage = variantUnavailable(error.message, hear.unnamed) ?? error.message;
     const status = typeof error.status === "number" ? error.status : undefined;
     if (status === 429 || /limit/i.test(kind)) seen.errorProblem = "agentLimit";
     else if (status === 401 || status === 403 || /auth/i.test(kind)) seen.errorProblem = "agentSignedOut";
@@ -290,11 +310,11 @@ export function readOpenCodeLine(line: string, seen: OpenCodeFacts): void {
  * OpenCode's words when the model has no such variant (`Variant unavailable for provider/model: variant`), said
  * plainly with the effort and the model; undefined for any other message.
  */
-export function variantUnavailable(message: string): string | undefined {
+export function variantUnavailable(message: string, unnamed = false): string | undefined {
   const found = /Variant unavailable for ([^\s/]+)\/(\S+): (\S+)/.exec(message);
   if (!found) return undefined;
   const [, provider, model, variant] = found;
-  return `OpenCode's model ${model} (${provider}) has no "${variant}" effort. Pick another effort for it, or no effort.`;
+  return `${unnamed ? "The" : "OpenCode's"} model ${model} (${provider}) has no "${variant}" effort. Pick another effort for it, or no effort.`;
 }
 
 export function classifyOpenCode(said: string): Problem {
