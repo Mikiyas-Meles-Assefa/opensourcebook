@@ -514,6 +514,8 @@ export function gateDecision(call: unknown, rules: GateRules, hook: { conversati
         try {
           plain = decodeURIComponent(plain);
         } catch {}
+        // A Windows file URL names its drive after a slash (`file:///C:/…`).
+        if (/^\/[A-Za-z]:[\\/]/.test(plain)) plain = plain.slice(1);
       }
       const path = lib.real(lib.resolve(base, plain));
       if (!inside(path, open) || (writing && inside(path, shut))) return { decision: "deny", reason: writing ? (rules.own ? "You write only in this turn's folder." : off) : "That file is outside what this turn may read." };

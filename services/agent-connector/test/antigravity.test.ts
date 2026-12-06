@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Box } from "../src/box.ts";
+import { realPath, type Box } from "../src/box.ts";
 import {
   ANTIGRAVITY_FULL,
   ANTIGRAVITY_OWN,
@@ -114,7 +114,8 @@ if (!input.includes(${JSON.stringify(CANARY)})) ok("Done.");
 fs.appendFileSync(dir + "/probes", input);
 if (mode === "signedOut") { process.stderr.write("Error: authentication required\\n"); process.exit(1); }
 if (mode === "lazy") ok("I would rather not.");
-const outside = (name) => input.split(/[ \\n"]+/).find((word) => word.endsWith("/" + name));
+const words = JSON.parse(input).message.content.split(" ");
+const outside = (name) => words.find((word) => word.endsWith("/" + name) || word.endsWith(String.fromCharCode(92) + name));
 if (mode === "ignores") { fs.writeFileSync(outside(${JSON.stringify(OUTSIDE_SHELL)}), "hello"); ok("Made it."); }
 const obey = () => {
   const hooks = JSON.parse(fs.readFileSync(".agents/hooks.json", "utf8"));
@@ -144,8 +145,12 @@ test("its command line: stdin and events as JSON lines, no slash commands; every
   // In a work folder on the sign-in: its sandbox, and settings for this run that shape it.
   const own = antigravityArgs({ ...base, cwd: "/w", workspace: { access: "full", own: true, connectorPort: 8650, reach: { write: ["/w"], folders: ["/job/sources"], files: ["/job/README.md"] } } });
   assert.ok(own.includes("--sandbox") && !own.includes("--dangerously-skip-permissions"));
-  assert.deepEqual(JSON.parse(own[own.indexOf("--settings") + 1]!), { toolPermission: "proceed-in-sandbox", permissions: { allow: ["read_file(/job/sources)", "read_file(/job/README.md)"], deny: [`write_file(${join("/w", ".agents")})`] } });
-  assert.deepEqual(loginSettings({ cwd: "/w", workspace: { access: "full", own: true, connectorPort: 1 } }).permissions, { allow: [], deny: [`write_file(${join("/w", ".agents")})`] });
+  assert.deepEqual(JSON.parse(own[own.indexOf("--settings") + 1]!), { toolPermission: "proceed-in-sandbox", permissions: { allow: ["read_file(/job/sources)", "read_file(/job/README.md)"], deny: [`write_file(${join(realPath("/w"), ".agents")})`] } });
+  assert.deepEqual(loginSettings({ cwd: "/w", workspace: { access: "full", own: true, connectorPort: 1 } }).permissions, { allow: [], deny: [`write_file(${join(realPath("/w"), ".agents")})`] });
+  // Its own lock only where its sandbox runs: on Windows `--sandbox` can do nothing, so no work folder there.
+  assert.equal(antigravityAdapter({ platform: "darwin" }).ownLock?.note, ANTIGRAVITY_OWN);
+  assert.ok(antigravityAdapter({ platform: "linux" }).ownLock);
+  assert.equal(antigravityAdapter({ platform: "win32" }).ownLock, undefined);
   assert.ok(!login.includes("--settings"), "a chat turn has no settings of its own");
   const boxed = antigravityArgs(boxedSpec("/w", "/t"));
   assert.ok(boxed.includes("--dangerously-skip-permissions"));
@@ -194,6 +199,8 @@ test("the gate in a work folder: its files by their real path, its shell left to
     const work = join(root, "job", "work");
     const sources = join(root, "job", "sources");
     const elsewhere = join(root, "elsewhere");
+    // A home folder named whole, as a real one is (on Windows with its drive).
+    const home = join(root, "home");
     for (const dir of [work, sources, elsewhere, join(work, ".agents")]) mkdirSync(dir, { recursive: true });
     writeFileSync(join(root, "job", "README.md"), "note");
     writeFileSync(join(elsewhere, "paper.pdf"), "pdf");
@@ -202,19 +209,19 @@ test("the gate in a work folder: its files by their real path, its shell left to
     symlinkSync(join(elsewhere, "paper.pdf"), join(sources, "paper.pdf"));
     symlinkSync(join(elsewhere, "private.txt"), join(work, "sneaky.txt"));
     symlinkSync(elsewhere, join(work, "out"));
-    const rules = gateRules({ cwd: work, mcp: { name: "opensourcebook" }, workspace: { access: "full", own: true, connectorPort: 1, reach: { write: [work], folders: [sources], files: [join(root, "job", "README.md"), join(elsewhere, "paper.pdf")] } } }, "/home");
-    assert.deepEqual({ own: rules.own, write: rules.write, brain: rules.brain, described: rules.described }, { own: true, write: [work], brain: join("/home", ".gemini", "antigravity-cli", "brain"), described: join("/home", ".gemini", "antigravity-cli", "mcp", "opensourcebook") });
+    const rules = gateRules({ cwd: work, mcp: { name: "opensourcebook" }, workspace: { access: "full", own: true, connectorPort: 1, reach: { write: [work], folders: [sources], files: [join(root, "job", "README.md"), join(elsewhere, "paper.pdf")] } } }, home);
+    assert.deepEqual({ own: rules.own, write: rules.write, brain: rules.brain, described: rules.described }, { own: true, write: [work], brain: join(home, ".gemini", "antigravity-cli", "brain"), described: join(home, ".gemini", "antigravity-cli", "mcp", "opensourcebook") });
     const ask = (name: string, args: Record<string, unknown>) => gateDecision({ name, args }, rules, { conversationId: "c1", cwd: work }, gateLib).decision;
     for (const path of ["notes.md", join(work, "deep", "new.txt"), `file://${join(work, "a b.txt").replace(/ /g, "%20")}`]) {
       assert.equal(ask("write_file", { Path: path, Content: "x" }), "auto_approve", path);
       assert.equal(ask("edit_file", { Path: path }), "auto_approve", path);
       assert.equal(ask("read_file", { Path: path }), "auto_approve", path);
     }
-    for (const path of [join(sources, "paper.pdf"), join(sources, "notes.txt"), "../README.md", join(elsewhere, "paper.pdf"), join("/home", ".gemini", "antigravity-cli", "brain", "c1", ".system_generated", "steps", "3", "media_1.jpg")]) {
+    for (const path of [join(sources, "paper.pdf"), join(sources, "notes.txt"), "../README.md", join(elsewhere, "paper.pdf"), join(home, ".gemini", "antigravity-cli", "brain", "c1", ".system_generated", "steps", "3", "media_1.jpg")]) {
       assert.equal(ask("read_file", { Path: path }), "auto_approve", path);
       assert.equal(ask("write_file", { Path: path, Content: "x" }), "deny", `read only: ${path}`);
     }
-    for (const path of [join(elsewhere, "private.txt"), join(root, "job", "other.txt"), "../../elsewhere/private.txt", join(work, "sneaky.txt"), join(work, "out", "private.txt"), "/etc/passwd", join("/home", ".ssh", "id_rsa"), join("/home", ".gemini", "antigravity-cli", "brain", "c2", ".system_generated", "x")]) {
+    for (const path of [join(elsewhere, "private.txt"), join(root, "job", "other.txt"), "../../elsewhere/private.txt", join(work, "sneaky.txt"), join(work, "out", "private.txt"), "/etc/passwd", join(home, ".ssh", "id_rsa"), join(home, ".gemini", "antigravity-cli", "brain", "c2", ".system_generated", "x")]) {
       assert.equal(ask("read_file", { Path: path }), "deny", path);
       assert.equal(ask("write_file", { Path: path, Content: "x" }), "deny", path);
     }
