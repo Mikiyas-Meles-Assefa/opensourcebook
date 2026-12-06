@@ -14,7 +14,7 @@ Where Open Sourcebook is now, what comes next and how you can help. No dates are
 - A phone on the same Wi-Fi opens the web app by QR code, with a feed of what was made. It is covered by tests and not yet tried on a real phone.
 - A job carries on after a restart, a sleep or the agent's plan reaching its limit.
 - Videos are good, not great, and take minutes. Without a voice a video has no sound and audio is not available. A voice is an ElevenLabs or Speechify key, or Kokoro, which runs on the computer.
-- A Mac is the supported system. Linux is partly tried, and Windows is not tested by hand yet (help wanted).
+- A Mac is tried the most. Windows has made a finished video on a real computer, and Linux is partly tried (help wanted).
 - An iPhone app is in the repo, built with Xcode, and has not caught up with flashcards, audio and guides ([`IPHONE.md`](IPHONE.md)).
 
 [`LIMITS.md`](LIMITS.md) says what works with which agent and system.
