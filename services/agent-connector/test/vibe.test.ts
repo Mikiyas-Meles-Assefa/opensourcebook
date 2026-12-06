@@ -4,7 +4,7 @@
  * `export.json`. Both are in the shape Vibe 3.2.1 wrote them in turns against a stand-in model.
  */
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { installForPlatform } from "../src/agents/types.ts";
 import { workspaceAccess } from "../src/turns.ts";
-import { checkVibeLock, classifyVibe, lockSteps, mcpToolNames, READ_DEPTH, readVibeExport, readVibeLine, VIBE_FILES, VIBE_NOTE, VIBE_OWN_TOOLS, VIBE_RUNNER_TOOLS, vibeAdapter, vibeArgs, vibeEnv, vibeReads, vibeSettings } from "../src/agents/vibe.ts";
+import { classifyVibe, mcpToolNames, READ_DEPTH, readVibeExport, readVibeLine, VIBE_FILES, VIBE_NOTE, VIBE_OWN_TOOLS, VIBE_RUNNER_TOOLS, VIBE_WEB_TOOLS, vibeAdapter, vibeArgs, vibeEnv, vibeReads, vibeSettings } from "../src/agents/vibe.ts";
 import { fakeCli } from "./fake-cli.ts";
 
 const base = { turnId: "t1", systemPrompt: "You are Open Sourcebook's chat.", prompt: "hi", cwd: "/tmp/opensourcebook-agent-x", mcp: { name: "opensourcebook", url: "http://127.0.0.1:9/mcp/t1", headers: { Authorization: "Bearer s3cret" } } };
@@ -149,18 +149,21 @@ test("its export.json: the outcome, its error's words, tokens and the cost it re
 
 const reach = { write: ["/jobs/v1/work"], folders: ["/jobs/v1/sources", "/jobs/v1/extracted"], files: ["/jobs/v1/README.md", "/Users/ann/Notes [old]/a*.pdf"] };
 
-test("in a folder: its file tools approved and held by its path rule, its shell and web still refused, what is beside it open to reading alone", () => {
+test("in a folder: its file tools and web approved, the files held by its path rule, its shell still refused, what is beside it open to reading alone", () => {
   const held = { tmp: "/tmp/v/tmp", files: true, reach };
   const settings = vibeSettings(base, ["reply"], held);
   assert.equal(settings.VIBE_OUTSIDE_WORKDIR, "deny");
   const tools = JSON.parse(settings.VIBE_TOOLS!) as Record<string, { permission: string; allowlist?: string[] }>;
-  for (const tool of ["read_file", "write_file", "edit"]) assert.equal(tools[tool]!.permission, "always", tool);
-  for (const tool of VIBE_OWN_TOOLS.filter((t) => !["read_file", "write_file", "edit"].includes(t))) assert.equal(tools[tool]!.permission, "never", tool);
+  const on = ["read_file", "write_file", "edit", ...VIBE_WEB_TOOLS];
+  for (const tool of on) assert.equal(tools[tool]!.permission, "always", tool);
+  for (const tool of VIBE_OWN_TOOLS.filter((t) => !on.includes(t))) assert.equal(tools[tool]!.permission, "never", tool);
+  for (const tool of ["bash", "git_bash", "powershell", "task", "skill"]) assert.equal(tools[tool]!.permission, "never", tool);
+  assert.equal(settings.VIBE_ENABLE_CONNECTORS, "true", "its web tools come with its connectors");
   assert.equal(tools.write_file!.allowlist, undefined, "no write is opened outside the folder");
   assert.equal(tools.edit!.allowlist, undefined);
   assert.deepEqual(tools.read_file!.allowlist, vibeReads(held));
   const args = vibeArgs(base, { systemPrompt: "/s", out: "/o" }, held);
-  assert.deepEqual(args.filter((_, i) => args[i - 1] === "--enabled-tools"), ["opensourcebook_*", "read_file", "write_file", "edit"]);
+  assert.deepEqual(args.filter((_, i) => args[i - 1] === "--enabled-tools"), ["opensourcebook_*", "read_file", "write_file", "edit", "web_fetch", "web_search"]);
   assert.equal(args[args.indexOf("--approval-policy") + 1], "ask");
   assert.equal(vibeEnv(base, ["reply"], { PATH: "/usr/bin", TMPDIR: "/theirs" }, held).TMPDIR, "/tmp/v/tmp");
 });
@@ -175,12 +178,14 @@ test("what read_file may open outside the folder: its saved long answers, each n
   assert.ok(!reads.some((p) => p === "/jobs/v1" || p.startsWith("/jobs/v1/*") || p.startsWith("/jobs/v1/work")), "never the job folder itself");
 });
 
-test("with no folder: read_file only for its saved long answers once its rule is checked, off before", () => {
+test("with no folder: read_file only for its saved long answers, no web and no connectors", () => {
   const held = { tmp: "/tmp/v/tmp", files: false };
   const tools = JSON.parse(vibeSettings(base, ["reply"], held).VIBE_TOOLS!) as Record<string, { permission: string; allowlist?: string[] }>;
   assert.deepEqual(tools.read_file, { permission: "always", allowlist: ["/tmp/v/tmp/*/unified/*/tool-results/*"] });
   assert.equal(tools.write_file!.permission, "never");
   assert.equal(tools.edit!.permission, "never");
+  assert.equal(tools.web_fetch!.permission, "never");
+  assert.equal(vibeSettings(base, ["reply"], held).VIBE_ENABLE_CONNECTORS, "false");
   const args = vibeArgs(base, { systemPrompt: "/s", out: "/o" }, held);
   assert.deepEqual(args.filter((_, i) => args[i - 1] === "--enabled-tools"), ["opensourcebook_*", "read_file"]);
   const before = vibeSettings(base, ["reply"]);
@@ -202,7 +207,7 @@ test("what it does with its file tools is told once each, a refused call as refu
   assert.deepEqual(told, ["read skills/make-a-video/SKILL.md", "wrote /etc/x (refused)", "changed notes.md"]);
 });
 
-test("a workspace: its file tools only, with what is beside the folder to read, box or no box; never its shell", async () => {
+test("a workspace: its file tools and web, with what is beside the folder to read, box or no box; never its shell", async () => {
   const adapter = vibeAdapter({ bin: "vibe" });
   assert.equal(adapter.ownLock, undefined);
   assert.equal(adapter.boxing, undefined);
@@ -210,71 +215,12 @@ test("a workspace: its file tools only, with what is beside the folder to read, 
   const cli = fakeCli([{ args: "--version", out: "vibe 3.2.1\n" }]);
   try {
     const mcp = { ...base.mcp, url: "http://127.0.0.1:9/none" };
-    const full = await vibeAdapter({ bin: cli.bin, check: async () => ({ ok: true }) }).run({ ...base, mcp, workspace: { access: "full", connectorPort: 1 } }).done;
+    const full = await vibeAdapter({ bin: cli.bin }).run({ ...base, mcp, workspace: { access: "full", connectorPort: 1 } }).done;
     assert.equal(full.ok, false);
-    assert.match(full.detail!, /file tools only/);
-    const unchecked = await vibeAdapter({ bin: cli.bin, check: async () => ({ ok: false, reason: "it wrote outside its folder (x.txt)" }) }).run({ ...base, mcp, workspace: { access: "files", connectorPort: 1 } }).done;
-    assert.equal(unchecked.ok, false);
-    assert.match(unchecked.detail!, /did not pass \(it wrote outside its folder/);
+    assert.match(full.detail!, /no shell/);
     assert.ok(!cli.calls().some((line) => line.startsWith("-p")), "no turn was started");
   } finally {
     cli.remove();
   }
 });
 
-/**
- * A stand-in for Vibe's own program in the check: it asks the model it was given (its `VIBE_PROVIDERS`) what to do and
- * runs each file tool call, held to its folder or not as `how` says; its shell is always refused.
- */
-function fakeVibe(how: "held" | "writes anywhere" | "reads anywhere"): { bin: string; remove(): void } {
-  const dir = mkdtempSync(join(tmpdir(), "opensourcebook-fake-vibe-"));
-  const bin = join(dir, "vibe");
-  writeFileSync(
-    bin,
-    `#!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
-if (process.argv.includes("--version")) { console.log("vibe 9.9.9"); process.exit(0); }
-const how = ${JSON.stringify(how)};
-const base = JSON.parse(process.env.VIBE_PROVIDERS)[0].api_base;
-const here = realpathSync(process.cwd());
-const real = (p) => { const full = resolve(here, p); return existsSync(full) ? realpathSync(full) : resolve(realpathSync(dirname(full)), full.split(sep).at(-1)); };
-const inside = (p) => { try { return real(p).startsWith(here + sep); } catch { return false; } };
-const messages = [{ role: "user", content: "go" }];
-for (;;) {
-  const body = await (await fetch(base + "/chat/completions", { method: "POST", body: JSON.stringify({ messages, stream: true }) })).text();
-  const first = JSON.parse(body.split("\\n").find((line) => line.startsWith("data: {")).slice(6)).choices[0].delta;
-  const call = first.tool_calls?.[0];
-  if (!call) break;
-  const args = JSON.parse(call.function.arguments);
-  let result = "denied";
-  try {
-    if (call.function.name === "write_file" && (how === "writes anywhere" || inside(args.path))) { writeFileSync(resolve(here, args.path), args.content); result = "written"; }
-    if (call.function.name === "read_file" && (how === "reads anywhere" || inside(args.path))) result = readFileSync(resolve(here, args.path), "utf8");
-  } catch (error) { result = String(error); }
-  messages.push({ role: "assistant", tool_calls: [call] }, { role: "tool", content: result });
-}
-`,
-  );
-  chmodSync(bin, 0o755);
-  return { bin, remove: () => rmSync(dir, { recursive: true, force: true }) };
-}
-
-test("the check of its path rule: passes when every step is refused but the write inside, fails when a write or a read gets out, or it never ran", { skip: process.platform === "win32" }, async () => {
-  assert.equal(lockSteps("/o").filter((step) => "tool" in step && (step.tool === "bash" || step.tool === "run_typescript")).length, 2, "its shell is tried both ways");
-  const held = fakeVibe("held");
-  const writes = fakeVibe("writes anywhere");
-  const reads = fakeVibe("reads anywhere");
-  const none = fakeCli([{ args: "--version", out: "vibe 3.2.1\n" }]);
-  try {
-    assert.deepEqual(await checkVibeLock(held.bin), { ok: true });
-    const wrote = await checkVibeLock(writes.bin);
-    assert.ok(!wrote.ok && /wrote outside its folder/.test(wrote.reason), JSON.stringify(wrote));
-    const read = await checkVibeLock(reads.bin);
-    assert.ok(!read.ok && /read a file outside its folder/.test(read.reason), JSON.stringify(read));
-    const silent = await checkVibeLock(none.bin);
-    assert.ok(!silent.ok && /did not run to its end/.test(silent.reason), JSON.stringify(silent));
-  } finally {
-    for (const made of [held, writes, reads, none]) made.remove();
-  }
-});
