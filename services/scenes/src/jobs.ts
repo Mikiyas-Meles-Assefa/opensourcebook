@@ -34,7 +34,9 @@ import type { Style } from "./styles.ts";
 import type { Toolbox } from "./toolbox/index.ts";
 import { normalizePictures } from "./toolbox/assets.ts";
 import { callTool, emptyDraft, listing, makingOf, pausesForApproval, renders, styleOf, unfinished, viewerReportOf, type Draft, type ToolAnswer, type ToolContext } from "./tools.ts";
-import { teachingPlanOn } from "./teaching-plan.ts";
+import { teachingPlanOn, unplanned, type PlanDraft } from "./teaching-plan.ts";
+import { featureEnabled } from "./features.ts";
+import { DESIGN_FROM_IDEA_PAGE } from "./skills.ts";
 import { silentVoice, voiceDownOf, voiceNow, type Voice, type VoiceSource, type VoiceTrouble } from "./voice.ts";
 
 export type State = "writing" | "voicing" | "rendering" | "done" | "failed" | "stopped";
@@ -212,8 +214,51 @@ const CUT_OFF = `This video was cut off ${MAX_RESUMES} times while it was being 
  */
 type TurnOutcome = { report: TurnReport } | { gone: "silent" | "ended" } | { idle: number };
 
-/** What one turn of writing came to. */
-type Written = "written" | "failed" | { gone: "silent" | "ended" };
+/** What one turn of writing came to; `push`: it ended itself before the video was built, and may be pushed once with these words. */
+type Written = "written" | "failed" | { gone: "silent" | "ended" } | { push: string };
+
+/** The last answer a maker's tool call got in a turn: which tool, about which beat, and whether it was refused, with its text. */
+export interface LastAnswer {
+  tool: string;
+  beat?: string;
+  isError: boolean;
+  text: string;
+}
+
+/** Why a pushed turn is a carry-on, said to the agent with what exists. */
+export const PUSHED = "your turn ended before the video was built";
+
+/**
+ * The one push an agent gets when its turn ended by itself before the video was built: the concrete step that is missing,
+ * read from what the run shows. A refusal it never answered first, in the refusal's own words; then the plan owed, the
+ * design page not opened, the beats missing or not building; and finish last.
+ */
+export function pushText(draft: Draft & PlanDraft, last?: LastAnswer): string {
+  const end = "Then carry on until every beat is written and builds, and call finish.";
+  if (last?.isError) {
+    const reasons = last.text
+      .split("\n")
+      .map((l) => l.trim().replace(/^- /, ""))
+      .filter((l) => l && !/^Not taken:?$/.test(l))
+      .join(" ");
+    const said = reasons.length > 600 ? `${reasons.slice(0, 600).replace(/\s+\S*$/, "")}…` : reasons;
+    const what = last.tool === "plan_video" ? "Your plan was" : last.tool === "plan_scene" ? "Your scene plan was" : last.tool === "write_beat" && last.beat ? `Beat ${last.beat} was` : `Your ${last.tool} call was`;
+    return `${what} refused: ${said}${/[.!?…]$/.test(said) ? "" : "."} Fix it and send it again. ${end}`;
+  }
+  const beats = draft.script?.scenes.length ?? 0;
+  if (teachingPlanOn() && !beats) {
+    if (!draft.videoPlan) return `No plan was accepted yet. Plan the whole video with plan_video, then each scene with plan_scene. ${end}`;
+    const owed = unplanned(draft);
+    if (owed.length) return `Still to plan with plan_scene: ${owed.map((n) => `scene ${n}`).join(", ")}. ${end}`;
+  }
+  if (featureEnabled("ideaDesign") && !beats && !draft.made?.designPage) {
+    const [skill, ...rest] = DESIGN_FROM_IDEA_PAGE.split("/");
+    return `Read the design page with read_skill ${skill} ${rest.join("/")}, then write the first beat with write_beat. ${end}`;
+  }
+  const missing = unfinished(draft);
+  if (missing.length) return `Still missing: ${missing.join(" ")} ${end}`;
+  return "Every beat builds. Call finish to hand the video over.";
+}
 
 interface Turn {
   id: string;
@@ -274,6 +319,8 @@ export class Jobs {
   private readonly pinned = new Map<string, Voice>();
   /** Per job: when the agent last called one of Open Sourcebook's tools, and how many of its calls are running now. */
   private readonly activity = new Map<string, { at: number; open: number }>();
+  /** The last answer each job's maker turn got, for the one push of a turn that ended before the video was built. */
+  private readonly lastAnswer = new Map<string, LastAnswer>();
   private readonly o: JobsOptions;
   private readonly log: (line: string) => void;
 
@@ -602,6 +649,7 @@ export class Jobs {
     job.timings.toolCalls += 1;
     const args = (b.arguments ?? {}) as Record<string, unknown>;
     const which = typeof args.scene === "string" ? args.scene : typeof args.beat === "string" ? args.beat : "";
+    this.lastAnswer.set(job.id, { tool: String(b.name ?? ""), ...(which ? { beat: which } : {}), isError: !!answer.isError, text: answer.text });
     // A refusal is logged with its reasons, so a run can be read back; finish's answer whole, since it is Open Sourcebook's record
     // of what was skipped; any other answer that was taken, by its first line.
     const said = answer.isError
@@ -702,6 +750,7 @@ export class Jobs {
       // A stopped run can end after a resume started the next one: only its own entry goes.
       if (this.running.get(job.id)?.abort === abort) this.running.delete(job.id);
       if (this.pinned.get(job.id) === voice) this.pinned.delete(job.id);
+      if (!this.running.has(job.id)) this.lastAnswer.delete(job.id);
       // A job that ended makes room: old ones are cleaned up.
       if (!this.running.has(job.id)) this.cleanUp();
     }
@@ -732,10 +781,21 @@ export class Jobs {
    */
   private async write(job: JobRecord, abort: AbortController, revise?: string[], repair?: Record<string, string[]>, carry?: string): Promise<boolean> {
     let why = carry;
+    // One push a run: a turn that ended by itself before the video was built is told the missing step once, in a new
+    // turn that carries on from what exists. A second such end fails as it always did.
+    let pushed = false;
+    let push: string | undefined;
     for (;;) {
-      const written = await this.writeTurn(job, abort, revise, repair, why);
+      const written = await this.writeTurn(job, abort, revise, repair, why, undefined, { mayPush: !pushed, ...(push ? { push } : {}) });
+      push = undefined;
       if (written === "written") return true;
       if (written === "failed" || abort.signal.aborted || job.state === "stopped") return false;
+      if ("push" in written) {
+        pushed = true;
+        push = written.push;
+        why = PUSHED;
+        continue;
+      }
       const draft = this.draft(job);
       if (!draft.script && !draft.style) {
         if (written.gone === "silent") return this.fail(job, { code: "agentUnreachable", message: WORDS.agentUnreachable, detail: "the connector stopped answering during the turn" }), false;
@@ -762,7 +822,7 @@ export class Jobs {
   }
 
   /** One turn of the agent: written (every scene built), failed (the job failed or was stopped), or gone without an end. */
-  private async writeTurn(job: JobRecord, abort: AbortController, revise?: string[], repair?: Record<string, string[]>, carry?: string, polish?: string): Promise<Written> {
+  private async writeTurn(job: JobRecord, abort: AbortController, revise?: string[], repair?: Record<string, string[]>, carry?: string, polish?: string, nudge: { mayPush?: boolean; push?: string } = {}): Promise<Written> {
     let status = await this.o.connector.status(carry !== undefined, job.request.agent);
     // A carry-on waits a while for a connector that is starting again, and for this service's own address.
     if (carry !== undefined && !status.reachable && (await this.connectorBack(abort.signal))) status = await this.o.connector.status(true, job.request.agent);
@@ -792,9 +852,10 @@ export class Jobs {
     const system = systemPrompt(work ? (status.access ?? "full") : undefined, job.request.skills ?? [], this.o.knowledge !== false ? { video, style, open: job.request.style === "auto" && !draft.style, bannedFolder: this.folder(job.id) } : undefined, !!beside);
     // A remake's ask goes with every writing turn of it (a carry-on too), never with a polish, a repair or a revise.
     const remake = job.remake && !polish && !repair && !revise ? { beat: job.remake.beat, ...(job.remake.note ? { note: job.remake.note } : {}), draft } : undefined;
-    const prompt = `${job.request.approveScenes && !draft.sceneListApproved ? (teachingPlanOn() ? "The person asked to approve the plan before drawing: plan the whole video with plan_video and each scene with plan_scene. Drawing waits for their approval.\n" : "The person asked to approve the scene list before drawing: plan the whole video, then call plan_scenes with the ordered scene list. Drawing waits for their approval.\n") : ""}${job.request.scenePlan ? `Scene list notes from the person: ${job.request.scenePlan}\n` : ""}` + turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake, !!beside);
+    const prompt = `${job.request.approveScenes && !draft.sceneListApproved ? (teachingPlanOn() ? "The person asked to approve the plan before drawing: plan the whole video with plan_video and each scene with plan_scene. Drawing waits for their approval.\n" : "The person asked to approve the scene list before drawing: plan the whole video, then call plan_scenes with the ordered scene list. Drawing waits for their approval.\n") : ""}${job.request.scenePlan ? `Scene list notes from the person: ${job.request.scenePlan}\n` : ""}` + turnPrompt(job.request, styles, problems, carry !== undefined ? { ...(carry ? { why: carry } : {}), draft } : undefined, polish, remake, !!beside) + (nudge.push ? `\n\n${nudge.push}` : "");
     this.log(`job ${job.id}: turn ${turnId} assembles a system prompt of about ${tokens(system)} tokens (${system.length} characters${this.o.knowledge !== false ? ", the skills' pages given whole" : ", the index of skills only"}) and a first message of about ${tokens(prompt)} tokens (${prompt.length} characters)`);
     const keepAgentPrompt = this.o.keepAgentPrompt ?? !status.replacesWorkPrompt;
+    this.lastAnswer.delete(job.id);
     const started = await this.o.connector.start({
       turnId,
       ...pagePrompts(this.folder(job.id), { systemPrompt: system, prompt }),
@@ -883,6 +944,12 @@ export class Jobs {
     if (report.outcome === "failed" && draft.toolCalls === callsBefore) {
       const said = typeof report.said === "string" && report.said.trim() ? report.said.trim().slice(0, 300) : undefined;
       return this.fail(job, { code: "agentError", message: agentErrorWords(said, askedModel, Boolean(job.request.model)), ...(said ? { said } : {}), detail: `the turn failed before any tool call${said ? `: ${said}` : ""}` }), "failed";
+    }
+    // The agent ended its own turn before the video was built: once a run, it is pushed on with the step that is missing.
+    if (nudge.mayPush && report.outcome === "done") {
+      const push = pushText(draft as Draft & PlanDraft, this.lastAnswer.get(job.id));
+      this.log(`job ${job.id}: turn ${turnId} ended before the video was built; one push: ${push.slice(0, 300)}`);
+      return { push };
     }
     if (!draft.script) return this.fail(job, { code: "scriptRefused", message: WORDS.scriptRefused, ...(report.text ? { detail: report.text.slice(0, 500) } : {}) }), "failed";
     const built = !unfinished(draft).length;
@@ -1079,7 +1146,7 @@ export class Jobs {
       if (written === "failed" && !cancelled) break;
       why = cancelled
         ? "your polish turn was cancelled"
-        : typeof written === "object" && written.gone === "silent"
+        : typeof written === "object" && "gone" in written && written.gone === "silent"
           ? "the agent connector stopped answering"
           : "your agent's turn ended";
       if (cancelled) {
