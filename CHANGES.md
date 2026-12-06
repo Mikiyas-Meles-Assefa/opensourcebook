@@ -6,6 +6,7 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-06
 
+- Antigravity now makes videos the way Claude Code and Codex do: it works in each video's own folder with its own shell, files and web search on your Google sign-in, held to that folder by Antigravity's own sandbox, and it can now read the skills, long answers and preview pictures it was missing before. The first time, Open Sourcebook checks on your computer that the sandbox holds (about a minute).
 - More agents take the effort you pick: an API key (as OpenCode does), Qwen Code and Gemini CLI (low or high), and Mistral Vibe offers extra high and max too. GitHub Copilot's effort goes by the flag its CLI names today.
 - Cursor and GitHub Copilot can be signed in from the app's sign-in button, and Antigravity now shows whether it is signed in.
 - Antigravity's chat no longer asks for a model it does not have, and the model picker shows the models your account really lists.
