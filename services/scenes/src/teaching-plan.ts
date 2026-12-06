@@ -189,6 +189,19 @@ export function planOwed(draft: Draft & PlanDraft): string {
   return `No scene is written before every scene in the video plan has its plan. Still to plan with plan_scene: ${owed.map((n) => `scene ${n}`).join(", ")}. Then send this beat again.`;
 }
 
+/** The scene number in the video plan of a beat (the Nth beat is scene N), or 0 when it is none. */
+const sceneOfBeat = (draft: Draft & PlanDraft, beatId: string) => {
+  const n = (draft.script?.scenes.findIndex((s) => s.id === beatId) ?? -1) + 1;
+  return n > 0 && n <= (draft.videoPlan?.scenes.length ?? 0) ? n : 0;
+};
+
+/** The plan of the scene a beat is, while the switch is on; none for a beat that is no planned scene, or a plan saved before plans had fields. */
+export function planOfBeat(draft: Draft & PlanDraft, beatId: string): ScenePlan | undefined {
+  if (!teachingPlanOn() || !draft.videoPlan) return undefined;
+  const plan = draft.scenePlans?.[sceneOfBeat(draft, beatId)];
+  return plan && typeof plan === "object" ? plan : undefined;
+}
+
 /**
  * What a taken beat's answer ends with: the plan of the scene it is (the Nth beat is scene N), in full, and the next
  * scene's plan in short. Empty when the beat is not a planned scene.

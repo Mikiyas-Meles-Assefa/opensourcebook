@@ -45,7 +45,7 @@ import { shelf } from "./shelf.ts";
 import { FACTS_HEAD, emptyMaking, noteCall, piecesIn, reviewSummary, seenByCut, withDefaults, type Making, type MakingLog, type Seen } from "./making.ts";
 import type { ReviewRecord } from "./review.ts";
 import { beatFrames, beatFramesOn, describeBeatFrames, judgeBefore, keepShown, type FramesShown, type Judgment } from "./beat-frames.ts";
-import { PLAN_TOOLS, allPlanned, planOwed, plansBeside, teachingPlanOn, videoPlansAfterAbout, type PlanDraft } from "./teaching-plan.ts";
+import { PLAN_TOOLS, allPlanned, planOfBeat, planOwed, plansBeside, teachingPlanOn, videoPlansAfterAbout, type PlanDraft } from "./teaching-plan.ts";
 
 export interface SceneDraft {
   source?: string;
@@ -534,8 +534,9 @@ const writeBeat: Tool = {
         const why = built.undepicted?.length ? `Its picture draws things that are not depicted yet.` : `Its picture does not build${typeof input.source === "string" ? "" : " on these word times"}. ${built.problems.length} problem${built.problems.length === 1 ? "" : "s"} (line numbers count the source's lines, from 1):`;
         return fail([...head, took, ...wrong, why, ...built.problems.slice(0, 25).map((p) => `- ${p}`), ...(built.warnings.length ? ["Also:", ...built.warnings.map((w) => `- ${w}`)] : []), "Send the beat again with what it needs (only the fields that change)."].filter(Boolean).join("\n"));
       }
-      // What it drew at its own moments, at phone size, with the words said then (src/beat-frames.ts); else, over the whole beat, a strip.
-      const frames = built.scene && beatFramesOn() ? await beatFrames(sceneContext(ctx, beatId)!, source, { ...built, scene: built.scene }, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-frames`), { writes: d.writes, previous: script.scenes[script.scenes.findIndex((s) => s.id === beatId) - 1]?.id, polish: ctx.draft.review?.state === "polishing" }) : undefined;
+      // What it drew at its own moments, at phone size, with the words said then and its plan's step meant then (src/beat-frames.ts); else, over the whole beat, a strip.
+      const planned = planOfBeat(ctx.draft, beatId);
+      const frames = built.scene && beatFramesOn() ? await beatFrames(sceneContext(ctx, beatId)!, source, { ...built, scene: built.scene }, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-frames`), { writes: d.writes, previous: script.scenes[script.scenes.findIndex((s) => s.id === beatId) - 1]?.id, polish: ctx.draft.review?.state === "polishing", ...(planned ? { plan: planned } : {}) }) : undefined;
       if (frames) keepShown(ctx.draft, beatId, frames.shown);
       // Its stills came back with the answer: the beat as it stands has been seen.
       if (frames?.images.length) d.looked = true;
