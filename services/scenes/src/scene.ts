@@ -11,12 +11,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { when } from "../engine/core/compile.ts";
+import { evaluate } from "../engine/core/evaluate.ts";
 import { featureEnabled, type FeatureFlags } from "../engine/core/features.ts";
 import type { Scene, Theme } from "../engine/core/types.ts";
 import type { BuildOptions } from "../engine/language/build.ts";
 import { themeFrom } from "../engine/render/theme.ts";
 import { worldOf } from "../engine/style/world.ts";
 import { parse } from "../engine/language/syntax.ts";
+import { safeArea } from "../engine/language/layout.ts";
 import type { Project } from "../schemas/project.ts";
 import { frameReadings } from "../pipeline/lib/instrument-notes.ts";
 import { inventory, keptAt, lookFrames, measureLayout, readOf, wordsOnScreen, wordsOnWords, type Finding, type Thing } from "../pipeline/lib/look.ts";
@@ -180,6 +182,9 @@ export async function buildScene(c: SceneContext, written: string, folder: strin
   // Words on words do not read, so they fail the scene like a build problem, each clash named with where and when.
   const clashes = wordsOverWords(job, scene, source);
   if (clashes.length) return { ok: false, theme, problems: clashes, warnings: checked.warnings, serious: [], notes: checked.notes, seconds };
+  // What sits in the caption strip is covered by the captions, so it fails the scene the same way, each thing named once.
+  const low = underCaptions(job, scene, source);
+  if (low.length) return { ok: false, theme, problems: low, warnings: checked.warnings, serious: [], notes: checked.notes, seconds };
   const notes: string[] = [];
   const said = review(job, source, result).trim();
   if (said) notes.push(said);
@@ -317,6 +322,66 @@ function wordsOverWords(job: Job, scene: Scene, source: string): string[] {
     const where = `x ${span(p.box.x0, p.box.x1, scene.width)}, y ${span(p.box.y0, p.box.y1, scene.height)} of the frame`;
     return `${line ? `line ${line}: ` : ""}${named(p.a)} and ${named(p.b)} are written on top of each other ${during}, at ${where} (${Math.round(p.share * 100)}% of the smaller), so neither reads. Give each its own room: put them in one stack or row, move one, or drop the first before the second arrives.`;
   });
+}
+
+const safeBottom = (W: number, H: number) => safeArea(W, H).y + safeArea(W, H).h / 2;
+
+/** Where the captions are burned into the video (video/Video.tsx: rows 1640 to 1810 of a 1920 tall frame), as shares of its height. */
+export const CAPTION_STRIP = { top: 1640 / 1920, bottom: 1810 / 1920 };
+
+/**
+ * Drawn things and words that sit inside the caption strip at the measured frames, one problem for each thing written:
+ * its id and line, from when to when, and what to do. A thing counts when a real part of it is in the strip (a sixth of
+ * the strip's height and a sixth of what is seen of the thing) at two checks or more, so a large thing whose edge
+ * reaches the strip is not counted, and neither is one that only passes through. What covers the frame (a background, a picture that fills it) is not a thing in the
+ * strip; neither is a body that runs through the strip and out of the frame's bottom, ground that runs off its left,
+ * right and bottom, a close view the engine's own camera chose, or what cannot be seen.
+ */
+function underCaptions(job: Job, scene: Scene, source: string): string[] {
+  const { doc } = parse(plainMoments(source, job.opts), kitKinds());
+  const lines = new Map<string, number>();
+  const walk = (items: { id: string; line: number; children: unknown[] }[]) => items.forEach((i) => (lines.has(i.id) || lines.set(i.id, i.line), walk(i.children as never)));
+  doc.states.forEach((st) => walk(st.items as never));
+  const [W, H] = [scene.width, scene.height];
+  const strip = { x0: 0, y0: H * CAPTION_STRIP.top, x1: W, y1: H * CAPTION_STRIP.bottom };
+  const size = (b: { x0: number; y0: number; x1: number; y1: number }) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0);
+  const clip = (b: { x0: number; y0: number; x1: number; y1: number }, to: typeof strip) => ({ x0: Math.max(b.x0, to.x0), y0: Math.max(b.y0, to.y0), x1: Math.min(b.x1, to.x1), y1: Math.min(b.y1, to.y1) });
+  const found = new Map<string, { parts: Set<string>; text?: string; frames: number[] }>();
+  // A close view the engine chose itself (the scene writes no camera line) is the engine's framing, not the writer's placing.
+  const ownCamera = doc.states.some((st) => st.commands.some((c) => c.do === "camera"));
+  for (const { frame } of checkFrames(job, scene, source)) {
+    const here = new Set<string>();
+    if (!ownCamera && Number(evaluate(scene, frame).find((n) => n.id === "camera")?.props.scaleX ?? 1) > 1.001) continue;
+    for (const t of inventory(scene, frame)) {
+      if (t.opacity < 0.3) continue;
+      const seen = clip(t.box, { x0: 0, y0: 0, x1: W, y1: H });
+      // What covers the frame is behind everything, the captions too.
+      if (size(seen) > W * H * 0.6) continue;
+      // A body larger than the view, running from above the strip out past the bottom of the frame (the ground of a
+      // close-up, a tall thing the camera has gone into), is not a thing placed in the strip either.
+      if (t.box.y0 < strip.y0 && t.box.y1 >= H) continue;
+      // Ground: a filled band that runs off the frame's left, right and bottom is behind the captions as a background is.
+      if (t.box.x0 <= 0 && t.box.x1 >= W && t.box.y1 >= H) continue;
+      const low = clip(t.box, strip);
+      if (low.y1 - low.y0 < (strip.y1 - strip.y0) / 6 || size(low) < size(seen) / 6) continue;
+      const top = t.owner.split(".")[0]!;
+      const entry = found.get(top) ?? { parts: new Set<string>(), frames: [] };
+      entry.parts.add(t.owner);
+      if (t.kind === "text" && !entry.text) entry.text = t.text;
+      if (!here.has(top)) entry.frames.push(frame);
+      here.add(top);
+      found.set(top, entry);
+    }
+  }
+  const out: string[] = [];
+  for (const [top, x] of found) {
+    if (x.frames.length < 2) continue;
+    const line = lines.get(top);
+    const parts = [...x.parts].filter((id) => id !== top).slice(0, 3);
+    const what = `${top}${x.text ? ` ("${x.text.slice(0, 40)}")` : ""}${parts.length ? `, its ${parts.join(", ")}` : ""}`;
+    out.push(`${line ? `line ${line}: ` : ""}${what}${line ? "" : ", left by an earlier scene,"} is inside the caption strip from ${sec(x.frames[0]!, scene.fps)} to ${sec(x.frames.at(-1)!, scene.fps)} (y ${CAPTION_STRIP.top.toFixed(2)}–${CAPTION_STRIP.bottom.toFixed(2)} of the frame, where the captions are written over the picture), so the captions cover it. Move it up, above y ${(safeBottom(W, H) / H).toFixed(2)} of the frame, or frame it higher with the camera.`);
+  }
+  return out;
 }
 
 /** Measured findings a viewer cannot miss. */
