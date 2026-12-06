@@ -21,6 +21,12 @@ The lines are kept under the day they landed and are never reordered, because an
 - A file an agent reads with its own tools now counts for OpenCode, an API key, Cursor, GitHub Copilot and Antigravity, as it did for Claude Code and Codex, so their videos are not stopped before the first beat for a skill they did read.
 - Under the hood, a turn can now hand the agent pictures and go on from the agent's earlier session (Claude Code, Codex, OpenCode, an API key, GitHub Copilot; sessions on Antigravity too). The chat does not use these yet.
 - The effort you pick for OpenCode now reaches it, as the model's own variant. A model without that effort stops and says which effort and which model, so you can pick another.
+- Cursor now makes videos with its own shell, files and web search in each video's own folder on a Mac or Linux, held to that folder by Cursor's own sandbox, and it takes pictures and goes on from its earlier session. On Windows it keeps its file tools only.
+- Qwen Code works in a video's own folder with its own shell, files and web on a Mac, held there by its own sandbox.
+- GitHub Copilot works in a video's own folder with its own shell, files and web on your Copilot sign-in, held there by Copilot's own sandbox (tried on a Mac; Linux and Windows by its help).
+- OpenCode and an API key work in a video's own folder with their shell, files and web on a Mac, held there by Open Sourcebook's own sandbox around OpenCode; elsewhere they keep their file tools only.
+- Mistral Vibe works in a video's own folder with its file tools and web search, and reads the video's sources beside it; its shell stays off, as nothing in Vibe holds one.
+- Gemini CLI works in a video's own folder with its own shell, files and web on a Mac, held there by its own tool sandbox (not yet tried on a real model).
 
 ## 2026-12-05
 
