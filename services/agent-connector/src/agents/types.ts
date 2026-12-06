@@ -267,6 +267,11 @@ export interface FilesOnly {
    * alone: rules of an agent's own that open a path open it to writes too, or a whole folder for one file.
    */
   readonly reads?: boolean;
+  /**
+   * True when its own rules hold what the caller named beside its folder to reading (writes there refused), so it is
+   * opened with or without the box.
+   */
+  readonly ownReads?: boolean;
 }
 
 /**
