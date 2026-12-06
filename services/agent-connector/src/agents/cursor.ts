@@ -22,8 +22,13 @@
  * that leads out of it, or a `.cursor` folder (settings, rules, hooks or MCP servers it would read as the folder's
  * own), is refused at the start.
  *
+ * Its effort goes on the model's name, in brackets (`--model 'name[effort=high]'`, as its own help gives it for the
+ * models that take settings), so an effort needs a model picked. Read from the help of 2026.12.04; not tried on a
+ * signed-in account yet, so which models take which levels is left to Cursor, whose words end the turn when one does not.
+ *
  * Whether it is signed in it says itself (`cursor-agent status --format json`, reading only `isAuthenticated`). Its
- * JSON events give each tool call once it is made, not while it is written, so there are no drafts.
+ * JSON events give each tool call once it is made, not while it is written, so there are no drafts; each call to a
+ * tool of its own in a folder goes to the log as it starts (`cursorOwnTool`).
  */
 import { programOf } from "./locate.ts";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -31,9 +36,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linksOut } from "./folder.ts";
 import { heardLimit } from "./limit.ts";
-import { agentEnv, allLines, firstLine, Remembered, run, saidOf, stop } from "./process.ts";
+import { agentEnv, allLines, firstLine, ownToolLine, Remembered, run, saidOf, stop } from "./process.ts";
 import { marks } from "./marks.ts";
-import type { AgentAdapter, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
+import type { AgentAdapter, AgentEffort, AgentInfo, AgentModel, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
 
 export interface CursorOptions {
   bin?: string;
@@ -41,6 +46,13 @@ export interface CursorOptions {
 
 export const CURSOR_NOTE = "Answers with the Cursor account (or Cursor API key) Cursor's CLI agent is signed in with on this computer.";
 export const CURSOR_FILES = "Works in each piece of work's own folder with its file tools only (read, write, search), on what Cursor's agent signs in with: no shell or web of its own.";
+
+/** The levels offered for `effort=` on a model's name, lightest first; a model may take only some of them, or none. */
+export const CURSOR_EFFORTS: readonly AgentEffort[] = [
+  { id: "low", label: "Low", weight: "light" },
+  { id: "medium", label: "Medium", weight: "medium" },
+  { id: "high", label: "High", weight: "high" },
+];
 
 /** Its tools in every turn, by the names of its own tool calls: calling one of Open Sourcebook's tools, and listing them. */
 export const CURSOR_MCP_TOOLS = ["mcp_tool_call", "get_mcp_tools_tool_call"];
@@ -58,9 +70,13 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
     label: "Cursor",
     mark: marks.cursor,
     signIn: `${name} login`,
+    // Its login opens the browser and ends by itself once the person has signed in there: nothing is typed back.
+    signInCommand: () => ({ bin: where(), args: ["login"] }),
     // From its own install page.
     install: { command: "curl https://cursor.com/install -fsS | bash", url: "https://cursor.com/docs/cli/installation" },
     filesOnly: { note: CURSOR_FILES },
+    // None by default: an effort only when one is picked, as not every model takes one.
+    efforts: CURSOR_EFFORTS,
     async info(): Promise<AgentInfo> {
       const bin = where();
       const version = await firstLine(bin, ["--version"]);
@@ -80,10 +96,15 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
         const refused = cursorFolderProblem(spec.cwd);
         if (refused) return { done: Promise.resolve({ ok: false, problem: "error", detail: refused }), kill: () => undefined };
       }
+      // An effort is a setting of a model, so it needs one named.
+      if (spec.effort && !spec.model) {
+        const said = `Cursor takes the "${spec.effort}" effort only with a model picked: pick one of its models, or no effort.`;
+        return { done: Promise.resolve({ ok: false, problem: "error", said, detail: said }), kill: () => undefined };
+      }
       const own = mkdtempSync(join(tmpdir(), "opensourcebook-cursor-"));
       const files = writeCursorFiles(spec, own);
       const seen: CursorFacts = {};
-      const spawned = run(bin, cursorArgs(spec, files.plugin), { cwd: spec.cwd, stdin: cursorPrompt(spec), env: cursorEnv(files.config), onLine: (line) => readCursorLine(line, seen) });
+      const spawned = run(bin, cursorArgs(spec, files.plugin), { cwd: spec.cwd, stdin: cursorPrompt(spec), env: cursorEnv(files.config), onLine: (line) => readCursorLine(line, seen, spec.onOwnTool) });
       let killed = false;
       const done = spawned.exited.then(({ code, stderr, missing }): TurnEnd => {
         rmSync(own, { recursive: true, force: true });
@@ -138,8 +159,19 @@ export function cursorArgs(spec: TurnSpec, pluginDir: string): string[] {
     pluginDir,
     "--allowed-tools",
     [...CURSOR_MCP_TOOLS, ...(files ? CURSOR_FILE_TOOLS : [])].join(","),
-    ...(spec.model ? ["--model", spec.model] : []),
+    ...(spec.model ? ["--model", cursorModel(spec.model, spec.effort)] : []),
   ];
+}
+
+/**
+ * A model's name with the effort in its brackets (`name[effort=high]`), beside any settings the name already carries
+ * (`name[context=1m]` becomes `name[context=1m,effort=high]`); an effort the name already sets is replaced.
+ */
+export function cursorModel(model: string, effort?: string): string {
+  if (!effort) return model;
+  const found = /^([^[\]]+)\[([^\]]*)\]$/.exec(model);
+  const kept = found ? found[2]!.split(",").map((part) => part.trim()).filter((part) => part && !/^effort\s*=/.test(part)) : [];
+  return `${found ? found[1] : model}[${[...kept, `effort=${effort}`].join(",")}]`;
 }
 
 /** Its settings for one turn (`cli-config.json` in `CURSOR_CONFIG_DIR`): only Open Sourcebook's tools allowed, the rest refused. */
@@ -241,7 +273,7 @@ interface CursorFacts {
 }
 
 /** One line of `cursor-agent --print --output-format stream-json`. Lines that are not JSON are ignored. */
-export function readCursorLine(line: string, seen: CursorFacts): void {
+export function readCursorLine(line: string, seen: CursorFacts, onOwnTool?: (what: string) => void): void {
   let event: Record<string, unknown>;
   try {
     event = JSON.parse(line) as Record<string, unknown>;
@@ -254,7 +286,11 @@ export function readCursorLine(line: string, seen: CursorFacts): void {
     const words = Array.isArray(content) ? content.flatMap((part) => (part && typeof part === "object" && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string" ? [(part as { text: string }).text] : [])).join("") : "";
     if (words) seen.text = words;
   }
-  if (event.type === "tool_call" && event.subtype === "started") seen.text = undefined;
+  if (event.type === "tool_call" && event.subtype === "started") {
+    seen.text = undefined;
+    const own = onOwnTool ? cursorOwnTool(event.tool_call) : undefined;
+    if (own) onOwnTool!(own);
+  }
   if (event.type === "result") {
     seen.status = event.subtype === "success" && event.is_error !== true ? "success" : "error";
     if (typeof event.result === "string") seen.result = event.result;
@@ -275,6 +311,31 @@ export function readCursorLine(line: string, seen: CursorFacts): void {
       if (output !== undefined) seen.tokensOut = output;
     }
   }
+}
+
+/**
+ * One short line for a call to a tool of its own, from a `tool_call` event: the call is an object with one key naming
+ * the tool (`readToolCall`, `editToolCall`, `grepToolCall`, …) over its `args`. Calls to Open Sourcebook's tools
+ * (`mcpToolCall`) and its listing of them give none.
+ */
+export function cursorOwnTool(call: unknown): string | undefined {
+  if (typeof call !== "object" || call === null) return undefined;
+  for (const [key, value] of Object.entries(call as Record<string, unknown>)) {
+    const args = (typeof value === "object" && value !== null ? ((value as { args?: unknown }).args ?? {}) : {}) as Record<string, unknown>;
+    if (/^(mcp|getMcpTools|listMcpResources|readMcpResource)ToolCall$/.test(key)) return undefined;
+    if (key.endsWith("ToolCall")) return ownToolLine(key.slice(0, -"ToolCall".length), typeof args === "object" && args !== null ? args : {});
+    // A tool it names itself: `{ function: { name, arguments } }`, the arguments as JSON text.
+    if (key === "function" && typeof value === "object" && value !== null && typeof (value as { name?: unknown }).name === "string") {
+      let input: Record<string, unknown> = {};
+      try {
+        input = JSON.parse(String((value as { arguments?: unknown }).arguments ?? "{}")) as Record<string, unknown>;
+      } catch {
+        // Its name alone.
+      }
+      return ownToolLine((value as { name: string }).name, input);
+    }
+  }
+  return undefined;
 }
 
 /** Why a turn failed, from its own words. */
