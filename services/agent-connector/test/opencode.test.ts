@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { classifyOpenCode, fileReference, linksOut, modelName, OPENCODE_FILES, OPENCODE_NOTE, openCodeAdapter, openCodeArgs, openCodeConfig, openCodeEnv, readOpenCodeLine, readOpenCodeModels } from "../src/agents/opencode.ts";
+import { classifyOpenCode, fileReference, linksOut, modelName, OPENCODE_EFFORTS, OPENCODE_FILES, OPENCODE_NOTE, openCodeAdapter, openCodeArgs, openCodeConfig, openCodeEnv, readOpenCodeLine, readOpenCodeModels, variantUnavailable } from "../src/agents/opencode.ts";
 import { fakeCli } from "./fake-cli.ts";
 
 const base = { turnId: "t1", systemPrompt: "You are Open Sourcebook's chat.", prompt: "hi", cwd: "/tmp/opensourcebook-agent-x", mcp: { name: "opensourcebook", url: "http://127.0.0.1:8650/mcp/t1", headers: { Authorization: "Bearer s3cret" } } };
@@ -32,6 +32,37 @@ test("its command line: a private server of its own, JSON events, Open Sourceboo
   assert.ok(!openCodeArgs(base).includes("-m"), "its own default model");
   assert.ok(!openCodeArgs(base).includes(base.prompt), "the prompt goes on stdin");
   assert.equal(modelName("anthropic__claude-sonnet"), "anthropic/claude-sonnet");
+});
+
+test("its effort goes on the model as its variant; no effort names no variant", () => {
+  const adapter = openCodeAdapter({ bin: "/nonexistent/opencode" });
+  assert.deepEqual(adapter.efforts, OPENCODE_EFFORTS);
+  assert.deepEqual(adapter.efforts!.map((e) => e.id), ["low", "medium", "high", "xhigh", "max"]);
+  assert.equal(adapter.defaultEfforts, undefined, "a variant only when one is picked");
+  assert.deepEqual(openCodeArgs({ ...base, model: "opencode-go__deepseek-v4.1-flash", effort: "high" }).slice(-2), ["-m", "opencode-go/deepseek-v4.1-flash#high"]);
+  assert.deepEqual(openCodeArgs({ ...base, model: "opencode-go__deepseek-v4.1-flash" }).slice(-2), ["-m", "opencode-go/deepseek-v4.1-flash"]);
+  assert.ok(!openCodeArgs({ ...base, model: "opencode__big-pickle" }).some((arg) => arg.includes("#")));
+});
+
+test("an effort the model has no variant for ends the turn saying which effort and which model; an effort with no model is refused before it starts", async () => {
+  const VARIANT = '{"type":"error","timestamp":1796552631133,"sessionID":"ses_3","error":{"type":"provider.no-route","message":"Variant unavailable for opencode-go/deepseek-v4.1-flash: medium"}}';
+  const plain = 'OpenCode\'s model deepseek-v4.1-flash (opencode-go) has no "medium" effort. Pick another effort for it, or no effort.';
+  assert.equal(variantUnavailable("Variant unavailable for opencode-go/deepseek-v4.1-flash: medium"), plain);
+  assert.equal(variantUnavailable("Free usage limit reached"), undefined);
+  const cli = fakeCli([{ args: "run --standalone", out: `${VARIANT}\n`, code: 1 }]);
+  try {
+    const end = await openCodeAdapter({ bin: cli.bin }).run({ ...base, cwd: tmpdir(), model: "opencode-go__deepseek-v4.1-flash", effort: "medium" }).done;
+    assert.equal(end.ok, false);
+    assert.equal(end.problem, "error");
+    assert.equal(end.said, plain);
+    assert.ok(cli.calls()[0]!.includes("opencode-go/deepseek-v4.1-flash#medium"));
+    const noModel = await openCodeAdapter({ bin: cli.bin }).run({ ...base, cwd: tmpdir(), effort: "high" }).done;
+    assert.equal(noModel.ok, false);
+    assert.match(noModel.said ?? "", /"high" effort only with a model picked/);
+    assert.equal(cli.calls().length, 1, "never started");
+  } finally {
+    cli.remove();
+  }
 });
 
 test("its settings for a turn: only Open Sourcebook's MCP server, every tool refused but Open Sourcebook's, Open Sourcebook's prompt as the agent's own by a file, no sharing or title call", () => {
