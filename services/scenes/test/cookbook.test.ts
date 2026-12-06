@@ -77,6 +77,7 @@ test("a style with slices is offered only its own; a style without, or a video w
   for (const style of slicedStyles()) assert.ok(listStyles().some((s) => s.id === style), `examples/${style}/ is not a style`);
   const own = slices("whiteboard");
   assert.deepEqual(own.map((s) => s.name), ["raft", "tides"]);
+  assert.deepEqual(slices("documentary").map((s) => s.name), ["broad-street", "rosetta"]);
   const sliced: ForVideo = { language: "# The scene language", examples: "whiteboard" };
   const files = skillFiles(sliced).filter((f) => f.startsWith("make-a-video/references/examples/"));
   assert.deepEqual(files, own.map((s) => `make-a-video/references/examples/whiteboard/${s.name}.md`));
@@ -89,7 +90,8 @@ test("a style with slices is offered only its own; a style without, or a video w
   writeSkills(out, sliced);
   assert.ok(existsSync(join(out, "make-a-video", "references", "examples", "whiteboard", "tides.md")));
   assert.ok(!existsSync(join(out, "make-a-video", "references", "examples", "balloon.md")));
-  for (const video of [{ language: "x", examples: "flat" }, { language: "x" }] as ForVideo[]) {
+  const unsliced = listStyles().find((s) => !slicedStyles().includes(s.id))!.id;
+  for (const video of [{ language: "x", examples: unsliced }, { language: "x" }] as ForVideo[]) {
     const offered = skillFiles(video).filter((f) => f.startsWith("make-a-video/references/examples/"));
     assert.deepEqual(offered, examples().map((e) => `make-a-video/references/examples/${e.name}.md`), JSON.stringify(video));
     assert.equal(readSkill("make-a-video", "references/examples/whiteboard/raft.md", video), undefined);
@@ -98,7 +100,7 @@ test("a style with slices is offered only its own; a style without, or a video w
 });
 
 test("a slice's whole-video plan is read from between its markers, as written; a slice without them has none", () => {
-  for (const s of slices("whiteboard")) {
+  for (const s of slicedStyles().flatMap((style) => slices(style))) {
     const plan = s.videoPlan;
     assert.ok(plan, `${s.name} marks its whole-video plan`);
     assert.ok(s.text.includes(`<!-- video plan -->\n\n${plan}\n\n<!-- end video plan -->`), `${s.name}: as written`);
@@ -117,10 +119,14 @@ for (const style of slicedStyles()) {
       const toolbox = emptyToolbox();
       let previous: Handoff | undefined;
       for (const part of s.scenes) {
+        // A slice's pictures are kept by its own job with save_image; the build needs only their names, so each stands
+        // on one picture from the fixtures.
+        const files = Object.fromEntries([...part.source.matchAll(/\basset=(\S+)/g)].map((m) => [m[1]!, "documentary-map.png"]));
+        const assets = { root: join(import.meta.dirname, "fixtures"), files };
         const words = wordsOf(part.narration).length;
         for (const m of part.source.matchAll(/@(\d+)/g)) assert.ok(Number(m[1]) < words, `${s.name} scene ${part.scene}: @${m[1]} is past its ${words} words`);
         const scene = { id: `s${part.scene}`, narration: part.narration, onScreenText: [], visual: s.about, cites: [] };
-        const built = await buildScene({ title: s.title, idea: s.about, brief: "", style, frame: { width: 1080, height: 1920 }, scene, timing: estimate(part.narration), toolbox, ...(previous ? { previous } : {})}, part.source, join(folder, "slices", style, s.name, String(part.scene)));
+        const built = await buildScene({ title: s.title, idea: s.about, brief: "", style, frame: { width: 1080, height: 1920 }, scene, timing: estimate(part.narration), toolbox, assets, ...(previous ? { previous } : {})}, part.source, join(folder, "slices", style, s.name, String(part.scene)));
         assert.deepEqual(built.problems, [], `${s.name} scene ${part.scene}:\n${built.problems.join("\n")}`);
         assert.equal(built.ok, true);
         const measured = built.serious.filter((x) => /^(Words cut by the frame edge|Words too small|Writing on top of writing)/.test(x));
