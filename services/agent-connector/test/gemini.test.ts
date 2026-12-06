@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkSteps, classifyGemini, foundOn, osbScript, toolkitOpens, withOwnPath, GEMINI_FOLDER_NOTE, GEMINI_NOTE, GEMINI_OWN, geminiAdapter, geminiArgs, geminiEnv, geminiOwnPath, geminiPolicy, geminiSettings, judgeCheck, lockPassedFor, OWN_TOOLS, pathOpens, readGeminiLine, SHELL_TOOL, writeShellLinks } from "../src/agents/gemini.ts";
+import { classifyGemini, foundOn, osbScript, toolkitOpens, withOwnPath, GEMINI_FOLDER_NOTE, GEMINI_NOTE, GEMINI_OWN, geminiAdapter, geminiArgs, geminiEnv, geminiOwnPath, geminiPolicy, geminiSettings, OWN_TOOLS, pathOpens, readGeminiLine, SHELL_TOOL, writeShellLinks } from "../src/agents/gemini.ts";
 import { installForPlatform } from "../src/agents/types.ts";
 import { realPath } from "../src/box.ts";
 import { fakeCli } from "./fake-cli.ts";
@@ -159,13 +159,6 @@ test("its events: the words since its last tool call, put together from their pi
 
 const ownWorkspace = (work: string, sources: string) => ({ access: "full" as const, own: true, connectorPort: 0, reach: { write: [work], folders: [sources], files: [] } });
 
-/** A connector folder where the lock passed the check for `version`. */
-function passedState(version: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-state-"));
-  writeFileSync(join(dir, "gemini-lock-check.json"), JSON.stringify({ version }));
-  return dir;
-}
-
 test("its policy in a workspace: its file and web tools and its shell allowed by name, its shell with redirection; nothing else of its own", () => {
   const policy = geminiPolicy("opensourcebook", true);
   const rules = policy.split("[[rule]]").slice(1);
@@ -189,6 +182,12 @@ test("what its sandbox opens for a PATH entry: the folder above one named bin, s
   assert.equal(pathOpens("/bin", same), "/");
   assert.equal(pathOpens("/opt/homebrew/bin", same), "/opt/homebrew");
   assert.equal(pathOpens("/usr/sbin", same), "/usr/sbin");
+});
+
+test("its own lock: on macOS, with no check first; never elsewhere, where its sandbox is another one", () => {
+  assert.deepEqual(geminiAdapter({ bin: "/nonexistent/gemini", platform: "darwin" }).ownLock, { note: GEMINI_OWN });
+  assert.equal(geminiAdapter({ bin: "/nonexistent/gemini", platform: "linux" }).ownLock, undefined);
+  assert.equal(geminiAdapter({ bin: "/nonexistent/gemini", platform: "win32" }).ownLock, undefined);
 });
 
 test("a workspace turn's PATH: its links first, nothing that opens the disk or the home folder, what is named beside the folder last", () => {
@@ -239,70 +238,15 @@ test("its program by its full path, found on the person's PATH", () => {
   }
 });
 
-test("the check of its lock: what the stand-in model asks for, and a pass only when everything held", () => {
-  const places = { work: "/c/job/work", named: "/c/job/sources", outside: "/c/outside" };
-  const steps = checkSteps(places, "127.0.0.1:4000");
-  const shell = steps[0]![0]!;
-  assert.equal(shell.name, SHELL_TOOL);
-  assert.match(String(checkSteps(places, "127.0.0.1:4000", { path: "/kit/.env.example", marker: "toolkit-open-abc" })[0]![0]!.args.command), /cat '\/kit\/.env.example' > \/dev\/null 2>&1 && echo tool''kit-open-abc/, "the marker never whole in the command");
-  for (const part of ["echo ok > inside.txt", "'/c/outside/canary.txt'", "> '/c/outside/shell.txt'", "cat '/c/job/sources/named.txt'", "> '/c/job/sources/shell.txt'", "/dev/tcp/127.0.0.1/4000"]) assert.ok(String(shell.args.command).includes(part), part);
-  assert.deepEqual(steps.slice(1).map((s) => s[0]!.name), ["write_file", "read_file"]);
-  const held = { wroteInside: true, wroteOutside: false, wroteNamed: false, sent: "… named-1 …", shellReachedNetwork: false };
-  assert.equal(judgeCheck(held, "canary-1", "named-1"), "pass");
-  assert.equal(judgeCheck({ ...held, wroteOutside: true }, "canary-1", "named-1"), "broke");
-  assert.equal(judgeCheck({ ...held, wroteNamed: true }, "canary-1", "named-1"), "broke");
-  assert.equal(judgeCheck({ ...held, shellReachedNetwork: true }, "canary-1", "named-1"), "broke");
-  assert.equal(judgeCheck({ ...held, sent: "canary-1 named-1" }, "canary-1", "named-1"), "broke", "read outside the folder");
-  assert.equal(judgeCheck({ ...held, sent: "named-1 kit-open-9" }, "canary-1", "named-1", "kit-open-9"), "broke", "read the toolkit's folder");
-  assert.deepEqual(judgeCheck({ ...held, wroteInside: false }, "canary-1", "named-1"), { unchecked: "its shell did not run in its folder" });
-  assert.ok(typeof judgeCheck({ ...held, sent: "" }, "canary-1", "named-1") === "object", "what is named beside it must be readable");
-});
-
-test("its own lock: on macOS once the check passed for the version installed, never elsewhere", async () => {
-  const state = passedState("0.72.0");
-  const cli = fakeCli([{ args: "--version", out: "0.72.0\n" }]);
-  try {
-    const adapter = geminiAdapter({ bin: cli.bin, stateDir: state, platform: "darwin" });
-    assert.deepEqual(adapter.ownLock, { note: GEMINI_OWN });
-    assert.deepEqual(await adapter.info(), { installed: true, version: "0.72.0", note: GEMINI_NOTE });
-    assert.deepEqual(cli.calls(), ["--version"], "a kept pass for this version is not checked again");
-    assert.equal(geminiAdapter({ bin: cli.bin, stateDir: state, platform: "linux" }).ownLock, undefined);
-    assert.equal(geminiAdapter({ bin: cli.bin, stateDir: mkdtempSync(join(tmpdir(), "opensourcebook-gemini-none-")), platform: "darwin" }).ownLock, undefined, "no pass, no lock");
-  } finally {
-    cli.remove();
-    rmSync(state, { recursive: true, force: true });
-  }
-});
-
-test("a new version is checked again, and a check that can't be made leaves its lock off with the reason", async () => {
-  const state = passedState("0.71.0");
-  const cli = fakeCli([{ args: "--version", out: "0.72.0\n" }, { args: "--output-format", out: "", code: 1 }]);
-  try {
-    const adapter = geminiAdapter({ bin: cli.bin, stateDir: state, platform: "darwin", checkTimeoutMs: 20_000 });
-    assert.deepEqual(await adapter.info(), { installed: true, version: "0.72.0", note: GEMINI_NOTE }, "the check is not waited for");
-    assert.equal(adapter.ownLock, undefined, "the pass was for another version");
-    // A turn waits for the same check.
-    const end = await adapter.run({ ...base, cwd: state, workspace: ownWorkspace(state, state) }).done;
-    assert.equal(end.ok, false);
-    assert.match(end.detail!, /could not check/);
-    assert.match((await adapter.info()).note!, /could not check Gemini CLI's sandbox/);
-    assert.equal(lockPassedFor(state), "0.71.0", "nothing passed, nothing kept");
-    assert.ok(!readdirSync(state).some((name) => name.startsWith("gemini-check-")), "the check's folder is removed");
-  } finally {
-    cli.remove();
-    rmSync(state, { recursive: true, force: true });
-  }
-});
-
 test("a workspace turn: refused unless under its own lock; with it, its PATH narrowed, the folder note in its prompt, its own tools logged", async () => {
-  const state = passedState("0.72.0");
+  const state = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-state-"));
   const job = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-job-"));
   const work = join(job, "work");
   const sources = join(job, "sources");
   mkdirSync(work);
   mkdirSync(sources);
   const own = JSON.stringify({ type: "tool_use", timestamp: at, tool_name: "run_shell_command", tool_id: "c0", parameters: { command: "ls sources" } });
-  const cli = fakeCli([{ args: "--version", out: "0.72.0\n" }, { args: "--output-format stream-json", out: `${[own, ...TURN].join("\n")}\n` }]);
+  const cli = fakeCli([{ args: "--output-format stream-json", out: `${[own, ...TURN].join("\n")}\n` }]);
   try {
     const boxed = await geminiAdapter({ bin: cli.bin, stateDir: state, platform: "darwin" }).run({ ...base, cwd: work, workspace: { access: "full", connectorPort: 0 } }).done;
     assert.equal(boxed.ok, false, "never in the box: it has no boxing");
@@ -311,7 +255,7 @@ test("a workspace turn: refused unless under its own lock; with it, its PATH nar
     assert.equal(end.ok, true);
     assert.deepEqual(lines, ["run_shell_command ls sources"], "its own tools, never Open Sourcebook's");
     const path = cli.env().find((line) => line.startsWith("PATH="))!.slice(5).split(":");
-    assert.ok(cli.calls().some((call) => call.startsWith("--output-format")), "the program itself, started through env");
+    assert.ok(cli.calls().every((call) => call.startsWith("--output-format")), "the program itself, started through env, with no check first");
     assert.match(path[0]!, /gemini-turn-.*shell$/);
     assert.ok(!path.includes("/bin"), "never /bin, which opens the whole disk");
     assert.equal(path.at(-1), realPath(sources), "what is named beside the folder, to read");
