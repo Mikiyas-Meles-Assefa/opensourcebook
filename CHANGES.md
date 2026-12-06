@@ -6,10 +6,19 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-05
 
+- Every word the app shows is now in one file, so the app can be translated: a new language is a copy of that file with the words translated (docs/TRANSLATING.md says how). Once there is more than one language, Settings › Appearance has a Language list to pick from.
+- You can use an API key instead of a coding agent: in Setup or Settings › Providers pick API key, choose who it is from (OpenRouter, DeepSeek, OpenAI, Anthropic and more) and paste it, or try free models with no key; Open Sourcebook sets up the rest by itself and the pickers list that key's models.
+- Chat and every maker now run only through your agent; the old setting for a model API key on the engine is gone. A key of your own still works through OpenCode.
+- A plan of one thing made outside Make, from the chat say, now shows as the thing it made (a video, a quiz, a guide) in Made here, the chat, the Library and the player, once it has started.
+- A stopped video that you start again now uses the reviewer you have picked for it then, not only the one it started with.
+- The docs have a Questions people ask page, a How it works page, a Free, and what it costs page, install steps for each system with what to click the first time, and a note on local models, so most questions have a heading to link to.
+- A web page you add keeps its figures and pictures: they are saved beside the page and its Markdown, which point to them, and videos and guides can show them like a PDF's figures.
+- A new docs page, How cite-checking works, says exactly what the word-for-word check on a cite compares, what happens when a cite fails in the chat and in each thing made, and what the check does not prove.
 - Open Sourcebook on your computer now runs the engine and the web app as plain Node programs, so starting no longer needs the Workers local runtime.
 - Large PDFs, spreadsheets and uploads are read further: figures from long PDFs, every sheet and row of a spreadsheet, and files up to 512 MB; long sources keep up to a million characters, and makers still read a compact outline rather than the whole text at once.
 - A video with many passages no longer drops ones past the old limit; the writing prompt summarises each source instead of listing every preview line.
 - Oversized pictures from a tool call are shrunk to fit the agent instead of being dropped silently; the original file on disk is left alone.
+- Three more agents can be yours: Gemini CLI, Qwen Code and Mistral Vibe, each on the sign-in or key you set up in it, with only Open Sourcebook's tools.
 
 ## 2026-12-03
 

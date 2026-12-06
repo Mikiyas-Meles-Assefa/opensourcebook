@@ -13,6 +13,7 @@ import { newNameOf, settingOf, underNewNames } from "./old-names.ts";
 import { writePrivate, type Secrets } from "./secrets.ts";
 import { existsSync, readFileSync } from "node:fs";
 import type { RunKeys } from "./opener.ts";
+import { keyHomeOf } from "./apikey.ts";
 
 export interface Wiring {
   /** The repo root. */
@@ -77,7 +78,7 @@ export interface Program {
 export const url = (w: Wiring, id: string) => `http://127.0.0.1:${w.ports[id]}`;
 
 /**
- * The engine's settings file for its Node start (`--env-file`): the person's own `engine/.dev.vars` (their model keys, if
+ * The engine's settings file for its Node start (`--env-file`): the person's own `engine/.dev.vars` (their own keys, if
  * any), then any setting the engine knows (named in `.dev.vars.example`) that is set in the launcher's environment,
  * then the wiring to the other programs, which always wins. Rewritten at each start, kept in `.opensourcebook/` like the
  * secrets. A setting under its name from before the rename (old-names.ts) is read and written under its new name.
@@ -180,6 +181,8 @@ export const PROGRAMS: Program[] = [
         // The scenes service holds a narrower token: turns only in its own folder, and only its own turns.
         OPENSOURCEBOOK_CONNECTOR_SCENES_TOKEN: w.secrets.SCENES_CONNECTOR_TOKEN,
         OPENSOURCEBOOK_CONNECTOR_SCENES_ROOTS: scenesJobs(w),
+        // Where an API key the person pasted in is kept, with the OpenCode it runs through (cli/apikey.ts); read at each turn.
+        OPENSOURCEBOOK_KEY_HOME: keyHomeOf(w.home),
       },
     }),
     health: (w) => ({ path: "/status", token: w.secrets.OPENSOURCEBOOK_CONNECTOR_TOKEN }),

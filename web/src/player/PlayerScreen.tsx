@@ -17,7 +17,9 @@ import { EndCard } from "./EndCard";
 import { placeProps, usePlace, useSources } from "./place";
 import type { PlayerProps } from "./players";
 import { renderPlayer } from "./registry";
+import { t } from "../strings";
 import "./player.css";
+import { viewShowsAsItem } from "../project/studio";
 
 /**
  * One thing made, filling the window in its format's player, inside the
@@ -71,19 +73,19 @@ export function PlayerScreen() {
   if (!o)
     return (
       <main className="main">
-        <LoadState loading={output.loading} error={output.error} what="this item" onRetry={() => void output.reload()} page />
+        <LoadState loading={output.loading} error={output.error} what={t("playerScreen.thisItem")} onRetry={() => void output.reload()} page />
       </main>
     );
 
   // A thing asked for on its own is made as a one-item plan the person never sees as a plan, so it goes back to its project.
-  const direct = place.view?.plan.direct === true;
+  const direct = place.view !== undefined && viewShowsAsItem(place.view);
   const inPlan = place.known && !direct && place.total > 1;
   const back = direct && o.projectId
-    ? { to: `/projects/${o.projectId}`, label: "Back to the project" }
+    ? { to: `/projects/${o.projectId}`, label: t("playerScreen.backToProject") }
     : o.planId && o.projectId
-      ? { to: `/projects/${o.projectId}?plan=${o.planId}`, label: "Back to the plan" }
-      : { to: "/library", label: "Back to the Library" };
-  const full = { label: "Exit full view", to: o.projectId ? `/projects/${o.projectId}?play=${encodeURIComponent(o.id)}` : back.to };
+      ? { to: `/projects/${o.projectId}?plan=${o.planId}`, label: t("playerScreen.backToPlan") }
+      : { to: "/library", label: t("playerScreen.backToLibrary") };
+  const full = { label: t("playerScreen.exitFullView"), to: o.projectId ? `/projects/${o.projectId}?play=${encodeURIComponent(o.id)}` : back.to };
 
   // Down goes to the next made thing, and after the last to the end card; up comes back.
   const next = place.next;
@@ -101,7 +103,7 @@ export function PlayerScreen() {
 
   let body;
   if (ended) body = <PlanEnd view={place.view} onBack={() => navigate(back.to)} go={go} />;
-  else if (!place.ready) body = <LoadState loading error={undefined} what="this item" page />;
+  else if (!place.ready) body = <LoadState loading error={undefined} what={t("playerScreen.thisItem")} page />;
   else
     body = (
       <ChromeSlot key={`${o.id}-${jump?.n ?? 0}`} onReport={setReport}>
@@ -176,7 +178,7 @@ function Played({ type, props }: { type: string; props: PlayerProps }) {
   return (
     renderPlayer(formats, type, props) ?? (
       <div className="main">
-        <Empty title="No web player for this format yet">It was made; its player comes with that format.</Empty>
+        <Empty title={t("playerScreen.noPlayerTitle")}>{t("playerScreen.noPlayerBody")}</Empty>
       </div>
     )
   );
@@ -190,23 +192,23 @@ function PlanEnd({ view, onBack, go }: { view: ReturnType<typeof usePlace>["view
   const coming = items.some((i) => !i.outputId && i.status !== "failed");
   return (
     <EndCard
-      whole="plan"
+      whole={t("playerScreen.wholePlan")}
       total={items.length}
       done={items.filter((i) => i.done).length}
       coming={coming}
-      back={{ label: "Back to the project", onClick: onBack }}
+      back={{ label: t("playerScreen.backToProject"), onClick: onBack }}
       left={left?.outputId ? { onClick: () => go(left.outputId!) } : undefined}
     />
   );
 }
 
 /** The end of a thing: mark it done on the plan (a quiz sends its graded result with it). */
-export function Finish({ done, error, onDone, label = "Mark done" }: { done: boolean; error: unknown; onDone: (result?: Json) => void; label?: string }) {
+export function Finish({ done, error, onDone, label = t("playerScreen.markDone") }: { done: boolean; error: unknown; onDone: (result?: Json) => void; label?: string }) {
   return (
     <div className="finish">
       {done ? (
         <span className="st done">
-          <Icon name="check" /> Marked done.
+          <Icon name="check" /> {t("playerScreen.markedDone")}
         </span>
       ) : (
         <button className="btn" type="button" onClick={() => onDone()}>

@@ -1,8 +1,16 @@
 import type { Item, PlanView } from "../api/types";
 import { orderFeed, type FeedEntry } from "../feed/order";
+import { t } from "../strings";
 
 /** The row in Make that starts a plan: always these words, whatever the shapes. */
-export const PLAN_ROW = { title: "Plan a whole subject", sub: "Items in order, made one after another" };
+export const PLAN_ROW = {
+  get title() {
+    return t("studioPanel.planRowTitle");
+  },
+  get sub() {
+    return t("studioPanel.planRowSub");
+  },
+};
 
 /**
  * Which plans the Studio panel lists: only the ones that have started
@@ -22,6 +30,18 @@ export function inStudio(view: PlanView): boolean {
 export function unstartedOutsideChats(views: PlanView[]): PlanView[] {
   return views.filter((v) => v.plan.kickedOffAt === undefined && !v.plan.chatId && v.plan.status !== "discarded");
 }
+
+/**
+ * Whether a plan shows as the one thing it makes rather than as a plan: a thing made at once, and a started plan of
+ * one item made anywhere else (from the chat, say), whatever its shape. A plan of one item not started yet stays a
+ * plan, where it is read, edited and started.
+ */
+export function showsAsItem(plan: Pick<PlanView["plan"], "direct" | "kickedOffAt">, items: number): boolean {
+  return plan.direct === true || (plan.kickedOffAt !== undefined && items === 1);
+}
+
+/** The same for a plan view, from its items. */
+export const viewShowsAsItem = (view: PlanView): boolean => showsAsItem(view.plan, view.items.length);
 
 /**
  * Where a thing made at once stands, as its row in Made here shows it: made

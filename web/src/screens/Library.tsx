@@ -12,13 +12,15 @@ import { useLoad } from "../app/useLoad";
 import { GlimpseFace } from "../design/GlimpseFace";
 import { findFormat, lookFor } from "../design/formatLook";
 import { Empty } from "../design/ui";
+import { t } from "../strings";
 import "./library.css";
+import { showsAsItem } from "../project/studio";
 
 type View = "gallery" | "list";
 
 /** Everything made, newest first, filtered by format and project and found by its words. */
 export function Library() {
-  useTitle("Library");
+  useTitle(t("library.title"));
   const client = useApi();
   const formats = useFormats();
   const [params, setParams] = useSearchParams();
@@ -57,11 +59,15 @@ export function Library() {
   // Things deleted here: gone from the list at once.
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const rows = [...(first.data?.rows ?? []), ...(extra?.rows ?? [])].filter((o) => !gone.has(o.id));
-  // Only a thing made at once can be deleted on its own: its plan is that one thing. One inside a larger plan goes only with the whole plan.
+  // Only a thing whose plan is that one thing can be deleted on its own (made at once, or a started plan of one item). One inside a larger plan goes only with the whole plan.
   const planProjects = [...new Set(rows.filter((o) => o.planId && o.projectId).map((o) => o.projectId!))].sort();
   const direct = useLoad(async () => {
     const lists = await Promise.all(planProjects.map((id) => client.listPlans(id).catch(() => [])));
-    return new Set(lists.flat().filter((p) => p.direct).map((p) => p.id));
+    const plans = lists.flat();
+    // A plan's counts leave out items it skipped, so one that may be a plan of one item is read whole to be sure.
+    const maybe = plans.filter((p) => !p.direct && showsAsItem(p, p.counts.total));
+    const ones = await Promise.all(maybe.map((p) => client.getPlan(p.id).then((v) => (showsAsItem(v.plan, v.items.length) ? p.id : undefined), () => undefined)));
+    return new Set([...plans.filter((p) => p.direct).map((p) => p.id), ...ones.filter((id): id is string => id !== undefined)]);
   }, [client, planProjects.join(",")]).data;
   const cursor = extra ? extra.nextCursor : first.data?.nextCursor;
   const titleOf = new Map((projects.data ?? []).map((p) => [p.id, p.title]));
@@ -84,11 +90,11 @@ export function Library() {
 
   return (
     <>
-      <h1 className="sr-only">Library</h1>
+      <h1 className="sr-only">{t("library.title")}</h1>
       <div className="libtop">
-        <div className="chips" role="group" aria-label="Format">
+        <div className="chips" role="group" aria-label={t("library.format")}>
           <button type="button" className="chip" aria-pressed={type === ""} onClick={() => setFilter("type", "")}>
-            All{counts ? ` · ${counts.total}` : ""}
+            {t("library.all")}{counts ? ` · ${counts.total}` : ""}
           </button>
           {formats.map((f) => (
             <button key={f.id} type="button" className="chip" aria-pressed={type === f.id} onClick={() => setFilter("type", f.id)}>
@@ -98,32 +104,32 @@ export function Library() {
           ))}
         </div>
         <span className="sp" />
-        <select className="libproject" aria-label="Project" value={project} onChange={(e) => setFilter("project", e.target.value)}>
-          <option value="">All projects</option>
+        <select className="libproject" aria-label={t("library.project")} value={project} onChange={(e) => setFilter("project", e.target.value)}>
+          <option value="">{t("library.allProjects")}</option>
           {/* An archived project's things are not in the Library; it is offered only when a link already chose it. */}
           {(projects.data ?? []).filter((p) => !p.archivedAt || p.id === project).map((p) => (
             <option key={p.id} value={p.id}>
               {p.title}
             </option>
           ))}
-          <option value="none">No project</option>
+          <option value="none">{t("library.noProject")}</option>
         </select>
-        <div className="views" role="group" aria-label="Layout">
+        <div className="views" role="group" aria-label={t("library.layout")}>
           <button type="button" aria-pressed={view === "gallery"} onClick={() => setFilter("view", "")}>
-            Grid
+            {t("library.grid")}
           </button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setFilter("view", "list")}>
-            List
+            {t("library.list")}
           </button>
         </div>
       </div>
-      <LoadState loading={first.loading && !first.data} error={first.error} what="the Library" onRetry={() => void first.reload()} />
-      {first.data && rows.length === 0 && !search && <Empty title="Nothing here yet">Things show up here once a plan makes them.</Empty>}
+      <LoadState loading={first.loading && !first.data} error={first.error} what={t("library.what")} onRetry={() => void first.reload()} />
+      {first.data && rows.length === 0 && !search && <Empty title={t("library.emptyTitle")}>{t("library.emptyBody")}</Empty>}
       {first.data && rows.length === 0 && search && (
-        <Empty title={`Nothing matches “${search}”`}>
-          Try fewer words, or{" "}
+        <Empty title={t("library.noMatch", { search })}>
+          {t("library.tryFewer")}{" "}
           <button className="link" type="button" onClick={() => setFilter("q", "")}>
-            clear the search
+            {t("library.clearSearch")}
           </button>
           .
         </Empty>
@@ -138,11 +144,11 @@ export function Library() {
                   <span className="tt">{o.title}</span>
                   {view === "list" && o.glimpse?.text && <span className="gl">{o.glimpse.text}</span>}
                   <span className="sb">
-                    <span className="sbl">{[lookFor(formats, o.type).label, o.projectId ? (titleOf.get(o.projectId) ?? "A project") : "No project"].join(" · ")}</span>
+                    <span className="sbl">{[lookFor(formats, o.type).label, o.projectId ? (titleOf.get(o.projectId) ?? t("library.aProject")) : t("library.noProject")].join(" · ")}</span>
                     {(measureText(o.size) || o.done) && (
                       <span className="sbr">
                         {measureText(o.size) && <span className="sz"> · {measureText(o.size)}</span>}
-                        {o.done && <span className="ok"> · done</span>}
+                        {o.done && <span className="ok"> · {t("library.done")}</span>}
                       </span>
                     )}
                   </span>
@@ -156,7 +162,7 @@ export function Library() {
       <ErrorNotice error={moreError} />
       {cursor && (
         <button className="btn ghost more" type="button" onClick={loadMore}>
-          Load more
+          {t("library.loadMore")}
         </button>
       )}
     </>
@@ -180,16 +186,16 @@ function DeleteMade({ output, planId, formats, onDeleted }: { output: OutputSumm
       setAsking(false);
       onDeleted();
     } catch (e) {
-      setError(isApiError(e, "plan_running") ? new Error("It is still being made. Stop it first, then delete it.") : e);
+      setError(isApiError(e, "plan_running") ? new Error(t("library.stillMaking")) : e);
       setBusy(false);
     }
   }
   return (
     <>
-      <RowMenu name={output.title} items={[{ label: "Delete…", danger: true, run: () => (setError(undefined), setAsking(true)) }]} />
+      <RowMenu name={output.title} items={[{ label: t("library.deleteMenu"), danger: true, run: () => (setError(undefined), setAsking(true)) }]} />
       {asking && (
-        <Confirm title={`Delete “${output.title}” for good?`} action="Delete" busy={busy} error={error} onConfirm={() => void remove()} onCancel={() => (setAsking(false), setError(undefined))}>
-          <p>This {one} goes for good: it leaves Made here and the Library. This can't be undone.</p>
+        <Confirm title={t("library.deleteTitle", { title: output.title })} action={t("library.delete")} busy={busy} error={error} onConfirm={() => void remove()} onCancel={() => (setAsking(false), setError(undefined))}>
+          <p>{t("library.deleteBody", { one })}</p>
         </Confirm>
       )}
     </>

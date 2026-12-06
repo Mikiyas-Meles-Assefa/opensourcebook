@@ -1,3 +1,5 @@
+English | [简体中文](README.zh-CN.md)
+
 # Open Sourcebook
 
 **The open-source NotebookLM (now Gemini Notebook) alternative with explainer videos.**
@@ -31,7 +33,7 @@ Preparing for an exam · reading a stack of papers · getting a new colleague up
 
 Add your PDFs, notes, slides, papers, repos and links. Open Sourcebook turns them into a short explainer video, drawn scene by scene, and into flashcards, a quiz, a guide, audio and answers. Every cite is checked word for word against your source.
 
-Free and open source. It runs on your own computer, on the AI plan you already have (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and more) or on a model API key, and your files stay on your computer.
+Free and open source. It runs on your own computer, on the AI plan you already have (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and more) or on an API key through OpenCode, and your files stay on your computer.
 
 Website: [opensourcebook.app](https://opensourcebook.app)
 
@@ -41,13 +43,13 @@ Website: [opensourcebook.app](https://opensourcebook.app)
 |---|---|
 | **Explainer videos, drawn for your material** | Each scene is designed around its idea and moves like motion graphics, not slides. The agent looks at its own frames as it works and fixes them, and a fresh viewer reviews the cut before you see it. With captions, and with narration, music and sound effects once you set a voice. |
 | **Four styles, any length up to 30 minutes** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own space, camera and transitions, picked by its picture. Ask for 30 seconds or a full walkthrough, or let the length fit the material. |
-| **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. A key works too: a Gemini, DeepSeek or OpenRouter key for chat, flashcards and quizzes, or any provider you connect in OpenCode for everything, videos included. |
-| **Six agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity and GitHub Copilot. Pick who makes each kind of thing, with which model and effort. |
+| **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. A key works too, through OpenCode: connect any provider there and it runs everything, videos included. |
+| **Nine agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code and Mistral Vibe. Pick who makes each kind of thing, with which model and effort. |
 | **A whole set from one request** | "Get me ready for Friday's exam" or "get a new teammate up to speed on this runbook" becomes a plan of videos, flashcards, quizzes, audio and guides in order. Look it over, change it, start it. |
 | **Flashcards that come back** | Nine kinds of card, from fill the gap to label the picture. The ones you miss return in the same sitting and on later days until they stick. |
 | **Quizzes that grade your working** | Choices, problems worked in steps, things to order, pairs to match, a line to draw on a graph. Three questions, or a timed practice exam. |
 | **Almost any source** | PDFs, slides, Word, Excel and EPUB files, scans and photos of notes (their text read on your computer), web pages, YouTube and podcasts, papers by DOI, arXiv id or Zotero, GitHub repos, code and notebooks, feeds, email, and exported notes and chats. Or open a folder and it stays in sync. |
-| **Answers you can check** | Every cite is checked word for word against your source, and opens the passage it came from. |
+| **Answers you can check** | Every cite is checked word for word against your source, and opens the passage it came from ([how the check works](docs/guide/cite-checking.md)). |
 | **Voices** | A voice service's key, or a free voice that runs on your computer, with 28 English voices to pick from and hear. |
 | **Audio, guides and a mind map** | A voice that walks you through your sources, notes to keep with a cite at every claim, and your sources' main ideas drawn as a map in the chat. |
 | **Talk back to anything** | Ask about a moment of a video, a card or a quiz answer, or say "make it shorter". One scene of a video can be made again from a note. |
@@ -63,7 +65,7 @@ Download the desktop app ([what is new](docs/RELEASES.md)):
 | [Mac (Apple Silicon)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-mac-arm64.dmg) | [Windows (beta)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-win-x64.exe) | [Linux (beta)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-linux-x64.AppImage) |
 |---|---|---|
 
-The apps are not signed yet. On a Mac, if it says Apple could not verify it, open System Settings › Privacy & Security and choose Open Anyway; on Windows, choose More info › Run anyway.
+The apps are not signed yet. On a Mac, if it says Apple could not verify it, open System Settings › Privacy & Security and choose Open Anyway; on Windows, choose More info › Run anyway. Step by step for each system, Linux too: [`docs/guide/desktop-app.md`](docs/guide/desktop-app.md).
 
 Or install it with one line. On a Mac or Linux, paste this into a terminal:
 
@@ -98,6 +100,9 @@ Open Sourcebook is made and used on a Mac, where the install has been tried from
 | Cursor | Your Cursor plan | ✓ | ✓ | ✓ |
 | Antigravity | Your Google (Gemini) plan | ✓ | ✓ | ✓ |
 | GitHub Copilot | Your Copilot plan | ✓ | ✓ | ✓ |
+| Gemini CLI | A Gemini API key, Vertex AI or a Code Assist plan | ✓ | ✓ | ✓ |
+| Qwen Code | Qwen's own sign-in, a coding plan or an API key | ✓ | ✓ | ✓ |
+| Mistral Vibe | Your Mistral account or API key | ✓ | ✓ | ✓ |
 
 Used most with Claude Code and Codex. If an agent fails for you, open an issue and it gets fixed. What has been run for real with each, and on which system: [`docs/LIMITS.md`](docs/LIMITS.md).
 
@@ -138,7 +143,9 @@ Everyone is welcome, and pull requests are encouraged. Fix what is broken, add w
 
 ## Docs
 
-- Using it: [`docs/USING.md`](docs/USING.md), [`docs/INSTALL.md`](docs/INSTALL.md), [`docs/VOICE.md`](docs/VOICE.md), [`docs/PHONE.md`](docs/PHONE.md), [`docs/COMMAND.md`](docs/COMMAND.md).
+All of them, grouped: [`docs/`](docs/README.md), or with search at [opensourcebook.app/docs](https://opensourcebook.app/docs/). Questions people ask: [`docs/FAQ.md`](docs/FAQ.md).
+
+- Using it: [`docs/guide/how-it-works.md`](docs/guide/how-it-works.md), [`docs/guide/cost.md`](docs/guide/cost.md), [`docs/USING.md`](docs/USING.md), [`docs/INSTALL.md`](docs/INSTALL.md), [`docs/VOICE.md`](docs/VOICE.md), [`docs/PHONE.md`](docs/PHONE.md), [`docs/COMMAND.md`](docs/COMMAND.md).
 - What is true today: [`docs/LIMITS.md`](docs/LIMITS.md), [`docs/PRIVACY.md`](docs/PRIVACY.md), [`SECURITY.md`](SECURITY.md), [`CHANGES.md`](CHANGES.md).
 - Changing it: [`docs/DEVELOPING.md`](docs/DEVELOPING.md), [`docs/EXTENDING.md`](docs/EXTENDING.md), [`docs/STRUCTURE.md`](docs/STRUCTURE.md), [`AGENTS.md`](AGENTS.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 - Where it is going and why: [`docs/PLAN.md`](docs/PLAN.md), [`docs/VISION.md`](docs/VISION.md), [`docs/DECISIONS.md`](docs/DECISIONS.md).

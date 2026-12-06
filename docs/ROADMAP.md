@@ -1,6 +1,6 @@
 # Roadmap
 
-Where Open Sourcebook is going, release by release. Each line links to its issue, which has the details and the plan. ✅ done · 🟡 partly done · ⬜ not started. Updated 2026-12-05.
+Where Open Sourcebook is going, release by release. Each line links to its issue, which has the details and the plan. ✅ done · 🟡 partly done · ⬜ not started. Updated 2026-12-06.
 
 Want to help? Pick a ⬜ line whose issue has no one assigned, and say so on the issue.
 
@@ -69,11 +69,16 @@ All twelve steps are built (style worlds for 4 styles so far), each behind its o
 ## 0.3.1: Fixes (now)
 
 - ✅ A blocked web page (an "Access Denied" page, say) is saved as if it were read, instead of failing ([#137](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/137))
-- ⬜ Web page sources don't keep their figures and pictures
+- ✅ Web page sources don't keep their figures and pictures ([#151](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/151))
 - ⬜ The voice pauses mid-sentence, and narration pace should fit each video
-- ⬜ The reviewer setting is ignored when a stopped video is resumed: it is sent only on the first start
+- ✅ The reviewer setting is ignored when a stopped video is resumed: it is sent only on the first start ([#152](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/152))
 - ✅ In a browser, the path box of Open a folder reloads the page ([#136](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/136))
-- ⬜ A one-item plan made outside Make shows as a plan, not as the thing it made
+- ✅ A one-item plan made outside Make shows as a plan, not as the thing it made ([#155](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/155))
+- ✅ Use an API key: paste a key from OpenRouter, DeepSeek, OpenAI, Anthropic or others, and the app sets up what it needs on its own, with that key's models in the picker ([#31](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/31))
+- ✅ More agents: Mistral Vibe, Gemini CLI and Qwen Code ([#157](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/157))
+- ✅ All the app’s words in one English file, so anyone can translate it ([#153](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/153), [how](TRANSLATING.md))
+- ✅ A docs page on how cite-checking works: what is checked, what happens when a cite fails, and what isn't checked ([#150](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/150))
+- ✅ Docs answer the questions people asked, each with a heading to link to ([#158](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/pull/158))
 
 ## 0.3.x: Loose ends
 
