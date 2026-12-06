@@ -16,7 +16,7 @@
  */
 import { pagePrompts } from "./prompt-pages.ts";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { readLimit, type AgentProblem, type Connector, type LimitReset } from "./connector.ts";
 import { BESIDE_WORK, copyToLibrary, KEEP, toRemove, writeJobFolder, type Keep } from "./folder.ts";
@@ -202,6 +202,8 @@ const CONNECTOR_WAIT = { everyMs: 5_000, forMs: 180_000 };
 export const IDLE_MINUTES = 30;
 const HEARTBEAT: Heartbeat = { everyMs: 5_000, silentMs: 30_000, endedMs: 15_000, sleptMs: 60_000, idleMs: IDLE_MINUTES * 60_000 };
 const CARRYING_ON = "Carrying on after a restart";
+/** In a job's folder: every refusal a tool answered with, whole, one JSON object a line (when, which tool, which beat, the text). */
+export const REFUSALS = "refusals.log";
 const CUT_OFF = `This video was cut off ${MAX_RESUMES} times while it was being made. What was made is kept: try again to carry on from there.`;
 
 /**
@@ -441,7 +443,7 @@ export class Jobs {
     if (!draft.script?.scenes.some((s) => s.id === ask.beat)) return { job: old, refused: { code: "no_beat", message: `This video has no beat ${ask.beat}.` } };
     const to = this.folder(ask.id);
     // Everything the agent made (builds, stills, voice, pictures, its folder), but not the old video's own record or file.
-    const left = new Set(["job.json", "job.json.tmp", "draft.json", "draft.json.tmp", "video.mp4", "README.md", "sources", "extracted"]);
+    const left = new Set(["job.json", "job.json.tmp", "draft.json", "draft.json.tmp", "video.mp4", "README.md", REFUSALS, "sources", "extracted"]);
     cpSync(from, to, { recursive: true, filter: (path) => {
       const inside = relative(from, path);
       const top = inside.split(sep)[0]!;
@@ -607,6 +609,14 @@ export class Jobs {
       : String(b.name) === "finish"
         ? answer.text.split("\n").join(" | ")
         : answer.text.split("\n")[0]!.slice(0, 120);
+    // The log line is cut short to stay one line; the whole refusal, every reason and line of it, is kept in the job's folder.
+    if (answer.isError) {
+      try {
+        appendFileSync(join(this.folder(job.id), REFUSALS), `${JSON.stringify({ at: new Date(this.now()).toISOString(), tool: String(b.name), ...(which ? { beat: which } : {}), text: answer.text })}\n`);
+      } catch {
+        // A record that cannot be written never stops the job.
+      }
+    }
     this.log(`job ${job.id}: ${String(b.name)}${which ? ` ${which}` : ""} ${answer.isError ? "refused" : "ok"} in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${said}`);
     this.progressFromDraft(job, ctx.draft);
     this.save(job);

@@ -6,6 +6,14 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-06
 
+- Antigravity now makes videos the way Claude Code and Codex do: it works in each video's own folder with its own shell, files and web search on your Google sign-in, held to that folder by Antigravity's own sandbox, and it can now read the skills, long answers and preview pictures it was missing before. The first time, Open Sourcebook checks on your computer that the sandbox holds (about a minute).
+- A video no longer stalls after one scene is changed: the scenes after it are built again by Open Sourcebook itself when the video renders, and only a scene that really stops building is sent back, with the reason.
+- When a scene points at something an earlier scene drew, the answer now says once what to do (write that thing's line again under `@0 carry`), instead of one "not on the board" line for every part.
+- A camera that cuts off what it frames now says why and gives a zoom that works; before, following its advice could be refused again.
+- In a Dijkstra map, the distance beside a town no longer lands on a road's number, and each road's number sits clear of its own road and the other roads.
+- A scene that shows only words when its plan asked for drawings is now told so in the first line of the answer.
+- A drawing placed where the captions are written is now sent back when the scene is built, with the thing, the seconds and the fix (move it up), so captions no longer cover part of the picture.
+- Every refusal a video's agent got is kept in full in the video's folder (`refusals.log`), so a run that went wrong can be read back.
 - More agents take the effort you pick: an API key (as OpenCode does), Qwen Code and Gemini CLI (low or high), and Mistral Vibe offers extra high and max too. GitHub Copilot's effort goes by the flag its CLI names today.
 - Cursor and GitHub Copilot can be signed in from the app's sign-in button, and Antigravity now shows whether it is signed in.
 - Antigravity's chat no longer asks for a model it does not have, and the model picker shows the models your account really lists.
