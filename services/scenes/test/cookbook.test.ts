@@ -78,6 +78,7 @@ test("a style with slices is offered only its own; a style without, or a video w
   const own = slices("whiteboard");
   assert.deepEqual(own.map((s) => s.name), ["raft", "tides"]);
   assert.deepEqual(slices("documentary").map((s) => s.name), ["broad-street", "rosetta"]);
+  assert.deepEqual(slices("flat").map((s) => s.name), ["card-payment", "seasons"]);
   const sliced: ForVideo = { language: "# The scene language", examples: "whiteboard" };
   const files = skillFiles(sliced).filter((f) => f.startsWith("make-a-video/references/examples/"));
   assert.deepEqual(files, own.map((s) => `make-a-video/references/examples/whiteboard/${s.name}.md`));
