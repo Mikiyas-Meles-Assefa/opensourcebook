@@ -375,7 +375,7 @@ const whatChanged = (m: Moment) => {
  * its time, the words said then and what was measured, and the one question. A render that fails or runs too long is
  * said plainly, with the moments' words and measures still given.
  */
-export async function beatFrames(c: SceneContext, source: string, built: Built & { scene: Scene }, folder: string, o: { writes: number; previous?: string; polish?: boolean; plan?: Meant }): Promise<BeatFrames> {
+export async function beatFrames(c: SceneContext, source: string, built: Built & { scene: Scene }, folder: string, o: { writes: number; previous?: string; polish?: boolean; plan?: Meant; /** A fact about the whole beat, said just above the question. */ note?: string }): Promise<BeatFrames> {
   const started = Date.now();
   const scene = built.scene;
   const fps = scene.fps;
@@ -428,7 +428,7 @@ export async function beatFrames(c: SceneContext, source: string, built: Built &
     : `Does each moment show what is being said${planned}, does it look good, and does it ${follows}?`;
   const images = files ? files.filter((f) => existsSync(f)).map((f) => ({ mimeType: "image/jpeg", dataBase64: jpegBase64(f) })) : [];
   return {
-    lines: [head, ...slow, ...(meant ? [meant.head] : []), ...lines, ...(stands.length ? ["Where the picture stands still:", ...stands] : []), ask],
+    lines: [head, ...slow, ...(meant ? [meant.head] : []), ...lines, ...(stands.length ? ["Where the picture stands still:", ...stands] : []), ...(o.note ? [o.note] : []), ask],
     images,
     ...(files && images.length ? { shown: { beat, writes: o.writes, frames: moments.map((m, k) => ({ t: Math.round((m.frame / fps) * 10) / 10, words: wordsAt(c, m.why === "changes" ? m.from / fps : m.frame / fps, m.frame / fps), file: files![k] })), ...(o.polish ? { polish: true } : {}), ms } } : {}),
     ms,

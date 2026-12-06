@@ -134,7 +134,7 @@ export function carryOnText(request: VideoRequest, carry: CarryOn): string {
     const scene = d.scenes[s.id];
     const words = s.narration.trim().replace(/\s+/g, " ");
     const start = words.length > 70 ? `${words.slice(0, 70).replace(/\s+\S*$/, "")}…` : words;
-    const picture = !scene?.source ? "no picture yet" : !scene.built ? "its picture does not build" : scene.looked ? "its picture builds and you looked at it" : "its picture builds, not looked at since it last changed";
+    const picture = !scene?.source ? "no picture yet" : !scene.built && scene.stale ? "its picture is built again when the video renders" : !scene.built ? "its picture does not build" : scene.looked ? "its picture builds and you looked at it" : "its picture builds, not looked at since it last changed";
     return `- ${s.id}: "${start}", ${picture}.`;
   });
   const lines = [
