@@ -19,7 +19,7 @@
  * It takes no system prompt of a caller's in place of its own, so Open Sourcebook's goes in beside it as a custom agent of the
  * turn's own (`--agent`), from a folder holding only that agent (`--add-dir`).
  *
- * A turn that asks for a workspace, on macOS 15 or later, gets its shell, file tools and web there, on the person's
+ * A turn that asks for a workspace, on macOS, Linux or Windows, gets its shell, file tools and web there, on the person's
  * own sign-in, held by Copilot's own command sandbox (`--sandbox`, Seatbelt on macOS; `copilot help sandbox`):
  * - Its sandbox's rules are settings, and the person's are in their `~/.copilot`, which is never written. So such a
  *   turn runs with a settings folder of its own (`COPILOT_HOME`) holding only the turn's rules (`copilotLockSettings`):
@@ -46,7 +46,8 @@
  * and read to its last line; a picture in a tool answer was described correctly. With `--sandbox` on the command line
  * a computer that cannot run the sandbox fails every command (its help says so), so nothing runs loose.
  *
- * Elsewhere (Linux, Windows, an older macOS: not tried) such a turn gets its file tools only (view, create, edit,
+ * On Linux, Windows and macOS before 15 the same holds by its help only, not verified by a real turn. Anywhere else
+ * such a turn gets its file tools only (view, create, edit,
  * search): they stay on the list and reads and writes are allowed, and its path check keeps them to the working
  * directory (and the agent's folder); its shell, the web and sub-agents stay off. A folder holding a link that leads
  * out of it is refused at the start.
@@ -126,11 +127,12 @@ export const COPILOT_OWN_TOOLS = [
 export const COPILOT_LOCKED_OFF = COPILOT_OWN_TOOLS.filter((tool) => !COPILOT_FILE_TOOLS.includes(tool) && !/bash|powershell|^web_/.test(tool));
 
 /**
- * Where Copilot's own sandbox holds a turn, as tried: macOS 15 or later (Darwin 24), which its Seatbelt backend needs
- * and its own check does not test.
+ * Where Copilot's own sandbox holds a turn, as its help names them: macOS (Seatbelt), Linux (bubblewrap) and Windows
+ * (BaseContainer). Tried by a real turn only on macOS 27; Linux, Windows and macOS before 15 are taken from its help,
+ * which says a run started with `--sandbox` on a computer that cannot run it fails every command, so nothing runs loose.
  */
-export function copilotLocks(platform: NodeJS.Platform = process.platform, version: string = release()): boolean {
-  return platform === "darwin" && Number.parseInt(version, 10) >= 24;
+export function copilotLocks(platform: NodeJS.Platform = process.platform, _version: string = release()): boolean {
+  return platform === "darwin" || platform === "linux" || platform === "win32";
 }
 
 /** Its environment variables that would widen a run (allow everything, trust the folder, add instructions or skills). */

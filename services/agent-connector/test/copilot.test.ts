@@ -258,16 +258,12 @@ const reach = { write: [`${job}/work`], folders: [`${job}/sources`, `${job}/extr
 const lockedSpec = { ...base, cwd: `${job}/work`, workspace: { access: "full" as const, own: true, connectorPort: 8650, reach } };
 const lock = { home: "/tmp/c/home", tmp: "/tmp/c/tmp" };
 
-test("its own sandbox is offered only where it was tried: macOS 15 or later; elsewhere its file tools only", () => {
-  assert.equal(copilotLocks("darwin", "24.0.0"), true);
-  assert.equal(copilotLocks("darwin", "27.0.0"), true);
-  assert.equal(copilotLocks("darwin", "23.6.0"), false, "its Seatbelt backend needs macOS 15");
-  assert.equal(copilotLocks("linux", "6.8.0"), false);
-  assert.equal(copilotLocks("win32", "10.0.26100"), false);
-  assert.equal(copilotAdapter({ platform: "darwin", release: "25.1.0" }).ownLock?.note, COPILOT_OWN);
-  const linux = copilotAdapter({ platform: "linux", release: "6.8.0" });
-  assert.equal(linux.ownLock, undefined);
-  assert.equal(linux.filesOnly?.note, COPILOT_FILES);
+test("its own sandbox is offered where its help says it runs: macOS, Linux and Windows; elsewhere its file tools only", () => {
+  for (const platform of ["darwin", "linux", "win32"] as const) assert.equal(copilotAdapter({ platform, release: "1.0.0" }).ownLock?.note, COPILOT_OWN, platform);
+  assert.equal(copilotLocks("freebsd", "14.0"), false);
+  const other = copilotAdapter({ platform: "freebsd", release: "14.0" });
+  assert.equal(other.ownLock, undefined);
+  assert.equal(other.filesOnly?.note, COPILOT_FILES);
 });
 
 test("a turn held by its own sandbox: the sandbox on, every tool approved, its shell, files and web on the list, the rest off, nothing wider", () => {
