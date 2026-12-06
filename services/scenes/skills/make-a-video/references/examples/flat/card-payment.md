@@ -12,7 +12,7 @@ It is one example among many, on a subject unrelated to yours. Keep the order of
 - `goal`: Can say what happens in the two seconds after a tap (a question goes out, a yes comes back, and four euros of their account are put on hold) and what happens later (the money itself moves, that night, and reaches the café's bank a day later, a few cents short).
 - `path`: One €4.00 coffee followed from the tap to the café's account, on one map that is built once and never rearranged: the reader and the card at the bottom, the café's bank on the left, your bank on the right, the card network at the top, three wires between them. Scene 1 builds the map in the order the question reaches each place, so every place arrives at the moment something reaches it; it is the slow first trip, and the viewer learns the route from it. Scene 2 sends the answer back along the same wires in under half the time, because the route is known, and spends its time on the one new thing, the hold at your bank. Scene 3 is the turn of the video: the money moves for the first time, along the same wires but the other way, and it never goes near the reader. What travels carries the difference between a message and money: words in scenes 1 and 2 ("€4.00?", then "yes"), the held €4.00 itself in scene 3. Terms in the order they arrive: "card network" in scene 1 as it appears; "on hold" in scene 2, under the yellow band; "fee" and "settlement" in scene 3, each on the moment it happens.
 - `leftOut`: PINs and contactless limits, card numbers and how the network reads them, fraud checks, refunds, the payment company many shops use, and how the fee is shared out between the banks and the network. Each is real; none changes the two trips, and each would add a place or a wire to a map the viewer has just learned.
-- `carries`: The map never moves or changes size, and a wire stays drawn once it appears. Vermilion words are the only things that travel until scene 3. A yellow band means money set aside: the band under €4.00 from scene 2 is still under it when it travels in scene 3. The reader's screen always shows what the café sees.
+- `carries`: The map never moves or changes size, and a wire stays drawn once it appears. Vermilion words are the only things that travel until scene 3; a place that is lit takes a vermilion outline, and words wait clear of it. A yellow band means money set aside: the band under €4.00 from scene 2 is still under it when it travels in scene 3. The reader's screen always shows what the café sees.
 - `scenes`:
   1. `idea`: a tap sends a question, not money, through the café's bank and the card network to your bank. `needs`: nothing. `newTerms`: card network.
   2. `idea`: your bank says yes and holds four euros; the yes comes back the same way in about two seconds, and no money has moved. `needs`: the map, and the question waiting at your bank, from scene 1. `newTerms`: on hold.
@@ -79,13 +79,13 @@ move: A pulse.
 why: The network's whole job is to read the card and know which bank issued it. Lighting the chip links the new place to the card without a sentence on screen.
 
 **Step 9.** say: "and then to your bank"
-show: Your bank, the same building on the right, mirroring the café's, "your bank" under it, and a wire to it from the network. The question travels three quarters of the way and waits near the roof.
+show: Your bank, the same building on the right, mirroring the café's, "your bank" under it, and a wire to it from the network. The question travels a little over half the way and waits on the wire, clear of the roof.
 where: Upper right, at the same height as the café's bank.
 move: As step 6.
 why: The two banks look alike on purpose: both are just banks. Only their places on the map, and their names, tell them apart.
 
 **Step 10.** say: "the only one that can say yes"
-show: Your bank is lit.
+show: Your bank is lit: its outline turns vermilion.
 where: In place.
 move: It takes the light color and holds to the end of the scene.
 why: The one place that decides is singled out as the scene ends, ready for scene 2 to start there.
@@ -152,9 +152,9 @@ move: All three on "beeps", in about half a second.
 why: "PAID" is what the café's screen says, and the scene is about to show that it is not yet true.
 
 **Step 9.** say: "not one cent has moved"
-show: The held "€4.00" and your bank lit together.
+show: Your bank lit again, the held "€4.00" still on its yellow band under it.
 where: In place.
-move: Both hold to the end.
+move: It holds to the end.
 why: The screen says PAID, and the money is visibly still at your bank: the gap between the two is the idea scene 3 resolves.
 
 **chosen:** Show the hold as part of the balance, set apart at your bank, so "approved" and "money moved" are plainly two different things.
@@ -306,7 +306,7 @@ do follow m.msg path=m.w2 to=0.75 frames=22
 @49 keep
 do pulse m.chip size=1.3
 @56 keep
-do follow m.msg path=m.w3 to=0.75 frames=22
+do follow m.msg path=m.w3 to=0.55 frames=22
 @58 keep
 light m.yours
 ```
@@ -372,7 +372,7 @@ do replaceInPlace m.msg text="yes"
 @27 keep
 do pulse m.held
 @38 keep
-do follow m.msg path=m.w3 from=0.75 to=0.15 frames=20
+do follow m.msg path=m.w3 from=0.55 to=0.15 frames=20
 @43 keep
 do follow m.msg path=m.w2 from=1 to=0 frames=18
 @46 keep
@@ -382,7 +382,7 @@ set m.msg opacity=0
 do act m verb=beep
 do replaceInPlace m.screenText text="PAID"
 @61 keep
-light m.held m.yours
+light m.yours
 ```
 
 Each of scene 2's nine planned steps is one or two lines of its code, at the word the step names. What is new to the picture (the balance, the band) is drawn by the program on a spoken moment; what acts on things already there (the reply, the trip back, the beep) is a line of the language.
