@@ -2543,4 +2543,13 @@ export const en = {
     cancel: "Cancel",
     remove: "Remove",
   },
+  // A plan's finished videos, downloaded together as one zip
+  planVideos: {
+    downloadAll: "Download all videos",
+    downloadOne: "Download the video",
+    includedOne: "{included} of 1 video included",
+    includedMany: "{included} of {total} videos included",
+    notFinished: "{n} not finished",
+    noneYet: "No video in this plan is finished yet.",
+  },
 };

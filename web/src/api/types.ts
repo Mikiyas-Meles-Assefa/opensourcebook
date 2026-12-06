@@ -596,6 +596,16 @@ export interface ChatDeleted {
 
 // Outputs
 
+/** A plan's finished videos, for one zip (engine/docs/api.md, "A plan's videos in one zip"). */
+export interface PlanVideos {
+  /** What the zip is saved as. */
+  fileName: string;
+  /** The plan's videos to be made. */
+  total: number;
+  notFinished: number;
+  included: Array<{ itemId: string; outputId: string; title: string; fileName: string }>;
+}
+
 export interface OutputSummary {
   id: string;
   type: string;

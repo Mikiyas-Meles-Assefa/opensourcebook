@@ -35,6 +35,7 @@ import type {
   ItemPatch,
   Output,
   OutputSummary,
+  PlanVideos,
   Page,
   PageQuery,
   Plan,
@@ -539,6 +540,14 @@ export class ApiClient {
   }
   async planOutputs(planId: string): Promise<OutputSummary[]> {
     return (await this.request<{ outputs: OutputSummary[] }>("GET", `/v1/plans/${enc(planId)}/outputs`)).outputs;
+  }
+  /** Which of a plan's videos its zip holds, and how many are not finished. */
+  async planVideos(planId: string): Promise<PlanVideos> {
+    return (await this.request<{ videos: PlanVideos }>("GET", `/v1/plans/${enc(planId)}/videos`)).videos;
+  }
+  /** Where the browser downloads every finished video of a plan, in one zip. */
+  planVideosUrl(planId: string): string {
+    return `${this.baseUrl}/v1/plans/${enc(planId)}/videos/zip`;
   }
   async getOutput(id: string): Promise<Output> {
     return (await this.request<{ output: Output }>("GET", `/v1/outputs/${enc(id)}`)).output;
