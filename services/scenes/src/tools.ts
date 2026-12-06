@@ -519,7 +519,9 @@ const writeBeat: Tool = {
       }
       // What it drew at its own moments, at phone size, with the words said then and its plan's step meant then (src/beat-frames.ts); else, over the whole beat, a strip.
       const planned = planOfBeat(ctx.draft, beatId);
-      const frames = built.scene && beatFramesOn() ? await beatFrames(sceneContext(ctx, beatId)!, source, { ...built, scene: built.scene }, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-frames`), { writes: d.writes, previous: script.scenes[script.scenes.findIndex((s) => s.id === beatId) - 1]?.id, polish: ctx.draft.review?.state === "polishing", ...(planned ? { plan: planned } : {}) }) : undefined;
+      // The plan asked for drawings and the scene draws only words: said first, and again by the frames, as a fact to weigh.
+      const wordsOnly = planned ? onlyWordsAgainstPlan(built.warnings, planned) : "";
+      const frames = built.scene && beatFramesOn() ? await beatFrames(sceneContext(ctx, beatId)!, source, { ...built, scene: built.scene }, join(stillsFolder(ctx.folder, beatId), `w${d.writes}-frames`), { writes: d.writes, previous: script.scenes[script.scenes.findIndex((s) => s.id === beatId) - 1]?.id, polish: ctx.draft.review?.state === "polishing", ...(planned ? { plan: planned } : {}), ...(wordsOnly ? { note: wordsOnly } : {}) }) : undefined;
       if (frames) keepShown(ctx.draft, beatId, frames.shown);
       // Its stills came back with the answer: the beat as it stands has been seen.
       if (frames?.images.length) d.looked = true;
@@ -538,10 +540,15 @@ const writeBeat: Tool = {
       });
       if (beside?.image || frames) ctx.save();
       const images = [...(strip ? [{ mimeType: "image/jpeg", dataBase64: jpegBase64(strip.file) }] : []), ...(frames?.images ?? []), ...(beside?.image ? [beside.image] : [])];
+      // What is said first is not said again further down.
+      const also = built.warnings.filter((w) => !built.serious.includes(w) && !(wordsOnly && w.startsWith("Only words and plain shapes:")));
       return {
         ...(images.length ? { images } : {}),
         text: [
-          ...head,
+          // Only word that the voice went out comes before it.
+          ...head.slice(0, wentDown ? 2 : 0),
+          wordsOnly,
+          ...head.slice(wentDown ? 2 : 0),
           took,
           ...wrong,
           `Its picture builds: ${built.seconds.toFixed(1)} s.`,
@@ -549,7 +556,7 @@ const writeBeat: Tool = {
           ...(strip ? [`What it draws over its ${built.seconds.toFixed(1)} s is in the ${strip.lines.length} small frames below, left to right and down; look with from and to gives each frame's words.`, ...(strip.still.length ? ["Where the picture stands still:", ...strip.still.map((x) => `- ${x}`)] : [])] : []),
           ...(frames?.lines ?? []),
           ...(built.scene ? namedFirst(beatId, built.scene, timed.timing, built.theme) : []),
-          ...(built.warnings.length > built.serious.length ? ["Also measured:", ...built.warnings.filter((w) => !built.serious.includes(w)).map((w) => `- ${w}`)] : []),
+          ...(also.length ? ["Also measured:", ...also.map((w) => `- ${w}`)] : []),
           ...built.notes,
           ...handoffNotes,
           ...(bannedHits.length ? ["Cheap defaults spotted (to weigh against the idea):", formatBannedFindings(bannedHits)] : []),
@@ -582,6 +589,26 @@ describeBeatFrames(writeBeat);
 
 /** A build's finding that the picture is only words and plain shapes, or programs that draw only rectangles and circles. */
 const onlyPlain = (w: string) => /^(Only words and plain shapes|Blocks):/.test(w);
+
+/** A plan step's `show` that speaks only of writing (a word, a title, a sentence) asks for no drawing; any other does. */
+const WRITING = /\b(words?|text|title|heading|caption|sentence|phrase|quote|letters?|written|writes?|typed|reads?|says?)\b/i;
+const DRAWN = /\b(draw[ns]?|drawing|sketch(ed)?|diagram|picture|shape|arrow|curve|graph|chart|map|figure|icon|outline|circles?|lines?)\b/i;
+const asksDrawing = (show: string) => DRAWN.test(show) || !WRITING.test(show);
+
+/**
+ * One line for a scene that the build measured as only words and plain shapes while its plan's steps ask for drawings:
+ * the two facts side by side, with the first such step's own words. Empty otherwise. It refuses nothing.
+ */
+export function onlyWordsAgainstPlan(warnings: string[], plan: { steps: { show: string }[] }): string {
+  const measured = warnings.find((w) => w.startsWith("Only words and plain shapes:"));
+  if (!measured) return "";
+  const asking = plan.steps.map((st, i) => ({ n: i + 1, show: st.show.trim() })).filter((st) => asksDrawing(st.show));
+  if (!asking.length) return "";
+  const made = /made of ([^.]*?), and nothing/.exec(measured)?.[1];
+  const first = asking[0]!;
+  const quoted = first.show.length > 110 ? `${first.show.slice(0, 110).replace(/\s+\S*$/, "")}…` : first.show;
+  return `The plan for this scene asks for drawings (${asking.length} of its ${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}; step ${first.n} shows: "${quoted}"), and this scene draws only words and plain shapes${made ? ` (${made})` : ""}: nothing in it is drawn yet.`;
+}
 
 /**
  * What is on the shelf, said beside a beat whose picture is only words and plain shapes: the first time in a video, the
