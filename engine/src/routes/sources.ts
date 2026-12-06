@@ -2,9 +2,16 @@
  * `POST /v1/sources` adds a source by URL, pasted text or upload id and
  * extracts it once; `GET /v1/sources/:id` reads it back.
  *
- *   POST body: { url? | text? | uploadId?, projectId?, kind?, title? }
+ *   POST body: { url? | text? | uploadId?, projectId?, kind?, title?, useAnyway? }
  *   201 { source, extraction, chunkCount }  new item
  *   200 { source, extraction, chunkCount }  same content already in that place
+ *   409 { error: "page_not_found" | "page_server_error", message, pageStatus }
+ *       the link's server answered 404/410 or 5xx; nothing was saved. The
+ *       message is the question to ask; adding again with `useAnyway: true`
+ *       saves it as any other link. Only the status code decides.
+ *
+ * `extraction.littleText` is true when only a little text could be read from
+ * a link (a page built by scripts, most often), so the adder can say so.
  *
  * Without `projectId` the source sits in the Inbox; an archived project
  * takes none (409 project_archived). Extraction runs in the
@@ -27,6 +34,8 @@ import { removeSource } from "../studio/removal";
 import type { ListedSource, Source, SourceExtraction } from "../studio/repositories/sources";
 import type { SourceEnvelope, SourceKind } from "../types/source";
 import type { EngineDeps } from "../wiring";
+import { LITTLE_TEXT } from "../extract/web";
+import { NEEDS_A_BROWSER } from "../extract/ladders/web";
 import { FieldError, clearableText, readFields } from "./fields";
 
 const MAX_TITLE = 200;
@@ -48,6 +57,10 @@ export async function createSource(request: Request, deps: EngineDeps): Promise<
   }
 
   try {
+    if (body.useAnyway !== true) {
+      const warning = await deps.sources.pageWarning({ ownerId: auth.ownerId, ...(optionalString(body, "url") ? { url: optionalString(body, "url") } : {}), ...(optionalString(body, "uploadId") ? { uploadId: optionalString(body, "uploadId") } : {}) });
+      if (warning) return json({ error: warning.code, message: warning.message, pageStatus: warning.status }, 409);
+    }
     const imported = await deps.sources.importUpload({ ownerId: auth.ownerId, projectId, uploadId: optionalString(body, "uploadId") });
     if (imported?.length) {
       return json({ ...(await sourceView(deps, imported[0]!.source)), importedSources: await Promise.all(imported.map(item => sourceView(deps, item.source))) }, imported.every(item => item.existing) ? 200 : 201);
@@ -207,7 +220,7 @@ export async function listedSourceView(deps: EngineDeps, source: Source): Promis
 
 interface SourceView {
   source: Source;
-  extraction: Omit<SourceExtraction, "envelope"> & { title?: string; text?: string; limitations?: string[] } & Pick<SourceEnvelope, "files" | "assets">;
+  extraction: Omit<SourceExtraction, "envelope"> & { title?: string; text?: string; limitations?: string[]; littleText?: true } & Pick<SourceEnvelope, "files" | "assets">;
   chunkCount: number;
 }
 
@@ -223,9 +236,15 @@ async function sourceView(deps: EngineDeps, source: Source): Promise<SourceView>
       ...(envelope?.assets?.length ? { assets: envelope.assets } : {}),
       ...(envelope?.title ? { title: envelope.title } : {}),
       ...(envelope ? { text: envelope.text, limitations: envelope.limitations } : {}),
+      ...(envelope && readLittle(envelope) ? { littleText: true as const } : {}),
     },
     chunkCount: chunks.length,
   };
+}
+
+/** A link from which only a little text could be read: the reading says so in its own words. */
+function readLittle(envelope: SourceEnvelope): boolean {
+  return Boolean(envelope.originalURL) && envelope.limitations.some((line) => line === LITTLE_TEXT || line === NEEDS_A_BROWSER);
 }
 
 function message(error: unknown): string {
