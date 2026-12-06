@@ -10,8 +10,8 @@
  * one `result` event (docs/cli/headless). Its events give each tool call once it is made, so there are no drafts.
  *
  * On the person's own sign-in (a chat turn: no workspace). It signs in with their Google account (its own login, in
- * the system keychain), which Open Sourcebook never reads, holds or passes on. Its own shell, file tools and the web must be off
- * and only Open Sourcebook's tools allowed. The documentation offers two ways and neither can be made sure of from it alone:
+ * the system keychain), which Open Sourcebook never reads, holds or passes on. Its own tools must be held to what the turn
+ * was given. The documentation offers two ways and neither can be made sure of from it alone:
  * - `agy acp`, where the client answers each permission request. But the documentation says the person's own allow
  *   rules still apply without asking, so a `command(*)` of theirs would run its shell on their login without the
  *   connector ever being asked; and it does not say how a session is given its folder or MCP servers.
@@ -35,7 +35,15 @@
  * (`ON_LOGIN_BROKE`, `couldNotCheck`). There are no settings of the person's to change instead:
  * `~/.gemini/antigravity-cli/settings.json` is theirs and is never written, nor anything else under `~/.gemini`.
  *
- * In the box (a full workspace, on macOS): its shell, files and web on, inside the box (`../box.ts`), never on the
+ * In a work folder on the sign-in (macOS and Linux, where its own sandbox runs) it gets what the other agents get
+ * there: its shell, its file tools and its web search. Its sandbox holds its shell (`--sandbox`, and `loginSettings`
+ * for the run only); the hook holds its file tools by the path they name, refuses a command that asks to leave the
+ * sandbox, and still refuses every other tool of its own (`gateDecision`). In a chat turn the hook lets its file tool
+ * read two places and nothing else, as Antigravity hands the model a long tool answer and every picture as a file in
+ * the conversation's own folder, and its descriptions of Open Sourcebook's tools as files too. The check below now
+ * tries exactly that lock (`probeAntigravity`). Tried with `agy` 1.5.25 on a Mac, Dec 6, 2026 (the README's table).
+ *
+ * In the box (a full workspace on an API key, not chosen where its own sandbox runs): its shell, files and web on, inside the box (`../box.ts`), never on the
  * person's login. It runs on a Gemini API key the person gave the connector (`apiKey`), and holds none: its settings
  * say to call the Gemini API directly (`modelProvider: "gemini"`, docs/install), with the turn's own secret as its
  * `GEMINI_API_KEY` and this connector as the endpoint (`GOOGLE_GEMINI_BASE_URL`, the custom endpoint docs/install
