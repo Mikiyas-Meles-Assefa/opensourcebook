@@ -1569,6 +1569,12 @@ export const en = {
     unreadable: "Added, but it could not be read",
     read: "Read",
     reading: "Reading",
+    pageNotFound: "This page came back as not found. Use it anyway?",
+    pageServerError: "This page came back with a server error. Use it anyway?",
+    useAnyway: "Use anyway",
+    skip: "Don't add",
+    skipped: "Not added",
+    littleText: "Only a little text could be read from this page. It may be built by scripts.",
   },
   // "What can I add?": what sources can be, under the drop area
   canAdd: {

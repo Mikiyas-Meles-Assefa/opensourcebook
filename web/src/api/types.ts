@@ -212,6 +212,8 @@ export interface SourceExtraction {
   title?: string;
   text?: string;
   limitations?: string[];
+  /** Only a little text could be read from this link (a page built by scripts, most often). */
+  littleText?: boolean;
   /** Real files the engine kept for a source read from a link; absent from an engine that keeps none. */
   files?: SourceFile[];
   /** Pictures, sounds and videos kept from the source (a podcast episode's audio); absent when none were. */
@@ -265,6 +267,8 @@ export interface AddSourceInput {
   projectId?: string;
   kind?: string;
   title?: string;
+  /** Save a link whose page came back as not found or with a server error, once the person said to use it anyway. */
+  useAnyway?: boolean;
 }
 
 export interface Upload {
