@@ -43,7 +43,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { plainEnv, programReads, tempEnv, toolReads, within, type BoxSpec } from "../box.ts";
 import { epochToIso, heardLimit } from "./limit.ts";
 import { marks } from "./marks.ts";
-import { toolkitReads, toolkitEnv, agentEnv, allLines, firstLine, Remembered, run, saidOf, stop } from "./process.ts";
+import { toolkitReads, toolkitEnv, agentEnv, allLines, firstLine, ownToolLine, Remembered, run, saidOf, stop } from "./process.ts";
 import type { AgentAdapter, AgentInfo, Problem, RunningTurn, TurnEnd, TurnSpec } from "./types.ts";
 import type { Box, Reach } from "../box.ts";
 
@@ -472,15 +472,10 @@ function usageTokensIn(usage: Record<string, unknown> | undefined): number | und
   return total > 0 ? total : undefined;
 }
 
-/** One line of `--output-format stream-json`. Lines that are not JSON are ignored. */
-/** One short line for a call to one of Claude Code's own tools: its name and what it touched. */
-export function ownToolLine(name: string, input: Record<string, unknown>): string {
-  const first = (...keys: string[]) => keys.map((k) => input[k]).find((v) => typeof v === "string" && v) as string | undefined;
-  const what = first("file_path", "path", "notebook_path", "command", "pattern", "url", "query") ?? "";
-  const short = what.replace(/\s+/g, " ").trim();
-  return short ? `${name} ${short.length > 160 ? `${short.slice(0, 159)}…` : short}` : name;
-}
+/** Kept here too for callers that read it from Claude Code's adapter. */
+export { ownToolLine };
 
+/** One line of `--output-format stream-json`. Lines that are not JSON are ignored. */
 export function readLine(line: string, seen: StreamFacts, drafts?: ToolInputs, onOwnTool?: (what: string) => void): void {
   let event: Record<string, unknown>;
   try {
