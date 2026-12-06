@@ -262,3 +262,15 @@ test("a files-only folder that holds a link leading out of it is refused at the 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("its own tools in a folder: each call goes to the log once it is made, Open Sourcebook's own never", () => {
+  const heard: string[] = [];
+  const seen: Parameters<typeof readOpenCodeLine>[1] = {};
+  const hear = { onOwnTool: (what: string) => heard.push(what), server: "opensourcebook" };
+  const call = (tool: string, input: Record<string, unknown>) => JSON.stringify({ type: "tool_use", sessionID: "ses_1", part: { type: "tool", tool, state: { status: "completed", input, output: "ok" } } });
+  readOpenCodeLine(call("read", { path: "note.txt" }), seen, hear);
+  readOpenCodeLine(call("grep", { pattern: "KIWI" }), seen, hear);
+  readOpenCodeLine(call("opensourcebook_reply", { text: "pong" }), seen, hear);
+  assert.deepEqual(heard, ["read note.txt", "grep KIWI"]);
+  readOpenCodeLine(call("read", { path: "note.txt" }), seen);
+});
