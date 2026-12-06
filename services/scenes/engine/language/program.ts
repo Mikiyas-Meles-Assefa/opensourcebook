@@ -13,6 +13,40 @@ const WORDS: Record<string, RegExp> = { text: /^[\s\S]{0,400}$/, anchor: /^(star
 const REFUSED = new Set(["src", "href", "font", "style", "constructor", "prototype", "toString", "valueOf"]);
 const MAX_POINTS = 40_000;
 
+// What each kind of part reads, from what the renderer draws (engine/render/SceneView.tsx, engine/style/draw.tsx and
+// engine/render/effects.ts). Anything else would be dropped without a word, so it is refused with the form that works.
+const ANY = ["x", "y", "rotate", "skew", "scaleX", "scaleY", "opacity", "drawn", "z", "layer", "blur", "glow", "glowColor", "glowOpacity", "glowLevel", "shadowX", "shadowY", "shadowBlur", "shadowColor", "shadowOpacity", "brightness", "saturation", "contrast", "hue", "tint", "tintAmount", "isolate", "clipSmooth", "feather", "maskInvert"];
+export const PART_PROPS: Record<"group" | "path" | "text", ReadonlySet<string>> = {
+  group: new Set(ANY),
+  path: new Set([...ANY, "points", "smooth", "closed", "fill", "stroke", "strokeWidth", "strokeOpacity", "fillOpacity", "dashOffset", "trimStart", "trimEnd", "pulse", "pulseColor", "glyph"]),
+  text: new Set([...ANY, "text", "size", "weight", "anchor", "color", "stroke", "strokeWidth", "strokeOpacity", "tracking", "halo", "tw"]),
+};
+// The right form for the names a writer most often reaches for, by the kind of part.
+const INSTEAD: Record<string, (kind: string) => string | undefined> = {
+  fill: (k) => (k === "text" ? `words take their color from color, as color: "accent"` : k === "group" ? `a group draws nothing itself, so put fill on its paths` : undefined),
+  stroke: (k) => (k === "group" ? `a group draws nothing itself, so put stroke on its paths` : undefined),
+  strokeWidth: (k) => (k === "group" ? `a group draws nothing itself, so put strokeWidth on its paths` : undefined),
+  color: (k) => (k === "path" ? `a path is colored by fill (inside) and stroke (its line), as fill: "accent"` : k === "group" ? `a group draws nothing itself, so give each text its color` : undefined),
+  scale: () => `write scaleX and scaleY, as scaleX: 0.5, scaleY: 0.5`,
+  rotation: () => `write rotate, in degrees, as rotate: 30`,
+  angle: () => `write rotate, in degrees, as rotate: 30`,
+  alpha: () => `write opacity, from 0 to 1`,
+  fontSize: () => `write size, as size: 48`,
+  fontWeight: () => `write weight, as weight: 700`,
+  textAnchor: () => `write anchor: "start", "middle" or "end"`,
+  lineWidth: () => `write strokeWidth`,
+  width: (k) => (k === "path" ? `a path's size is its points; its line's width is strokeWidth` : undefined),
+  height: (k) => (k === "path" ? `a path's size is its points` : undefined),
+  cx: () => `write x (and y), or give the points their place`,
+  cy: () => `write y (and x), or give the points their place`,
+  r: () => `a radius goes into the points, as points: circle(cx, cy, r)`,
+};
+const unread = (kind: "group" | "path" | "text", prop: string): string | undefined => {
+  if (PART_PROPS[kind].has(prop)) return undefined;
+  const hint = INSTEAD[prop]?.(kind);
+  return `a ${kind} has no property "${prop}", so it would be dropped: ${hint ?? `a ${kind} takes ${[...PART_PROPS[kind]].filter((p) => !ANY.includes(p) || ["x", "y", "rotate", "scaleX", "scaleY", "opacity"].includes(p)).join(", ")} and the shared looks (glow, shadow, blur and the like)`}`;
+};
+
 export type Checked = { actions: Record<string, ProgramAction>; state: Record<string, number>; parts: { id: string; kind: "group" | "path" | "text"; parent: string; props: Props }[]; tracks: Track[]; events: { name: string; at: number; data?: Record<string, unknown> }[]; measures: { name: string; at: number; value: number }[] };
 type Scope = { mount: string; on: string[]; offset: { x: number; y: number }; frames: number; colors: Set<string> };
 
@@ -42,6 +76,7 @@ export function checkOutput(raw: RawOutput, scope: Scope): { errors: string[]; c
   if (!Array.isArray(raw?.nodes) || !Array.isArray(raw?.tracks) || !Array.isArray(raw?.events)) return { errors: ["it did not return parts, tracks and events"] };
   const name = (id: string) => `${scope.mount}.${id}`;
   const made = new Set<string>();
+  const kinds = new Map<string, "group" | "path" | "text">();
   const parts: Checked["parts"] = [];
   for (const n of raw.nodes) {
     if (typeof n?.id !== "string" || !ID.test(n.id)) {
@@ -56,6 +91,11 @@ export function checkOutput(raw: RawOutput, scope: Scope): { errors: string[]; c
     if (n.parent !== undefined && !made.has(n.parent)) fail(`${n.id} has the parent ${String(n.parent)}, which was not made before it`);
     const props: Props = {};
     for (const [k, v] of Object.entries(n.props ?? {})) {
+      const why = PROP.test(k) && !REFUSED.has(k) ? unread(n.kind, k) : undefined;
+      if (why) {
+        fail(`on ${n.id}: ${why}`);
+        continue;
+      }
       const c = checkValue(k, v, scope.colors);
       if ("error" in c) fail(`on ${n.id}: ${c.error}`);
       else props[k] = c.value;
@@ -63,6 +103,7 @@ export function checkOutput(raw: RawOutput, scope: Scope): { errors: string[]; c
     if (n.kind === "path" && !props.points) fail(`the path ${n.id} has no points`);
     if (n.kind === "text" && props.text === undefined) fail(`the text ${n.id} has no text`);
     made.add(n.id);
+    kinds.set(n.id, n.kind);
     parts.push({ id: name(n.id), kind: n.kind, parent: n.parent ? name(n.parent) : scope.mount, props });
   }
   const tracks: Track[] = [];
@@ -70,6 +111,12 @@ export function checkOutput(raw: RawOutput, scope: Scope): { errors: string[]; c
     const onBoard = scope.on.includes(t?.target);
     if (!made.has(t?.target) && !onBoard) {
       fail(`key() names ${String(t?.target)}, which this program did not make and was not given with on=`);
+      continue;
+    }
+    const own = onBoard ? undefined : kinds.get(t.target);
+    const why = own && PROP.test(String(t.prop)) && !REFUSED.has(String(t.prop)) ? unread(own, String(t.prop)) : undefined;
+    if (why) {
+      fail(`key() on ${t.target}: ${why}`);
       continue;
     }
     const keys: Key[] = [];

@@ -2552,4 +2552,15 @@ export const en = {
     notFinished: "{n} not finished",
     noneYet: "No video in this plan is finished yet.",
   },
+  // Duplicating a project: same sources, chats only if ticked
+  duplicateProject: {
+    menu: "Duplicate…",
+    title: "Duplicate “{title}”?",
+    copyName: "{title} (copy)",
+    body: "“{copy}” is made with the same sources. Nothing in this project changes.",
+    alsoChats: "Also copy the chats",
+    cancel: "Cancel",
+    duplicate: "Duplicate",
+    duplicating: "Duplicating…",
+  },
 };

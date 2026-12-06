@@ -16,7 +16,7 @@
  *   POST /v1/plans/:id/items/:itemId/stop     stop one item; the rest of the plan goes on
  *   POST /v1/sources           GET|PATCH|DELETE /v1/sources/:id   POST /v1/sources/:id/retry
  *   Studio API (docs/api.md):
- *   POST|GET /v1/projects      GET|PATCH|DELETE /v1/projects/:id   POST /v1/projects/:id/(archive|unarchive)
+ *   POST|GET /v1/projects      GET|PATCH|DELETE /v1/projects/:id   POST /v1/projects/:id/(archive|unarchive|duplicate)
  *   GET /v1/projects/:id/sources   GET /v1/projects/:id/pictures   GET /v1/inbox   POST /v1/sources/:id/file   GET /v1/sources/:id/file (its own uploaded file)
  *   POST /v1/projects/:id/make   POST /v1/projects/:id/make/settle   (one thing at once, no chat)
  *   GET|POST /v1/projects/:id/plans   GET|PATCH|DELETE /v1/plans/:id   PUT /v1/plans/:id/stages/:level
@@ -87,6 +87,7 @@ import {
   archiveProject,
   createProject,
   deleteProject,
+  duplicateProject,
   exportProjectBundle,
   fileSource,
   getProject,
@@ -198,7 +199,7 @@ async function route(request: Request, deps: EngineDeps | undefined, ctx: Worker
   if (path === "/v1/library" && method === "PUT") return setLibrary(request, deps);
   const making = /^\/v1\/projects\/([^/]+)\/make(\/settle)?$/.exec(path);
   if (making && method === "POST") return makeInProject(request, decodeURIComponent(making[1]!), deps, Boolean(making[2]));
-  const project = /^\/v1\/projects\/([^/]+)(?:\/(archive|unarchive|sources|pictures|plans|outputs|usage|chats|export))?$/.exec(path);
+  const project = /^\/v1\/projects\/([^/]+)(?:\/(archive|unarchive|sources|pictures|plans|outputs|usage|chats|export|duplicate))?$/.exec(path);
   if (project) {
     const id = decodeURIComponent(project[1]);
     if (!project[2] && method === "GET") return getProject(request, id, deps);
@@ -210,6 +211,7 @@ async function route(request: Request, deps: EngineDeps | undefined, ctx: Worker
     if (project[2] === "plans" && method === "POST") return createPlan(request, id, deps);
     if (project[2] === "outputs" && method === "GET") return listProjectOutputs(request, id, deps);
     if (project[2] === "export" && method === "GET") return exportProjectBundle(request, id, deps);
+    if (project[2] === "duplicate" && method === "POST") return duplicateProject(request, id, deps);
     if (project[2] === "usage" && method === "GET") return projectUsage(request, id, deps);
     if (project[2] === "chats" && method === "GET") return listChats(request, id, deps);
     if (project[2] === "chats" && method === "POST") return createChat(request, id, deps);

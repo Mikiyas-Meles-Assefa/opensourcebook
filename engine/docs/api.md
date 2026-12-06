@@ -524,6 +524,7 @@ keeps why a failed call failed (`error`: `timeout`, `http`, `network` or
 | `POST /v1/projects/:id/archive` | none | `200 { project }` | `404` |
 | `POST /v1/projects/:id/unarchive` | none | `200 { project }` | `404` |
 | `DELETE /v1/projects/:id` | | `200 { projectId, deleted: { chats, plans, outputs, sources } }` | `404`, `409 project_busy` |
+| `POST /v1/projects/:id/duplicate` | `{ chats? = false }` or none | `201 { project, copied: { sources, chats } }` | `400 invalid_request`, `404` |
 
 - `title` is 1 to 200 characters after trimming. `icon` and `category` are
   text up to 100 characters; `colorHex` an integer 0 to 0xFFFFFF; `settings`
@@ -540,6 +541,15 @@ keeps why a failed call failed (`error`: `timeout`, `http`, `network` or
   `DELETE` counts `deleted`: every chat and plan, every output made in it
   (archived ones too), and its sources not removed. Without `?counts=1`
   there is no `counts`.
+- **Duplicating a project** (Dec 2026; `src/studio/duplicate.ts`): a new
+  project named `<title> (copy)` with the same sources, each its own row,
+  and an uploaded file its own copy, so changing or deleting either project
+  leaves the other as it was (what was read from a source is kept once by
+  its content and shared, as for the same file added twice). The copy is
+  not linked to the original's folder. With `chats: true` its chats come
+  too, with their messages and agent steps, every id in them pointing at
+  the copy's own sources; a reply that showed a plan still shows the
+  original's. Plans and what was made stay with the original.
 - **A project as one file** (Nov 17, 2026; `src/studio/bundle.ts`):
   `GET /v1/projects/:id/export` answers `200 { bundle }`, and
   `POST /v1/projects/import` takes `{ bundle, example? }` and answers

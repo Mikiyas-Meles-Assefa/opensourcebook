@@ -36,6 +36,7 @@ import type {
   Output,
   OutputSummary,
   PlanVideos,
+  ProjectDuplicated,
   Page,
   PageQuery,
   Plan,
@@ -205,6 +206,10 @@ export class ApiClient {
   }
   async updateProject(id: string, patch: ProjectInput): Promise<Project> {
     return (await this.request<{ project: Project }>("PATCH", `/v1/projects/${enc(id)}`, { json: patch })).project;
+  }
+  /** A new project, "<title> (copy)", with its own copy of every source; with `chats`, its chats too. */
+  duplicateProject(id: string, chats: boolean): Promise<ProjectDuplicated> {
+    return this.request("POST", `/v1/projects/${enc(id)}/duplicate`, { json: { chats } });
   }
   async archiveProject(id: string): Promise<Project> {
     return (await this.request<{ project: Project }>("POST", `/v1/projects/${enc(id)}/archive`)).project;
