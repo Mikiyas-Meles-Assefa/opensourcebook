@@ -23,6 +23,12 @@
  * is written, so there are no drafts; each call to a tool of its own in a folder goes to the log once it is made
  * (`tool_use`).
  *
+ * Pictures for a turn are attached to the message (`--file`), sent with it and read by none of its tools. It keeps
+ * every session (out of its lists, `--archived`), so a turn that asks ends with its id (`sessionID`) and a later turn
+ * goes on from it (`--session`); an id it does not know starts a new session, whose id the turn then ends with.
+ * OpenCode 2.4.1 takes both and its own record of the session shows the picture in the message; a model's answer to
+ * one has not been seen yet (its free models were at their limit when tried).
+ *
  * Its effort is a variant of the model it runs (`-m provider/model#variant`). Which variants a model has depends on
  * the model, and OpenCode does not list them without running a server of its own, so the common ones are offered and
  * one the model lacks ends the turn saying so in plain words (`variantUnavailable`). No effort names no variant.
@@ -74,6 +80,8 @@ export function openCodeAdapter(options: OpenCodeOptions = {}): AgentAdapter {
     // From its own install page.
     install: { command: "curl -fsSL https://opencode.ai/v2/install | bash", url: "https://opencode.ai/docs" },
     filesOnly: { note: OPENCODE_FILES },
+    images: true,
+    sessions: true,
     // None by default: a variant only when one is picked, as not every model has one.
     efforts: OPENCODE_EFFORTS,
     async info(): Promise<AgentInfo> {
@@ -137,6 +145,7 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
     if (missing) return { ok: false, problem: "agentMissing", detail: `${bin} was not found` };
     const facts = {
       ...(named ? { model: named } : {}),
+      ...(spec.session && seen.sessionId ? { sessionId: seen.sessionId } : {}),
       ...(seen.tokensIn !== undefined ? { tokensIn: seen.tokensIn } : {}),
       ...(seen.inputTokens !== undefined ? { inputTokens: seen.inputTokens } : {}),
       ...(seen.tokensOut !== undefined ? { tokensOut: seen.tokensOut } : {}),
@@ -167,7 +176,7 @@ export function runOpenCode(bin: string, spec: TurnSpec, extra: OpenCodeExtra = 
  */
 export function openCodeArgs(spec: TurnSpec): string[] {
   const model = spec.model ? `${modelName(spec.model)}${spec.effort ? `#${spec.effort}` : ""}` : undefined;
-  return ["run", "--standalone", "--format", "json", "--agent", AGENT, "--archived", ...(model ? ["-m", model] : [])];
+  return ["run", "--standalone", "--format", "json", "--agent", AGENT, "--archived", ...(spec.session?.resume ? ["--session", spec.session.resume] : []), ...(spec.images ?? []).flatMap((image) => ["--file", image.path]), ...(model ? ["-m", model] : [])];
 }
 
 /**
@@ -229,6 +238,8 @@ export function openCodeEnv(spec: TurnSpec, env: NodeJS.ProcessEnv, promptFile: 
 }
 
 interface OpenCodeFacts {
+  /** Its own id for the session, which every event carries. */
+  sessionId?: string;
   steps?: number;
   text?: string;
   error?: string;
@@ -252,6 +263,7 @@ export function readOpenCodeLine(line: string, seen: OpenCodeFacts, hear: { onOw
     return;
   }
   const part = (event.part ?? {}) as Record<string, unknown>;
+  if (typeof event.sessionID === "string" && event.sessionID) seen.sessionId = event.sessionID;
   if (event.type === "text" && typeof part.text === "string" && part.text.trim()) seen.text = part.text;
   // A tool of its own (Open Sourcebook's are named after its server): its name and what it touched.
   if (event.type === "tool_use" && hear.onOwnTool && typeof part.tool === "string" && !part.tool.startsWith(`${hear.server ?? MCP_SERVER}_`)) {

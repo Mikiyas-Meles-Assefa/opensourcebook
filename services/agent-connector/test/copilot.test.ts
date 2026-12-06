@@ -143,7 +143,7 @@ test("a turn's end: out of its plan's requests, signed out, missing, or another 
 test("its JSON events: only the main agent's words since its last tool call, the model, a result's exit code and an error's words", () => {
   const seen: Parameters<typeof readCopilotLine>[1] = {};
   for (const line of ["Loading…", ...TURN]) readCopilotLine(line, seen);
-  assert.deepEqual(seen, { model: "claude-haiku-5.5", text: "Done.", exitCode: 0 });
+  assert.deepEqual(seen, { model: "claude-haiku-5.5", sessionId: "s1", text: "Done.", exitCode: 0 });
   const failed: Parameters<typeof readCopilotLine>[1] = {};
   for (const line of QUOTA) readCopilotLine(line, failed);
   assert.equal(failed.errorType, "quota");
@@ -234,4 +234,21 @@ test("its own tools in a folder: each call goes to the log as it starts, Open So
   readCopilotLine(ev("tool.execution_start", { toolCallId: "c3", toolName: "opensourcebook-reply", mcpServerName: "opensourcebook", mcpToolName: "reply" }), seen, (what) => heard.push(what));
   assert.deepEqual(heard, ["view /work/skills/teaching/SKILL.md", "rg KIWI"]);
   readCopilotLine(ev("tool.execution_start", { toolCallId: "c4", toolName: "view", arguments: { path: "/x" } }), seen);
+});
+
+test("pictures are attached to the prompt, and a kept session ends with its id and is gone on from by it", async () => {
+  const args = copilotArgs({ ...base, images: [{ path: "/t/image-1.png", mediaType: "image/png" }, { path: "/t/image-2.jpg", mediaType: "image/jpeg" }], session: { resume: "568d4243-aaaa" } }, files);
+  assert.ok(args.join(" ").includes("--attachment /t/image-1.png --attachment /t/image-2.jpg"));
+  assert.ok(args.includes("--resume=568d4243-aaaa"));
+  assert.ok(!copilotArgs(base, files).some((a) => a.startsWith("--resume") || a === "--attachment"), "neither unless the turn has them");
+  const adapter = copilotAdapter({ bin: "/nonexistent/copilot" });
+  assert.equal(adapter.images, true);
+  assert.equal(adapter.sessions, true);
+  const cli = fakeCli([{ args: "--output-format json", out: `${TURN.join("\n")}\n` }]);
+  try {
+    assert.equal((await copilotAdapter({ bin: cli.bin }).run({ ...base, cwd: tmpdir(), session: {} }).done).sessionId, "s1");
+    assert.equal((await copilotAdapter({ bin: cli.bin }).run({ ...base, cwd: tmpdir() }).done).sessionId, undefined, "only when the turn keeps its session");
+  } finally {
+    cli.remove();
+  }
 });

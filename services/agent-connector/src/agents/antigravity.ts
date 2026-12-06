@@ -45,6 +45,10 @@
  * not, it finds nothing it may read and the turn fails, without anything of the person's opened. Every tool is
  * approved there (`--dangerously-skip-permissions`), and only there, as the operating system holds the walls.
  *
+ * A turn on the sign-in that keeps its conversation ends with its id (`conversation_id`), and a later turn goes on
+ * from it (`--conversation`); tried with `agy` 1.5.25. In the box its home folder is the turn's own and goes with the
+ * turn, so nothing is kept there. It takes no pictures: its input takes words only.
+ *
  * Whether it is signed in it says itself: `agy usage --json` answers with the account's quota when it is, and asks to
  * sign in when it is not (`antigravitySignedIn`; only that is read, never its keychain). In the box each call to a
  * tool of its own goes to the log as its step starts.
@@ -143,6 +147,8 @@ export function antigravityAdapter(options: AntigravityOptions = {}): AgentAdapt
       const model = seen.model ?? spec.model;
       const facts = {
         ...(model ? { model } : {}),
+        // Kept only on the sign-in: a boxed turn's home folder, where it would be, goes with the turn.
+        ...(spec.session && !boxedTurn && seen.conversationId ? { sessionId: seen.conversationId } : {}),
         ...(seen.tokensIn !== undefined ? { tokensIn: seen.tokensIn } : {}),
         ...(seen.inputTokens !== undefined ? { inputTokens: seen.inputTokens } : {}),
         ...(seen.tokensOut !== undefined ? { tokensOut: seen.tokensOut } : {}),
@@ -169,6 +175,7 @@ export function antigravityAdapter(options: AntigravityOptions = {}): AgentAdapt
     mark: marks.antigravity,
     // Its first interactive run signs in with a Google account (docs/install).
     signIn: name,
+    sessions: true,
     // From its own install page (docs/getting-started, the CLI tab): macOS and Linux.
     install: { command: "curl -fsSL https://antigravity.google/cli/install.sh | bash", url: "https://antigravity.google/docs/getting-started?tab=cli" },
     boxing: { note: ANTIGRAVITY_FULL, unready, upstream: () => (options.apiKey ? { origin: options.apiOrigin ?? GEMINI_API, headers: { "x-goog-api-key": options.apiKey }, allows: geminiAllows } : undefined) },
@@ -346,6 +353,7 @@ export function antigravityArgs(spec: Partial<TurnSpec>): string[] {
     ...(boxed ? ["--dangerously-skip-permissions"] : ["--sandbox"]),
     ...(spec.model ? ["--model", spec.model] : []),
     ...(spec.effort ? ["--effort", spec.effort] : []),
+    ...(spec.session?.resume && !boxed ? ["--conversation", spec.session.resume] : []),
   ];
 }
 

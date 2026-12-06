@@ -165,6 +165,9 @@ export function apiKeyAdapter(options: ApiKeyOptions = {}): AgentAdapter {
     label: "API key",
     mark: marks.key,
     takesKey: true,
+    // Pictures and kept sessions as OpenCode has them; its sessions live in Open Sourcebook's own folder for it.
+    images: true,
+    sessions: true,
     // The same as OpenCode's, which runs its turns: none by default, a variant of the model only when one is picked.
     efforts: OPENCODE_EFFORTS,
     filesOnly: { note: "Works in each piece of work's own folder with its file tools only (read, write, search), on your key: no shell or web of its own." },

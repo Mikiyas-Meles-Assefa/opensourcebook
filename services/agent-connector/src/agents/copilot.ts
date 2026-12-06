@@ -30,6 +30,10 @@
  * tool call once it is made, not while it is written, so there are no drafts; each call to a tool of its own in a
  * folder goes to the log as it starts (`tool.execution_start`).
  *
+ * Pictures for a turn are attached to the prompt (`--attachment`), which needs none of its own tools. It keeps every
+ * session, so a turn that asks ends with its id (`session.start`, and its result record) and a later turn goes on
+ * from it (`--resume=<id>`), with a new agent file of its own each time. Both tried with Copilot's CLI 1.0.121.
+ *
  * Checked against Copilot's CLI 1.0.121, signed in, in December 2026: its effort flag is `--reasoning-effort` (the
  * older `--effort` still works), and its routing model `auto` takes none, so none is passed with it. The models it
  * knows it prints in `copilot help config`, which is read for the list; which of them an account's plan offers it
@@ -116,6 +120,8 @@ export function copilotAdapter(options: CopilotOptions = {}): AgentAdapter {
         url: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
     },
     filesOnly: { note: COPILOT_FILES },
+    images: true,
+    sessions: true,
     // A few from its own docs' list (November 2026), until its own list is read (`copilotModels`).
     models: COPILOT_MODELS,
     // A fast one for a chat's many small steps; the middle one with high effort for long work such as a video.
@@ -154,6 +160,7 @@ export function copilotAdapter(options: CopilotOptions = {}): AgentAdapter {
         const model = seen.model ?? usage.model;
         const facts = {
           ...(model ? { model } : {}),
+          ...(spec.session && seen.sessionId ? { sessionId: seen.sessionId } : {}),
           ...(usage.tokensIn !== undefined ? { tokensIn: usage.tokensIn } : {}),
           ...(usage.inputTokens !== undefined ? { inputTokens: usage.inputTokens } : {}),
           ...(usage.tokensOut !== undefined ? { tokensOut: usage.tokensOut } : {}),
@@ -217,6 +224,8 @@ export function copilotArgs(spec: TurnSpec, files: CopilotFiles): string[] {
     ...denied.flatMap((kind) => ["--deny-tool", kind]),
     "--usage-output-file",
     files.usage,
+    ...(spec.session?.resume ? [`--resume=${spec.session.resume}`] : []),
+    ...(spec.images ?? []).flatMap((image) => ["--attachment", image.path]),
     ...(spec.model ? ["--model", spec.model] : []),
     // Its routing model takes no effort, and refuses a turn that names one.
     ...(spec.effort && spec.model !== "auto" ? ["--reasoning-effort", spec.effort] : []),
@@ -314,6 +323,8 @@ export function readUsage(path: string): { model?: string; tokensIn?: number; in
 }
 
 interface CopilotFacts {
+  /** Its own id for the session, from its start or its result record. */
+  sessionId?: string;
   model?: string;
   /** The words it has said since its last tool call: its last words when the turn ends. */
   text?: string;
@@ -335,6 +346,8 @@ export function readCopilotLine(line: string, seen: CopilotFacts, onOwnTool?: (w
   if (typeof event.agentId === "string") return;
   const data = (event.data ?? {}) as Record<string, unknown>;
   if (event.type === "session.start" && typeof data.selectedModel === "string") seen.model ??= data.selectedModel;
+  if ((event.type === "session.start" || event.type === "session.resume") && typeof data.sessionId === "string") seen.sessionId = data.sessionId;
+  if (event.type === "result" && typeof event.sessionId === "string") seen.sessionId = event.sessionId;
   if (event.type === "session.model_change" && typeof data.newModel === "string") seen.model = data.newModel;
   if (event.type === "assistant.message") {
     if (typeof data.model === "string") seen.model = data.model;

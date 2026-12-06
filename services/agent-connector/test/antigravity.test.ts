@@ -477,3 +477,12 @@ test("its own tools in the box: each step goes to the log once, Open Sourcebook'
   ]) readAntigravityLine(line, seen, (what) => heard.push(what));
   assert.deepEqual(heard, ["read_file /work/note.txt", 'run_command grep -rn "KIWI" .']);
 });
+
+test("a kept conversation on the sign-in is gone on from by its id; in the box nothing is kept; it takes no pictures", () => {
+  assert.deepEqual(antigravityArgs({ ...base, session: { resume: "f739e393-9f2b" } }).slice(-2), ["--conversation", "f739e393-9f2b"]);
+  assert.ok(!antigravityArgs({ ...base, session: {} }).includes("--conversation"), "a first turn starts a new one");
+  assert.ok(!antigravityArgs({ ...base, session: { resume: "x1" }, workspace: { access: "full", connectorPort: 1 } }).includes("--conversation"), "its home in the box goes with the turn");
+  const adapter = antigravityAdapter();
+  assert.equal(adapter.sessions, true);
+  assert.equal(adapter.images, undefined, "its input takes words only");
+});
