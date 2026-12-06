@@ -299,6 +299,21 @@ export const en = {
     openPage: "Open the sign-in page",
     signedIn: "Signed in. Checking…",
   },
+  // Setup and Settings > Providers: the Install button of an agent that is not on this computer
+  installStep: {
+    install: "Install",
+    installName: "Install {name}",
+    lead: "Installs {name} with its own installer.",
+    ask: "Install {name}? This runs:",
+    yes: "Yes, install",
+    cancel: "Cancel",
+    installing: "Installing…",
+    takesAWhile: "This can take a few minutes; this page notices by itself.",
+    tryAgain: "Try again",
+    installed: "Installed. Now sign in to it.",
+    notSeen: "Installed, but Open Sourcebook can't see it yet. Press Check again, or restart Open Sourcebook.",
+    page: "Its install page",
+  },
   // First-time setup, step 3: try it
   tryStep: {
     title: "You're set up",

@@ -1301,6 +1301,18 @@ export type AgentSignInState = { agent: string } & (
   | { state: "failed"; message: string }
 );
 
+/**
+ * Installing an agent from setup or Settings, as the launcher runs it (cli/agent-install.ts): its own install line for
+ * this system (`command`), its install page, and whether it is found now. `unsupported`: this system has no line.
+ */
+export type AgentInstallState = { agent: string; label: string; url?: string; command?: string; found?: boolean } & (
+  | { state: "unsupported" }
+  | { state: "idle" }
+  | { state: "installing"; since: string }
+  | { state: "done" }
+  | { state: "failed"; message: string }
+);
+
 /** One thing this computer needs, as the launcher reports it for first-time setup (cli/check.ts). */
 export interface SetupRow {
   id: "node" | "ffmpeg" | "agent" | "signin" | "voice" | (string & {});

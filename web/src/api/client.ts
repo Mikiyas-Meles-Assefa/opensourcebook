@@ -63,6 +63,7 @@ import type {
   VoiceSetup,
   VoiceServiceView,
   VoiceOption,
+  AgentInstallState,
   AgentSignInState,
   ApiKeyView,
   SetupCheck,
@@ -620,6 +621,14 @@ export class ApiClient {
   }
   startAgentSignIn(id: string): Promise<AgentSignInState> {
     return this.request("POST", `/launcher/agents/${enc(id)}/sign-in`);
+  }
+
+  // Installing an agent with its own install line, after the person said yes: the launcher runs it (cli/agent-install.ts), through the proxy. Only this computer reaches it.
+  agentInstall(id: string): Promise<AgentInstallState> {
+    return this.request("GET", `/launcher/agents/${enc(id)}/install`);
+  }
+  startAgentInstall(id: string): Promise<AgentInstallState> {
+    return this.request("POST", `/launcher/agents/${enc(id)}/install`);
   }
 
   // An API key pasted into the app, kept by the launcher (cli/apikey.ts), through the proxy. Only this computer reaches it; the key is never sent back.
