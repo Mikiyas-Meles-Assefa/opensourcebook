@@ -42,7 +42,7 @@ Website: [opensourcebook.app](https://opensourcebook.app)
 | | |
 |---|---|
 | **Explainer videos, drawn for your material** | Each scene is designed around its idea and moves like motion graphics, not slides. The agent looks at its own frames as it works and fixes them, and a fresh viewer reviews the cut before you see it. With captions, and with narration, music and sound effects once you set a voice. |
-| **Four styles, any length up to 30 minutes** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own space, camera and transitions, picked by its picture. Ask for 30 seconds or a full walkthrough, or let the length fit the material. |
+| **Four styles, short explainer videos** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own space, camera and transitions, picked by its picture. Ask for 30 seconds or a longer walkthrough, or let the length fit the material. Videos so far run a few minutes; 30 minutes is the most it allows, and none that long has been made. |
 | **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. A key works too, through OpenCode: connect any provider there and it runs everything, videos included. |
 | **Nine agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code and Mistral Vibe. Pick who makes each kind of thing, with which model and effort. |
 | **A whole set from one request** | "Get me ready for Friday's exam" or "get a new teammate up to speed on this runbook" becomes a plan of videos, flashcards, quizzes, audio and guides in order. Look it over, change it, start it. |
