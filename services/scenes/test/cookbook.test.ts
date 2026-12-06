@@ -79,6 +79,7 @@ test("a style with slices is offered only its own; a style without, or a video w
   assert.deepEqual(own.map((s) => s.name), ["raft", "tides"]);
   assert.deepEqual(slices("documentary").map((s) => s.name), ["broad-street", "rosetta"]);
   assert.deepEqual(slices("flat").map((s) => s.name), ["card-payment", "seasons"]);
+  assert.deepEqual(slices("blueprint").map((s) => s.name), ["bridge", "toilet"]);
   const sliced: ForVideo = { language: "# The scene language", examples: "whiteboard" };
   const files = skillFiles(sliced).filter((f) => f.startsWith("make-a-video/references/examples/"));
   assert.deepEqual(files, own.map((s) => `make-a-video/references/examples/whiteboard/${s.name}.md`));
@@ -91,8 +92,9 @@ test("a style with slices is offered only its own; a style without, or a video w
   writeSkills(out, sliced);
   assert.ok(existsSync(join(out, "make-a-video", "references", "examples", "whiteboard", "tides.md")));
   assert.ok(!existsSync(join(out, "make-a-video", "references", "examples", "balloon.md")));
-  const unsliced = listStyles().find((s) => !slicedStyles().includes(s.id))!.id;
-  for (const video of [{ language: "x", examples: unsliced }, { language: "x" }] as ForVideo[]) {
+  // Once every listed style has slices, only a video with no style is left to be offered the cookbook.
+  const unsliced = listStyles().find((s) => !slicedStyles().includes(s.id))?.id;
+  for (const video of [...(unsliced ? [{ language: "x", examples: unsliced }] : []), { language: "x" }] as ForVideo[]) {
     const offered = skillFiles(video).filter((f) => f.startsWith("make-a-video/references/examples/"));
     assert.deepEqual(offered, examples().map((e) => `make-a-video/references/examples/${e.name}.md`), JSON.stringify(video));
     assert.equal(readSkill("make-a-video", "references/examples/whiteboard/raft.md", video), undefined);
