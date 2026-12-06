@@ -62,7 +62,7 @@ test("its environment: the turn's settings folder, never a browser, never Open S
 });
 
 test("what it says about itself: not installed, or its version, whether it is signed in and its models; it has no box", async () => {
-  const adapter = cursorAdapter({ bin: "/nonexistent/cursor-agent", platform: "linux" });
+  const adapter = cursorAdapter({ bin: "/nonexistent/cursor-agent", platform: "win32" });
   assert.deepEqual(await adapter.info(), { installed: false });
   assert.equal(adapter.boxing, undefined, "never in the box");
   assert.equal(adapter.ownLock, undefined, "its own lock only where it was seen to hold");
@@ -162,8 +162,10 @@ test("a files-only folder: its file tools offered and its reads kept there, its 
 
 const held = (over: Record<string, unknown> = {}) => ({ ...base, cwd: "/Users/ann/osb/.data/v1/work", workspace: { access: "full" as const, own: true, connectorPort: 8650, reach: { write: ["/Users/ann/osb/.data/v1/work"], folders: ["/Users/ann/osb/.data/v1/sources"], files: ["/Users/ann/osb/.data/v1/README.md", "/Users/ann/Papers/a.pdf"] } }, ...over });
 
-test("held by its own lock on a Mac: its shell, files and web search, with its sandbox on", () => {
+test("held by its own lock on a Mac or Linux: its shell, files and web search, with its sandbox on; Windows, where its sandbox is off, files only", () => {
   assert.equal(cursorAdapter({ bin: "/x", platform: "darwin" }).ownLock?.note, CURSOR_OWN);
+  assert.equal(cursorAdapter({ bin: "/x", platform: "linux" }).ownLock?.note, CURSOR_OWN);
+  assert.equal(cursorAdapter({ bin: "/x", platform: "win32" }).filesOnly?.note, CURSOR_FILES);
   assert.equal(cursorAdapter({ bin: "/x", platform: "win32" }).ownLock, undefined);
   const args = cursorArgs(held(), "/p");
   const tools = args[args.indexOf("--allowed-tools") + 1]!.split(",");

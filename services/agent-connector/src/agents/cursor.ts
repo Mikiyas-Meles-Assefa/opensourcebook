@@ -24,7 +24,7 @@
  * account", and a rule in the turn's plugin is not read (both tried, 2026.12.04). So Open Sourcebook's instructions open
  * the prompt it gets on stdin, beside its own.
  *
- * A turn that asks for a workspace gets, on a Mac, everything of its own there, held by its own lock (`ownLock`): its
+ * A turn that asks for a workspace gets, on a Mac or Linux, everything of its own there, held by its own lock (`ownLock`): its
  * shell, file tools and web search, with its sandbox on (`--sandbox enabled`, `sandbox.mode`; Seatbelt through its
  * own `cursorsandbox`). What a real turn showed on a Mac (2026.12.04, `composer-2.5-fast`):
  * - a command writes in the folder and the temporary folders and nowhere else (`operation not permitted` in the home
@@ -39,7 +39,8 @@
  *   whatever is allowed, so it is not offered.
  * A long answer of one of Open Sourcebook's tools it saves to a file in its own `~/.cursor/projects` and reads back
  * with its file tools, which it has there; with Open Sourcebook's tools only it has no tool to open that file.
- * Elsewhere (Linux, Windows: not tried) it gets its file tools only, as before: read, edit, list, search, its to-do
+ * On Linux the same settings are used without a real turn having tried them. On Windows, where its own code turns its
+ * sandbox off, it gets its file tools only, as before: read, edit, list, search, its to-do
  * list; no shell, web or sub-agents. A folder holding a `.cursor` folder (settings, rules, hooks or MCP servers it
  * would read as the folder's own) is refused at the start, and with file tools only one holding a link that leads out.
  *
@@ -83,8 +84,12 @@ export const CURSOR_FILES = "Works in each piece of work's own folder with its f
 /** Its tools in every turn, by the names of its own tool calls: calling one of Open Sourcebook's tools, and listing them. */
 export const CURSOR_MCP_TOOLS = ["mcp_tool_call", "get_mcp_tools_tool_call"];
 
-/** Where its own sandbox has been seen to hold a turn's writes: macOS. */
-export const CURSOR_LOCK_PLATFORMS: readonly NodeJS.Platform[] = ["darwin"];
+/**
+ * Where its own sandbox holds a turn's writes: macOS (Seatbelt, tried on a real install) and Linux (its sandbox is built
+ * for Linux too; not tried there with a real turn). Not Windows: its own code turns its sandbox off there
+ * (`sandbox_force_disable_win32`), so nothing would hold its shell, and it gets its file tools only.
+ */
+export const CURSOR_LOCK_PLATFORMS: readonly NodeJS.Platform[] = ["darwin", "linux"];
 
 /** Where the turns' own settings folders are: the connector's own folder in the person's home, never a temporary one. */
 export const cursorHome = (home: string = homedir()) => join(connectorHome(home), "cursor");
@@ -116,7 +121,7 @@ export function cursorAdapter(options: CursorOptions = {}): AgentAdapter {
     install: { command: "curl https://cursor.com/install -fsS | bash", url: "https://cursor.com/docs/cli/installation" },
     images: true,
     sessions: true,
-    // Its own sandbox where a real turn has shown it to hold: its shell, files and web search on the person's own sign-in.
+    // Its own sandbox where it has one (tried on a Mac, not yet on Linux): its shell, files and web search on the person's own sign-in.
     ...(CURSOR_LOCK_PLATFORMS.includes(options.platform ?? process.platform) ? { ownLock: { note: CURSOR_OWN } } : {}),
     filesOnly: { note: CURSOR_FILES },
     async info(): Promise<AgentInfo> {
