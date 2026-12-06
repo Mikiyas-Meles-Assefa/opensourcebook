@@ -190,13 +190,13 @@ test("its own lock: on macOS, with no check first; never elsewhere, where its sa
   assert.equal(geminiAdapter({ bin: "/nonexistent/gemini", platform: "win32" }).ownLock, undefined);
 });
 
-test("a workspace turn's PATH: its links first, nothing that opens the disk or the home folder, what is named beside the folder last", () => {
+test("a workspace turn's PATH: its links first, nothing that opens the disk or the home folder, what is named beside the folder last", { skip: process.platform === "win32" && "its lock and PATH are built for macOS; Windows paths differ" }, () => {
   const same = (p: string) => p;
   const path = geminiOwnPath(["/Users/me/.npm-global/bin", "/bin", "/usr/bin", "/opt/homebrew/bin", "/Users/bin", "/Users", "relative/bin", "", "/usr/bin"].join(":"), "/Users/me", "/state/turn/shell", ["/job/sources", "/job/README.md", "/scenes/bin", "/scenes/node_modules"], same);
   assert.deepEqual(path.split(":"), ["/state/turn/shell", "/usr/bin", "/opt/homebrew/bin", "/job/sources", "/job/README.md", "/scenes/node_modules"]);
 });
 
-test("the toolkit for its shell: osb as a script of the turn's own, its files opened to read, never its bin folder", () => {
+test("the toolkit for its shell: osb as a script of the turn's own, its files opened to read, never its bin folder", { skip: process.platform === "win32" && "its lock and PATH are built for macOS; Windows paths differ" }, () => {
   assert.equal(osbScript("/r/scenes"), `#!/bin/sh\nexec node --preserve-symlinks --preserve-symlinks-main --experimental-strip-types --no-warnings '/r/scenes/src/toolkit/cli.ts' "$@"\n`);
   const dir = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-kit-"));
   mkdirSync(join(dir, "bin"));
@@ -208,11 +208,11 @@ test("the toolkit for its shell: osb as a script of the turn's own, its files op
   }
 });
 
-test("a workspace turn starts through env, so its PATH is exactly its own whatever the connector puts first", () => {
+test("a workspace turn starts through env, so its PATH is exactly its own whatever the connector puts first", { skip: process.platform === "win32" && "its lock and PATH are built for macOS; Windows paths differ" }, () => {
   assert.deepEqual(withOwnPath("/x/gemini", ["--a", "b"], "/l:/usr/bin"), { bin: "/usr/bin/env", args: ["PATH=/l:/usr/bin", "/x/gemini", "--a", "b"] });
 });
 
-test("a workspace turn's shell links: the programs of /bin by name, and node when nothing kept has it", () => {
+test("a workspace turn's shell links: the programs of /bin by name, and node when nothing kept has it", { skip: process.platform === "win32" && "its lock and PATH are built for macOS; Windows paths differ" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-links-"));
   const bin = join(dir, "sysbin");
   mkdirSync(bin);
@@ -226,7 +226,7 @@ test("a workspace turn's shell links: the programs of /bin by name, and node whe
   }
 });
 
-test("its program by its full path, found on the person's PATH", () => {
+test("its program by its full path, found on the person's PATH", { skip: process.platform === "win32" && "its lock and PATH are built for macOS; Windows paths differ" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-found-"));
   writeFileSync(join(dir, "gemini"), "");
   try {
@@ -238,7 +238,7 @@ test("its program by its full path, found on the person's PATH", () => {
   }
 });
 
-test("a workspace turn: refused unless under its own lock; with it, its PATH narrowed, the folder note in its prompt, its own tools logged", async () => {
+test("a workspace turn: refused unless under its own lock; with it, its PATH narrowed, the folder note in its prompt, its own tools logged", { skip: process.platform !== "darwin" && "its lock is built for macOS only" }, async () => {
   const state = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-state-"));
   const job = mkdtempSync(join(tmpdir(), "opensourcebook-gemini-job-"));
   const work = join(job, "work");
