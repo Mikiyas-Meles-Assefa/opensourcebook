@@ -4,6 +4,8 @@ One video carried from its plan to its drawing, as one example among many. What 
 
 ## The video plan (`plan_video`)
 
+<!-- video plan -->
+
 | field | |
 |---|---|
 | `viewer` | Has watched the sea go in and out and has heard the Moon is behind it. No physics: has never thought of gravity as weaker with distance, and expects the Moon to pull water toward itself on every side. |
@@ -17,6 +19,8 @@ One video carried from its plan to its drawing, as one example among many. What 
 2. idea: the Moon pulls the water on its side into a bulge. needs: the drawing from 1. newTerms: high tide.
 3. idea: the pull is weaker farther away, so the Earth is drawn away from the far water: a second bulge. needs: the bulge and the pull arrow from 2.
 4. idea: the Earth turns under both bulges, so one beach meets two highs a day. needs: both bulges from 3, the dot from 1. newTerms: low tide.
+
+<!-- end video plan -->
 
 ## The scene plans (`plan_scene`)
 

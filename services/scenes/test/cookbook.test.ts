@@ -13,7 +13,7 @@ import { answerDepiction, emptyToolbox, wantedIn } from "../engine/language/tool
 import { themeFrom } from "../engine/render/theme.ts";
 import { kitKinds } from "../pipeline/stages/scene.ts";
 import { useChrome } from "../src/chrome.ts";
-import { examples, readSkill, skillFiles, skills, slicedStyles, slices, writeSkills, type ForVideo } from "../src/skills.ts";
+import { examples, readSkill, readSlice, skillFiles, skills, slicedStyles, slices, writeSkills, type ForVideo } from "../src/skills.ts";
 import type { Handoff } from "../engine/language/continuity.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { listStyles } from "../src/styles.ts";
@@ -95,6 +95,20 @@ test("a style with slices is offered only its own; a style without, or a video w
     assert.equal(readSkill("make-a-video", "references/examples/whiteboard/raft.md", video), undefined);
     assert.match(readSkill("make-a-video", "references/examples.md", video)!, /^# The cookbook/);
   }
+});
+
+test("a slice's whole-video plan is read from between its markers, as written; a slice without them has none", () => {
+  for (const s of slices("whiteboard")) {
+    const plan = s.videoPlan;
+    assert.ok(plan, `${s.name} marks its whole-video plan`);
+    assert.ok(s.text.includes(`<!-- video plan -->\n\n${plan}\n\n<!-- end video plan -->`), `${s.name}: as written`);
+    for (const field of ["viewer", "goal", "path", "leftOut", "carries", "scenes"]) assert.ok(plan.includes(field), `${s.name}: ${field}`);
+    assert.ok(!plan.includes("<!--") && !plan.includes("plan_scene"), `${s.name}: no scene plan in it`);
+  }
+  const [first] = slices("whiteboard");
+  const unmarked = readSlice("whiteboard", "unmarked", first!.text.replace(/<!-- (end )?video plan -->\n/g, ""));
+  assert.equal(unmarked.videoPlan, undefined);
+  assert.deepEqual(unmarked.plans, first!.plans);
 });
 
 for (const style of slicedStyles()) {

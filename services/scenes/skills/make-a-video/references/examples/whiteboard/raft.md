@@ -4,6 +4,8 @@ One video carried through all three levels: its whole-video plan, the plan of ev
 
 ## 1. The whole-video plan (`plan_video`)
 
+<!-- video plan -->
+
 **viewer:** Knows a server is a computer that stores data and that it can crash. Has never met a log, a leader, a majority or "committed"; all four are new and are shown before they are named.
 
 **goal:** Can say why "a majority" is enough both to keep a command and to pick a leader, and why a crash costs time but never a kept command.
@@ -21,6 +23,8 @@ One video carried through all three levels: its whole-video plan, the plan of ev
 4. idea: when the leader dies, a majority of votes makes a new one. needs: "2 of 3" from scenes 2 and 3. newTerms: vote.
 5. idea: a server votes only for a log at least as long as its own, so the new leader has every kept command. needs: C's hole from scene 3, the vote from scene 4.
 6. idea: the new leader fills the hole; the logs match again. needs: the hole, the new leader.
+
+<!-- end video plan -->
 
 ## 2. Every scene's plan (`plan_scene`)
 

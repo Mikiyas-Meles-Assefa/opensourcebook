@@ -89,6 +89,8 @@ export interface Slice {
   about: string;
   /** The scenes with code, in order; each after the one before it. */
   scenes: SliceScene[];
+  /** The whole video's plan as written in the slice, when it is marked. */
+  videoPlan?: string;
   /** Each scene's plan as written in the slice, by its number; every scene with code has one. */
   plans: Record<number, string>;
   /** The slice's path inside the make-a-video skill, as read_skill names it. */
@@ -97,8 +99,9 @@ export interface Slice {
 }
 
 /**
- * Reads one slice: a `# Title`, a paragraph on what it shows, each scene's plan between `<!-- scene plan N -->` and
- * `<!-- end scene plan -->`, and `scene` blocks, each after its `Scene N narration: "..."` line.
+ * Reads one slice: a `# Title`, a paragraph on what it shows, the whole video's plan between `<!-- video plan -->` and
+ * `<!-- end video plan -->`, each scene's plan between `<!-- scene plan N -->` and `<!-- end scene plan -->`, and
+ * `scene` blocks, each after its `Scene N narration: "..."` line.
  */
 export function readSlice(style: string, name: string, text: string): Slice {
   const title = /^# (.+)$/m.exec(text)?.[1]?.trim() ?? name;
@@ -111,7 +114,8 @@ export function readSlice(style: string, name: string, text: string): Slice {
   if (scenes.length < 2) throw new Error(`slice ${style}/${name} needs two scene blocks in a row`);
   const plans = Object.fromEntries([...text.matchAll(/^<!-- scene plan (\d+) -->\n([\s\S]*?)\n<!-- end scene plan -->$/gm)].map((m) => [Number(m[1]), m[2]!.trim()]));
   for (const s of scenes) if (!plans[s.scene]) throw new Error(`slice ${style}/${name} needs scene ${s.scene}'s plan between <!-- scene plan ${s.scene} --> and <!-- end scene plan -->`);
-  return { style, name, title, about, scenes, plans, path: `references/examples/${style}/${name}.md`, text };
+  const videoPlan = /^<!-- video plan -->\n([\s\S]*?)\n<!-- end video plan -->$/m.exec(text)?.[1]?.trim();
+  return { style, name, title, about, scenes, ...(videoPlan ? { videoPlan } : {}), plans, path: `references/examples/${style}/${name}.md`, text };
 }
 
 /** The slices of a style, from the folder named by its id; none for a style without one. */
