@@ -93,6 +93,8 @@ const STATE_ENTERS = ["fade", "draw", "pop", "none"];
 // The name an attached thing goes by. A mark at a place inside something is one of many there, so its line tells it apart.
 export const attachedId = (c: Command): string =>
   c.do === "arrow" ? c.attrs.id ?? `arrow.${c.from}.${c.to}` : c.do === "mark" ? c.attrs.id ?? `mark.${c.shape}.${c.targets[0]}${c.attrs.at !== undefined ? `.l${c.line}` : ""}` : c.do === "tag" ? c.attrs.id ?? `tag.${c.target}${c.attrs.at !== undefined ? `.l${c.line}` : ""}` : "";
+// What an attached thing touches: an arrow's two ends, a mark's targets, a tag's target.
+const touchedBy = (c: Command): string[] => (c.do === "arrow" ? [c.from, c.to] : c.do === "mark" ? c.targets : c.do === "tag" ? [c.target] : []);
 // A list of numbers such as 0.2,0.3,0.6,0.5, or null.
 const numbers = (v: string | undefined) => {
   if (v === undefined) return null;
@@ -271,6 +273,12 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
   const earlier = oneBoard ? opts.previous?.board : undefined;
   const earlierBoxes = earlier ? boardBoxes(earlier) : new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
   const earlierIds = new Set(earlier?.things.map((t) => t.id));
+  const earlierParent = new Map(earlier?.things.map((t) => [t.id, t.parent]));
+  // Whether a thing on the earlier board is the given one, a part of it, or held inside it.
+  const inEarlier = (id: string, holder: string): boolean => {
+    for (let at: string | undefined = id; at; at = earlierParent.get(at)) if (at === holder || at.startsWith(`${holder}.`)) return true;
+    return false;
+  };
   const earlierBox = (id: string): Box | undefined => {
     const b = earlierBoxes.get(id);
     return b && { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: b.y1 - b.y0 };
@@ -1292,8 +1300,7 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
     const inherited = (c: Command) => c.line < s.line;
     attached = attached.filter((c) => {
       if (!inherited(c)) return true;
-      const ends = c.do === "arrow" ? [c.from, c.to] : c.do === "mark" ? c.targets : c.do === "tag" ? [c.target] : [];
-      return ends.every((id) => boxOf(id));
+      return touchedBy(c).every((id) => boxOf(id));
     });
     laid.links.forEach((l) => {
       const [a, b] = [needBox(l.from, l.line), needBox(l.to, l.line)];
@@ -1482,6 +1489,8 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
         label(id, c.line, c.text, [...(c.attrs.side ? [options[c.attrs.side]!] : []), ...order.map((k) => options[k]!), ...further], c.attrs, size, b);
       }
     }
+    // An attached thing carries what it touches, so on one board a later scene that drops the thing takes it along.
+    for (const c of attached) for (const p of drawn) if (p.id === attachedId(c)) p.props.touches = touchedBy(c).join(" ");
     for (const p of drawn) parts.set(p.id, p);
 
     // What is behind words: their panel or shape, else a picture or a field of color under them, else the surface.
@@ -1726,11 +1735,10 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       if (c.do === "focus") {
         colorOk(c.attrs.color, c.line);
         const lit = new Set(c.targets.flatMap((t) => expandTarget(t, c.line)));
-        const touches = (a: Command) => (a.do === "arrow" ? [a.from, a.to] : a.do === "mark" ? a.targets : a.do === "tag" ? [a.target] : []);
         const stays = (id: string) => lit.has(id) || [...lit].some((x) => x.startsWith(`${id}.`) || id.startsWith(`${x}.`));
         // Marks, tags and arrows on a focused thing are part of it.
         for (const a of attached) {
-          if (!touches(a).some((t) => [...lit].some((x) => x === t || x.startsWith(`${t}.`)))) continue;
+          if (!touchedBy(a).some((t) => [...lit].some((x) => x === t || x.startsWith(`${t}.`)))) continue;
           const name = attachedId(a);
           for (const id of parts.keys()) if (id === name || id.startsWith(`${name}.`)) kept.add(id);
         }
@@ -1936,13 +1944,24 @@ export async function build(written: string, opts: BuildOptions): Promise<BuildR
       if (!(l.parent && !parts.has(l.parent))) remove.push(id);
       overrides.delete(id);
     }
-    // A thing an earlier scene drew leaves the board only when a scene drops it.
+    // A thing an earlier scene drew leaves the board only when a scene drops it, and the arrows, marks and tags an
+    // earlier scene attached to it, or to anything in it, leave with it.
+    const leaveEarlier = (id: string): boolean => {
+      if (!earlierIds.has(id) || parts.has(id) || live.has(id) || droppedEarlier.has(id)) return false;
+      droppedEarlier.add(id);
+      remove.push(id);
+      return true;
+    };
     for (const c of s.commands) {
       if (c.do !== "drop") continue;
       for (const id of c.targets) {
-        if (!earlierIds.has(id) || parts.has(id) || live.has(id) || droppedEarlier.has(id)) continue;
-        droppedEarlier.add(id);
-        remove.push(id);
+        if (!leaveEarlier(id)) continue;
+        for (const t of earlier!.things) {
+          const on = typeof t.props.touches === "string" ? t.props.touches.split(" ") : [];
+          if (!on.some((x) => inEarlier(x, id))) continue;
+          leaveEarlier(t.id);
+          for (const u of earlier!.things) if (u.id.startsWith(`${t.id}.`)) leaveEarlier(u.id);
+        }
       }
     }
     // Leaving things that sit where entering things arrive go first, quickly, so old words never fade out under new ones;

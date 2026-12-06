@@ -279,3 +279,33 @@ test("the guide's one-board example builds clean on a board an earlier scene dre
   assert.ok(Number(camera(run[1]!.scene!, 239).zoom) < 1, "it ends on a view of both screens");
   assert.ok(meta(run[1]!).kept.includes("rain"));
 });
+
+test("dropping an earlier scene's drawing takes the marks, arrows and tags on it, or on anything in it, along", async () => {
+  const run = await video([
+    `@0 enter=draw
+board b1 w=1 h=1
+  box rain "rain" role=key at=30,40
+  box sea "sea" role=key at=70,40
+  box sun "sun" role=key at=50,75
+@6 keep
+mark underline rain
+mark highlight sun.label id=glow
+arrow rain -> sea
+tag sea "deep"`,
+    `@0
+board b1 w=1 h=1
+  text n "later" at=50,90
+@4 keep
+drop rain
+drop sun`,
+  ]);
+  const shown = (id: string) => {
+    let o = 1;
+    const walk = (nodes: Resolved[], up: number): boolean => nodes.some((n) => (n.id === id ? ((o = up * Number(n.props.opacity ?? 1)), true) : walk(n.children, up * Number(n.props.opacity ?? 1))));
+    return walk(evaluate(run[1]!.scene!, 239), 1) ? o : 0;
+  };
+  for (const id of ["mark.underline.rain", "arrow.rain.sea", "arrow.rain.sea.head", "glow"]) assert.ok(meta(run[1]!).kept.includes(id), `${id} came from the first scene`);
+  for (const id of ["rain", "sun", "mark.underline.rain", "arrow.rain.sea", "arrow.rain.sea.head", "glow"]) assert.equal(shown(id), 0, `${id} left the board`);
+  for (const id of ["sea", "tag.sea"]) assert.equal(shown(id), 1, `${id} stays`);
+  for (const id of ["rain", "mark.underline.rain", "arrow.rain.sea", "glow"]) assert.ok(!ids(run[1]!).has(id), `${id} is not handed on`);
+});
