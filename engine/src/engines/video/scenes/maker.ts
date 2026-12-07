@@ -670,7 +670,7 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
 
 /**
  * Who watches the finished video fresh, as the scenes request says it: nothing for "auto" (the service's own
- * setting: on, with the video's own pick), `review: false` for "off", and for a pick its agent, model and effort. A
+ * setting: off), `review: false` for "off", and for a pick its agent, model and effort. A
  * model or effort goes only with the agent it was picked for (#91): a pick without an agent is the video's own agent.
  */
 export function reviewOf(settings: VideoSettings, videoAgent: string | undefined): { review?: boolean; reviewAgent?: string; reviewModel?: string; reviewEffort?: string } {

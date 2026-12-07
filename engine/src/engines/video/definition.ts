@@ -198,7 +198,7 @@ function makerAndAgentFields(makers: VideoMakerRegistry | undefined): SettingFie
     const showWhen = list.length > 1 && agentMakers.length < list.length ? { key: "maker", in: when } : undefined;
     fields.push(agentField("work", showWhen, "Which agent, model, and thinking effort write and check the video."));
     // The agent's makers have a fresh viewer read the drawn video once (docs/DECISIONS.md #106): who that is, or off.
-    fields.push(reviewerField("work", showWhen, "Which agent, model, and thinking effort watch the finished video fresh and say what to fix, or off. Auto is the video's own."));
+    fields.push(reviewerField("work", showWhen, "Which agent, model, and thinking effort watch the finished video fresh and say what to fix. Off unless you pick one."));
   }
   const planning = list.filter((maker) => maker.scenePlanning);
   if (planning.length) {
