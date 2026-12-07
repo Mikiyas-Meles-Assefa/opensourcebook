@@ -32,6 +32,7 @@ import { reviewScope, timeBucket, usableTiming } from "./timing";
 import type { StudioRepositories } from "./repositories";
 import type { Project, Settings } from "./repositories/projects";
 import { folderName, joinPath, type LocalFiles } from "../local-files";
+import { MADE_ON_KEY } from "../usage-stats";
 import type {
   EngineCheckpoint,
   EngineContext,
@@ -239,6 +240,9 @@ export class OutputJobRunner implements JobRunner {
     // What the maker keeps to find its work again (a remake of one scene reads it), once the pieces below are spent.
     if (result.output.keep && Object.keys(result.output.keep).length > 0) await run.saveState(KEPT_KEY, result.output.keep);
     await this.recordTiming(job.ownerId, job.id, definition.descriptor, parsed.settings, result.output.timing);
+    // The agent and model it was made on, as the maker said, for usage statistics (usage-stats.ts) when they are shared.
+    const timing = result.output.timing;
+    if (timing?.agent) await run.saveState(MADE_ON_KEY, { agent: timing.agent, ...(timing.model ? { model: timing.model } : {}) });
     // The output row holds the work now; the pieces kept for a retry are spent.
     await run.saveState(CHECKPOINTS_KEY, null);
     return { outputId: output.id };

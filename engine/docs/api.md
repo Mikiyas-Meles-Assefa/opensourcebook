@@ -1722,15 +1722,25 @@ made for that turn and stored only as a hash (`agent_turns`, migration
 | Route | Request | Response | Errors |
 |---|---|---|---|
 | `GET /v1/setup` | | `200 SetupState` | |
-| `PUT /v1/setup` | `{ done?: boolean, voice?: { skipped: boolean } }` | `200 SetupState` | `400 invalid_request` |
+| `PUT /v1/setup` | `{ done?: boolean, voice?: { skipped: boolean }, usage?: { share: boolean } }` | `200 SetupState` | `400 invalid_request` |
 
 ```ts
 interface SetupState {
   done: boolean;                                    // set by the last step, or "Skip" on it
   providers: { connected: number; ready: number };  // added and on / of those, ready
   voice: { set: boolean; skipped: boolean };        // a voice service is chosen / the person skipped the voice step
+  usage: { share: boolean | null };                 // "Share usage statistics?": Share, No thanks, or not answered yet
 }
 ```
+
+- `usage.share` is the answer to "Share usage statistics?" (setup's step,
+  the one-time card for a copy set up before it, and the switch in
+  Settings): kept as `usage.share`; Share also makes a random id
+  (`usage.install`, 32 hex digits) and No thanks drops it. While it is not
+  `true`, nothing is sent. When it is, each video made or failed sends one
+  report to `https://api.opensourcebook.app/v1/usage` (`install/counter`)
+  with only `install, event, agent, model, style, seconds, errorCode?,
+  version, os`; a send that fails is dropped (`src/usage-stats.ts`).
 
 - The app walks the person through three steps: providers, voice, try it.
   Only `done` and `voice.skipped` are kept (`owner_settings`, migration 0021,
