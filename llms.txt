@@ -22,7 +22,7 @@ Repository: https://github.com/Mikiyas-Meles-Assefa/opensourcebook
 - Windows (PowerShell): `irm https://opensourcebook.app/install.ps1 | iex`
 - With Node 24 already installed: `npx opensourcebook` does the same as the lines above.
 - To change the code: clone the repository and run `npm start` (needs Node 24 and ffmpeg; docs/DEVELOPING.md).
-- Needed besides: one coding agent, installed and signed in the normal way.
+- Needed besides: one coding agent, installed and signed in the normal way, or an API key pasted in the app.
 
 ## Commands
 
