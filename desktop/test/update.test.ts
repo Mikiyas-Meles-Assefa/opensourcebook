@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkAndDownload, compareVersions, desktopView, findLatest, firstLine, noteLines, pendingUpdate, planStart, releaseFrom, versionLabel } from "../src/update.ts";
+import { checkAndDownload, compareVersions, counterLatestUrl, desktopView, findLatest, firstLine, noteLines, pendingUpdate, planStart, releaseFrom, versionLabel } from "../src/update.ts";
 
 test("versions compare by number, with or without a v", () => {
   assert.ok(compareVersions("v0.2.1", "0.2.0") > 0);
@@ -82,7 +82,7 @@ test("what the window is told: the version in place, a newer release with its no
   const installed = { version: "0.2.0", commit: "abcdef1234" };
   assert.equal(versionLabel(installed), "0.2.0 (abcdef1)");
   assert.equal(versionLabel(undefined), "unknown");
-  assert.deepEqual(desktopView(installed, { state: "idle" }), { kind: "desktop", version: "0.2.0", current: "0.2.0 (abcdef1)", state: "idle", canUpdate: false });
+  assert.deepEqual(desktopView(installed, { state: "idle" }), { kind: "desktop", version: "0.2.0", current: "0.2.0 (abcdef1)", state: "idle", canUpdate: false, auto: true });
   const release = { version: "0.3.0", archive: "https://x", notes: "New.", details: ["New.", "Faster."], link: "https://github.com/o/r/releases/tag/v0.3.0" };
   const available = desktopView(installed, { state: "available", release, checkedAt: "2026-12-01T00:00:00.000Z" });
   assert.equal(available.state, "available");
@@ -106,7 +106,7 @@ function fakeFetch(release: unknown, archive = "the archive") {
   const asked: string[] = [];
   const impl = (async (url: string | URL) => {
     asked.push(String(url));
-    if (String(url).includes("/releases/latest")) return new Response(JSON.stringify(release), { status: 200 });
+    if (String(url).includes("/releases/latest") || String(url).includes("/v1/latest")) return new Response(JSON.stringify(release), { status: 200 });
     return new Response(archive, { status: 200 });
   }) as typeof fetch;
   return { impl, asked };
@@ -119,7 +119,7 @@ test("a newer release is downloaded into updates/ and waits there", async () => 
   const { impl, asked } = fakeFetch(release);
   const waiting = await checkAndDownload({ repo: "o/r", updates, installed: { version: "0.2.0" }, fetchImpl: impl });
   assert.deepEqual(waiting, { version: "0.2.1", notes: "Faster videos." });
-  assert.deepEqual(asked, ["https://api.github.com/repos/o/r/releases/latest", "https://example.test/tarball"]);
+  assert.deepEqual(asked, [counterLatestUrl("0.2.0"), "https://example.test/tarball"]);
   const pending = pendingUpdate(updates);
   assert.equal(pending?.version, "0.2.1");
   assert.equal(readFileSync(pending!.archive, "utf8"), "the archive");
@@ -179,4 +179,69 @@ test("each system selects its own installer and most specific archive", async ()
   const waiting = await checkAndDownload({ repo: "o/r", updates, installed: carried, fetchImpl: impl, platform: "darwin", arch: "arm64" });
   assert.equal(asked[1], "https://example.test/opensourcebook-app-darwin-arm64.tar.gz");
   assert.equal((waiting as { installer?: { name: string } })?.installer?.name, "Open-Sourcebook-mac-arm64.dmg");
+});
+
+test("the update check asks the counter first, with only the version and the system", async () => {
+  const asked: Array<{ url: string; headers: Record<string, string> }> = [];
+  const impl = (async (url: string | URL, init?: RequestInit) => {
+    asked.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
+    return new Response(JSON.stringify(release), { status: 200 });
+  }) as typeof fetch;
+  const found = await findLatest("o/r", impl, 1000, "darwin", "arm64", "0.3.1");
+  assert.equal(found.release?.version, "0.2.1");
+  assert.deepEqual(asked.map((a) => a.url), ["https://api.opensourcebook.app/v1/latest?v=0.3.1&os=mac"]);
+  // No id, no cookie, nothing but what the address says.
+  assert.deepEqual(Object.keys(asked[0]!.headers).sort(), ["accept", "user-agent"]);
+  assert.equal(counterLatestUrl("0.3.1", "win32"), "https://api.opensourcebook.app/v1/latest?v=0.3.1&os=windows");
+  assert.equal(counterLatestUrl("0.3.1", "linux"), "https://api.opensourcebook.app/v1/latest?v=0.3.1&os=linux");
+});
+
+test("when the counter fails, the update check asks GitHub as before", async () => {
+  const counterAnswers: Array<() => Response> = [
+    () => {
+      throw new Error("offline");
+    },
+    () => new Response("down", { status: 502 }),
+    () => new Response(JSON.stringify({ error: "no_release" }), { status: 404 }),
+    () => new Response("not json", { status: 200 }),
+    () => new Response(JSON.stringify({ hello: "world" }), { status: 200 }),
+  ];
+  for (const counter of counterAnswers) {
+    const asked: string[] = [];
+    const impl = (async (url: string | URL) => {
+      asked.push(String(url));
+      if (String(url).startsWith("https://api.opensourcebook.app/")) return counter();
+      return new Response(JSON.stringify(release), { status: 200 });
+    }) as typeof fetch;
+    const found = await findLatest("o/r", impl, 1000, "linux", "x64", "0.3.1");
+    assert.equal(found.release?.version, "0.2.1");
+    assert.equal(asked.length, 2);
+    assert.equal(asked[1], "https://api.github.com/repos/o/r/releases/latest");
+  }
+});
+
+test("the download is asked for with the counter's answer, and the version in place is sent", async () => {
+  const updates = join(mkdtempSync(join(tmpdir(), "osb-desktop-")), "updates");
+  const asked: string[] = [];
+  const impl = (async (url: string | URL) => {
+    asked.push(String(url));
+    if (String(url).includes("/v1/latest")) return new Response(JSON.stringify(release), { status: 200 });
+    return new Response("the archive", { status: 200 });
+  }) as typeof fetch;
+  const waiting = await checkAndDownload({ repo: "o/r", updates, installed: { version: "0.2.0" }, fetchImpl: impl, platform: "darwin" });
+  assert.equal(waiting?.version, "0.2.1");
+  assert.deepEqual(asked, ["https://api.opensourcebook.app/v1/latest?v=0.2.0&os=mac", "https://example.test/tarball"]);
+});
+
+test("Check for updates automatically is on until it is turned off, and the view says which", async () => {
+  const { autoCheckOn, setAutoCheck } = await import("../../cli/update-settings.ts");
+  const state = mkdtempSync(join(tmpdir(), "osb-desktop-state-"));
+  assert.equal(autoCheckOn(state), true);
+  setAutoCheck(state, false);
+  assert.equal(autoCheckOn(state), false);
+  assert.equal(desktopView({ version: "0.2.0" }, { state: "idle" }, autoCheckOn(state)).auto, false);
+  setAutoCheck(state, true);
+  assert.equal(autoCheckOn(state), true);
+  writeFileSync(join(state, "update-settings.json"), "not json");
+  assert.equal(autoCheckOn(state), true);
 });

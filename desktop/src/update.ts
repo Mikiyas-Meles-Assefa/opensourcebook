@@ -158,11 +158,49 @@ export function releaseFrom(answer: unknown, platform = process.platform, arch: 
 
 type Fetch = typeof fetch;
 
+/** The counter (install/counter): answers the update check with the newest release, in GitHub's own shape. */
+export const COUNTER = "https://api.opensourcebook.app";
+
+/** The system as the counter names it. */
+export function osName(platform: NodeJS.Platform | string = process.platform): "mac" | "windows" | "linux" | "other" {
+  return platform === "darwin" ? "mac" : platform === "win32" ? "windows" : platform === "linux" ? "linux" : "other";
+}
+
+/** The counter's address for one check: only the version in place and the system, nothing else. */
+export function counterLatestUrl(version: string, platform: NodeJS.Platform | string = process.platform, base = COUNTER): string {
+  return `${base}/v1/latest?v=${encodeURIComponent(version)}&os=${osName(platform)}`;
+}
+
 /**
- * The newest release of a GitHub repository ("owner/name"): the release, nothing when there is none yet (or none this
- * app can use), or why GitHub could not be asked (offline, slow, refused).
+ * The newest release from the counter, or undefined when it could not say (not reachable, not 200, an answer that is
+ * not a release), so the caller asks GitHub as before. An answer it can read but this app cannot use is no release.
  */
-export async function findLatest(repo: string, fetchImpl: Fetch = fetch, timeoutMs = 15_000, platform = process.platform, arch: string = process.arch): Promise<{ release?: Release; failed?: string }> {
+async function fromCounter(version: string, fetchImpl: Fetch, timeoutMs: number, platform: NodeJS.Platform, arch: string): Promise<{ release?: Release } | undefined> {
+  try {
+    const answer = await fetchImpl(counterLatestUrl(version, platform), {
+      headers: { accept: "application/json", "user-agent": "opensourcebook-desktop" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (answer.status !== 200) return undefined;
+    const body = (await answer.json()) as { tag_name?: unknown } | null;
+    if (!body || typeof body !== "object" || typeof body.tag_name !== "string") return undefined;
+    const release = releaseFrom(body, platform, arch);
+    return release ? { release } : {};
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The newest release: asked of the counter first (with only `version` and the system), else of GitHub's repository
+ * ("owner/name") directly, as before. Answers the release, nothing when there is none yet (or none this app can use),
+ * or why GitHub could not be asked (offline, slow, refused). Without a version the counter is not asked.
+ */
+export async function findLatest(repo: string, fetchImpl: Fetch = fetch, timeoutMs = 15_000, platform = process.platform, arch: string = process.arch, version?: string): Promise<{ release?: Release; failed?: string }> {
+  if (version) {
+    const counted = await fromCounter(version, fetchImpl, timeoutMs, platform, arch);
+    if (counted) return counted;
+  }
   let answer: Response;
   try {
     answer = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {
@@ -182,9 +220,9 @@ export async function findLatest(repo: string, fetchImpl: Fetch = fetch, timeout
   }
 }
 
-/** The newest release of a GitHub repository ("owner/name"), or undefined when offline, slow or there is none. */
-export async function latestRelease(repo: string, fetchImpl: Fetch = fetch, timeoutMs = 15_000, platform = process.platform, arch: string = process.arch): Promise<Release | undefined> {
-  return (await findLatest(repo, fetchImpl, timeoutMs, platform, arch)).release;
+/** The newest release (the counter first, then GitHub), or undefined when offline, slow or there is none. */
+export async function latestRelease(repo: string, fetchImpl: Fetch = fetch, timeoutMs = 15_000, platform = process.platform, arch: string = process.arch, version?: string): Promise<Release | undefined> {
+  return (await findLatest(repo, fetchImpl, timeoutMs, platform, arch, version)).release;
 }
 
 /**
@@ -193,7 +231,7 @@ export async function latestRelease(repo: string, fetchImpl: Fetch = fetch, time
  */
 export async function checkAndDownload(options: { repo: string; updates: string; installed: Version | undefined; fetchImpl?: Fetch; platform?: NodeJS.Platform; arch?: string }): Promise<Version | undefined> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const release = await latestRelease(options.repo, fetchImpl, 15_000, options.platform, options.arch);
+  const release = await latestRelease(options.repo, fetchImpl, 15_000, options.platform, options.arch, options.installed?.version);
   if (!release) return undefined;
   if (options.installed && compareVersions(release.version, options.installed.version) <= 0) return undefined;
   const waiting = pendingUpdate(options.updates);
@@ -244,6 +282,8 @@ export interface UpdateView {
   canUpdate: boolean;
   blocked?: string;
   run?: { state: "running" | "failed"; at: string; message?: string };
+  /** "Check for updates automatically": whether the look in the background runs (cli/update-settings.ts). */
+  auto?: boolean;
 }
 
 /** What the desktop app's look for a newer version found, kept in the app between looks. */
@@ -267,7 +307,7 @@ export function latestOf(release: Release): Latest {
 }
 
 /** This app's view of updates, from what is in place and what the last look found. */
-export function desktopView(installed: Version | undefined, look: Look): UpdateView {
+export function desktopView(installed: Version | undefined, look: Look, auto = true): UpdateView {
   const latest = look.release && compareVersions(look.release.version, installed?.version) > 0 ? latestOf(look.release) : undefined;
   const state = look.state === "available" && !latest ? "current" : look.state;
   return {
@@ -280,5 +320,6 @@ export function desktopView(installed: Version | undefined, look: Look): UpdateV
     ...(latest ? { latest } : {}),
     canUpdate: Boolean(latest) && state === "available",
     ...(look.run ? { run: look.run } : {}),
+    auto,
   };
 }
