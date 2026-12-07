@@ -1237,6 +1237,8 @@ export interface SetupState {
   providers: { connected: number; ready: number };
   /** A voice service is chosen; the person skipped the voice step (kept, so setup does not ask again). */
   voice: { set: boolean; skipped: boolean };
+  /** "Share usage statistics?": Share (true), No thanks (false), or not answered yet (null; nothing is sent). Absent from an older engine. */
+  usage?: { share: boolean | null };
 }
 
 // Drawing a video (GET /v1/drawing)
@@ -1395,6 +1397,8 @@ export interface UpdateView {
   blocked?: string;
   /** The last "Update and restart", when it did not finish. */
   run?: { state: "running" | "failed"; at: string; message?: string };
+  /** "Check for updates automatically": whether the look in the background runs. Absent from an older copy. */
+  auto?: boolean;
 }
 
 export interface PhoneStatus {

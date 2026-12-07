@@ -186,7 +186,7 @@ export const en = {
     done: " (done)",
     home: "Open Sourcebook home",
     loadWhat: "setup",
-    stepOf: "Step {n} of 3",
+    stepOf: "Step {n} of {total}",
   },
   // First-time setup, step 1: connect a coding agent
   // The box for an API key, in Setup and in Settings › Providers
@@ -2570,5 +2570,17 @@ export const en = {
     nothingElse: "No file names, titles or text from your sources go in it. It opens on GitHub, where you can read it and send it or not.",
     open: "Open on GitHub",
     cancel: "Cancel",
+  },
+  // Usage statistics: setup's step, the one-time card, and the switches in Settings › Updates
+  usageStats: {
+    step: "Statistics",
+    title: "Share usage statistics?",
+    body: "Only counts: how many videos you make, which agent you use, and whether they fail. Never your files, your text or your prompts. Nothing is used for training.",
+    share: "Share",
+    noThanks: "No thanks",
+    back: "Back",
+    setting: "Share usage statistics",
+    autoCheck: "Check for updates automatically",
+    autoCheckAbout: "While Open Sourcebook is open, it looks for a new version now and then. It sends only the version you have and your system.",
   },
 };

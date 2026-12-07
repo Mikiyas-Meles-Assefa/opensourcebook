@@ -188,7 +188,7 @@ export const ptBR: Translation = {
     done: " (concluído)",
     home: "Início do Open Sourcebook",
     loadWhat: "configuração",
-    stepOf: "Etapa {n} de 3",
+    stepOf: "Etapa {n} de {total}",
   },
   // First-time setup, step 1: connect a coding agent
   // The box for an API key, in Setup and in Settings › Providers

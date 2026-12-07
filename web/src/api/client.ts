@@ -486,6 +486,10 @@ export class ApiClient {
   skipVoice(): Promise<SetupState> {
     return this.request("PUT", "/v1/setup", { json: { voice: { skipped: true } } });
   }
+  /** "Share usage statistics?": Share or No thanks, in setup, the one-time card or Settings. */
+  setUsageSharing(share: boolean): Promise<SetupState> {
+    return this.request("PUT", "/v1/setup", { json: { usage: { share } } });
+  }
   // Drawing a video
   drawing(): Promise<DrawingSettings> {
     return this.request("GET", "/v1/drawing");
@@ -619,6 +623,10 @@ export class ApiClient {
   }
   applyUpdate(): Promise<UpdateView> {
     return this.request("POST", "/launcher/updates/apply");
+  }
+  /** Check for updates automatically, on or off. */
+  setAutoUpdates(on: boolean): Promise<UpdateView> {
+    return this.request("POST", `/launcher/updates/auto/${on ? "on" : "off"}`);
   }
 
   // A voice that runs on this computer, installed by the launcher (cli/voice.ts), through the proxy. Only this computer reaches it.
