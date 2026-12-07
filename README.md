@@ -33,7 +33,7 @@ Preparing for an exam · reading a stack of papers · getting a new colleague up
 
 Add your PDFs, notes, slides, papers, repos and links. Open Sourcebook turns them into a short explainer video, drawn scene by scene, and into flashcards, a quiz, a guide, audio and answers. Every cite is checked word for word against your source.
 
-Free and open source. It runs on your own computer, on the AI plan you already have (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and more) or on an API key through OpenCode, and your files stay on your computer.
+Free and open source. It runs on your own computer, on the AI plan you already have (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and more), on an API key you paste in, or on free models with no key. Your files stay on your computer.
 
 Website: [opensourcebook.app](https://opensourcebook.app)
 
@@ -43,9 +43,10 @@ Website: [opensourcebook.app](https://opensourcebook.app)
 |---|---|
 | **Explainer videos, drawn for your material** | Each scene is designed around its idea and moves like motion graphics, not slides. The agent looks at its own frames as it works and fixes them, and a fresh viewer reviews the cut before you see it. With captions, and with narration, music and sound effects once you set a voice. |
 | **Four styles, short explainer videos** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own space, camera and transitions, picked by its picture. Ask for 30 seconds or a longer walkthrough, or let the length fit the material. Videos so far run a few minutes; 30 minutes is the most it allows, and none that long has been made. |
-| **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. A key works too, through OpenCode: connect any provider there and it runs everything, videos included. |
-| **Nine agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code and Mistral Vibe. Pick who makes each kind of thing, with which model and effort. |
-| **A whole set from one request** | "Get me ready for Friday's exam" or "get a new teammate up to speed on this runbook" becomes a plan of videos, flashcards, quizzes, audio and guides in order. Look it over, change it, start it. |
+| **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. Or paste a key in the app (OpenRouter, DeepSeek, OpenAI, Anthropic and more), or try free models with no key. Either way it makes everything, videos included. |
+| **Nine agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code and Mistral Vibe. Pick who makes each kind of thing, with which model and effort. One you don't have yet installs from the app with its Install button. |
+| **Your script, word for word** | Turn on **Use my script** and paste your own words: the video says them exactly, and your agent only splits them into scenes and draws them. |
+| **A whole set from one request** | "Get me ready for Friday's exam" or "get a new teammate up to speed on this runbook" becomes a plan of videos, flashcards, quizzes, audio and guides in order. Look it over, change it, start it, and download all its videos as one zip. |
 | **Flashcards that come back** | Nine kinds of card, from fill the gap to label the picture. The ones you miss return in the same sitting and on later days until they stick. |
 | **Quizzes that grade your working** | Choices, problems worked in steps, things to order, pairs to match, a line to draw on a graph. Three questions, or a timed practice exam. |
 | **Almost any source** | PDFs, slides, Word, Excel and EPUB files, scans and photos of notes (their text read on your computer), web pages, YouTube and podcasts, papers by DOI, arXiv id or Zotero, GitHub repos, code and notebooks, feeds, email, and exported notes and chats. Or open a folder and it stays in sync. |
@@ -54,7 +55,8 @@ Website: [opensourcebook.app](https://opensourcebook.app)
 | **Audio, guides and a mind map** | A voice that walks you through your sources, notes to keep with a cite at every claim, and your sources' main ideas drawn as a map in the chat. |
 | **Talk back to anything** | Ask about a moment of a video, a card or a quiz answer, or say "make it shorter". One scene of a video can be made again from a note. |
 | **On your phone** | Scan a QR code and a phone on the same Wi-Fi opens your projects, with everything you made as a feed to scroll. |
-| **Yours** | It runs on your own computer, your files stay there, and the code is open source under MIT. When a new version is out, the app says so and updates itself with one button. |
+| **In your language** | English and Brazilian Portuguese so far, picked in Settings › Appearance. A new language is one file of words ([how](docs/TRANSLATING.md)). |
+| **Yours** | It runs on your own computer, your files stay there, and the code is open source under MIT. When a new version is out, the app says so and updates itself with one button. Duplicate a project to try something new on the same sources. When something breaks, **Report this** shows a short report (no text from your sources) and opens it as a GitHub issue for you to send. |
 
 More on each, and on how to ask for one: [`docs/USING.md`](docs/USING.md). What has been run for real, and what is rough: [`docs/LIMITS.md`](docs/LIMITS.md).
 
@@ -104,7 +106,7 @@ On Windows, paste this into PowerShell:
 irm https://opensourcebook.app/install.ps1 | iex
 ```
 
-The line downloads Open Sourcebook into one folder, `.opensourcebook` in your home folder, never asks for your password, and opens it in your browser after a few minutes. Your projects and settings are kept apart from it, in the app data folder (`~/Library/Application Support/Open Sourcebook` on a Mac), the same one the desktop app and a clone use, so you never have them in two places. You need one agent of your own, installed and signed in the normal way: Claude Code with a Claude plan, Codex with a ChatGPT plan, Antigravity with a Google plan, Cursor, GitHub Copilot or OpenCode. No API key is needed, and one works too ([`docs/INSTALL.md`](docs/INSTALL.md#an-api-key-instead-of-a-plan)). A voice for videos and audio is separate: a key for a voice service, or a free voice that runs on your computer ([`docs/VOICE.md`](docs/VOICE.md)).
+The line downloads Open Sourcebook into one folder, `.opensourcebook` in your home folder, never asks for your password, and opens it in your browser after a few minutes. Your projects and settings are kept apart from it, in the app data folder (`~/Library/Application Support/Open Sourcebook` on a Mac), the same one the desktop app and a clone use, so you never have them in two places. You need one agent of your own, installed and signed in the normal way (Claude Code with a Claude plan, Codex with a ChatGPT plan, Antigravity with a Google plan, Cursor, GitHub Copilot, OpenCode, Gemini CLI, Qwen Code or Mistral Vibe), or an API key pasted in the app. No API key is needed on a plan, and one works too ([`docs/INSTALL.md`](docs/INSTALL.md#an-api-key-instead-of-a-plan)). A voice for videos and audio is separate: a key for a voice service, or a free voice that runs on your computer ([`docs/VOICE.md`](docs/VOICE.md)).
 
 Open Sourcebook is made and used on a Mac, where the install has been tried from local files and not yet from the public address. The Linux and Windows lines are written and not proven yet. The details: [`docs/INSTALL.md`](docs/INSTALL.md).
 
@@ -128,6 +130,9 @@ Open Sourcebook is made and used on a Mac, where the install has been tried from
 | Gemini CLI | A Gemini API key, Vertex AI or a Code Assist plan | ✓ | ✓ | ✓ |
 | Qwen Code | Qwen's own sign-in, a coding plan or an API key | ✓ | ✓ | ✓ |
 | Mistral Vibe | Your Mistral account or API key | ✓ | ✓ | ✓ |
+| API key | A key pasted in the app (OpenRouter, DeepSeek, OpenAI, Anthropic and more), or free models with no key | ✓ | ✓ | ✓ |
+
+An agent that is not on your computer has an **Install** button in setup. When it makes a video, each agent works in that video's own folder with its own shell, files and web, held there by its own lock where it has one. Where nothing can hold it, it gets a **Full access** switch that is off until you turn it on ([which agent, on which system](docs/guide/your-agent.md#full-access-and-the-lock-around-it)).
 
 Used most with Claude Code and Codex. If an agent fails for you, open an issue and it gets fixed. What has been run for real with each, and on which system: [`docs/LIMITS.md`](docs/LIMITS.md).
 
@@ -159,6 +164,7 @@ Every row, with the prices and how they were worked out: [`docs/guide/time-and-c
 - Your agent sends what it reads from your sources to its own provider, as it does whenever you use it.
 - Open Sourcebook fetches the links you add as sources, and the video agent may search the web and open pages while it makes a video.
 - A hosted voice, if you add its key, is sent the narration's text. The voice that runs on your computer sends nothing.
+- The desktop app's update check sends only your version and system. Usage statistics (only counts) are sent only if you say yes when asked.
 
 The full list, and what the update check and the optional usage statistics send: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
