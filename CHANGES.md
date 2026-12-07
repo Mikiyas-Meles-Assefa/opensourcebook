@@ -10,6 +10,7 @@ The lines are kept under the day they landed and are never reordered, because an
 - When a Reddit post link is added and Reddit only lets us read its title, the app now says so and suggests pasting the post's text instead.
 - When your agent stops before the video is drawn, Open Sourcebook tells it once what is missing (like a plan it has to fix) and lets it carry on, instead of failing straight away.
 - A drawing the agent writes with a setting the video can't show, or a circle or arc given a name, is now turned back with the right way to write it, and the agent sees a note when words may be hard to read on the colour behind them.
+- Antigravity's usage now shows its real fresh input tokens instead of 0 when most of the prompt came from cache.
 - Models no longer vanish from the picker when the list can't be loaded for a moment; the last list stays and it tries again.
 - An agent that isn't on your computer yet has an Install button in setup and in Settings › Providers: it shows the exact line it will run, runs that agent's own installer once you say yes, and if it fails it says what went wrong and the line you can run yourself.
 - When making a video, turn on Use my script and paste your own words: the video says them word for word, and your agent only splits them into scenes and draws them.
