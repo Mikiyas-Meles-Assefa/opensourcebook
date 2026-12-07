@@ -8,6 +8,7 @@ The lines are kept under the day they landed and are never reordered, because an
 
 - A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
 - A finished video that wasn't reviewed has "Review this video": a fresh viewer watches it, then its maker fixes what they found and anything you asked for. The video before the review stays beside the reviewed one, and you keep whichever you like.
+- Setting up ElevenLabs or Speechify now shows what it costs (with a link to its prices), numbered steps to get a key with the pages to open, and where to paste it, with the free voice on this computer and its Install button right beside it.
 
 ## 2026-12-07
 
