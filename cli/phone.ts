@@ -33,6 +33,7 @@
  *   GET    /launcher/updates                  this copy's version and what the last look for a newer one found (cli/updates.ts)
  *   POST   /launcher/updates/check            looks now; the answer says "checking" until the look is done
  *   POST   /launcher/updates/apply            updates and restarts Open Sourcebook (409 when it cannot, with why)
+ *   POST   /launcher/updates/auto/on|off      turns Check for updates automatically on or off (cli/update-settings.ts)
  *
  * The same control server lets this computer's browser in (opener.ts): the web app's proxy asks it whether a code
  * someone opened is one the launcher made, and `opensourcebook open` asks it for a new code.
@@ -386,6 +387,8 @@ export class Phone {
       const updates = this.o.updates;
       if (updates && path === "/launcher/updates" && req.method === "GET") return reply(200, updates.view());
       if (updates && path === "/launcher/updates/check" && req.method === "POST") return reply(202, updates.startCheck());
+      const auto = /^\/launcher\/updates\/auto\/(on|off)$/.exec(path);
+      if (updates && auto && req.method === "POST") return reply(200, updates.setAuto(auto[1] === "on"));
       if (updates && path === "/launcher/updates/apply" && req.method === "POST") {
         try {
           return reply(202, updates.apply());
