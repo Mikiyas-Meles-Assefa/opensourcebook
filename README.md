@@ -161,6 +161,22 @@ Every row, with the prices and how they were worked out: [`docs/guide/time-and-c
 
 The full list: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
+## How it is built
+
+<img src="docs/architecture.svg" alt="How the parts connect: the web app talks to the engine; the engine asks the scenes service for videos and the agent connector for turns; the connector runs your agent, which talks to its provider; the launcher starts everything and is the door for your phone" width="100%">
+
+| Part | Built with |
+|---|---|
+| Web app (`web/`) | React, React Router, Vite |
+| Engine (`engine/`) | TypeScript written for Cloudflare Workers, run on Node 24 with SQLite |
+| Agent connector (`services/agent-connector/`) | Node 24, no dependencies; runs your agent's own program |
+| Scenes service (`services/scenes/`) | Its own scene language, Remotion and React in headless Chrome, ffmpeg |
+| Voice | ElevenLabs or Speechify with a key, or Kokoro on your computer |
+| Launcher and desktop app (`cli/`, `desktop/`) | Node 24, Electron |
+| iPhone app (`ios/`) | SwiftUI |
+
+More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/TECH-STACK.md`](docs/TECH-STACK.md) and [how a video is made](docs/VIDEO-ENGINE.md).
+
 ## For agents
 
 Open Sourcebook is an app on the person's own computer that turns their sources into videos, flashcards, quizzes, audio, guides and cited answers. Everything the app does is also an `opensourcebook` command, so you can drive it from your own session.

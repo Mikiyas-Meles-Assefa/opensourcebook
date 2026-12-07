@@ -47,6 +47,6 @@ Every page, grouped. The same pages, with search, are at [opensourcebook.app/doc
 
 ## For developers
 
-[Working from a clone](DEVELOPING.md) · [A Mac with nothing on it](CLEAN-MAC.md) · [Structure](STRUCTURE.md) · [Extending](EXTENDING.md) · [Decisions](DECISIONS.md) · [Glossary](GLOSSARY.md) · [The job folder](JOB-FOLDER.md) · [Prompt transport](PROMPT-TRANSPORT.md)
+[Working from a clone](DEVELOPING.md) · [A Mac with nothing on it](CLEAN-MAC.md) · [Architecture](ARCHITECTURE.md) · [Tech stack](TECH-STACK.md) · [The video engine](VIDEO-ENGINE.md) · [Structure](STRUCTURE.md) · [Extending](EXTENDING.md) · [Decisions](DECISIONS.md) · [Glossary](GLOSSARY.md) · [The job folder](JOB-FOLDER.md) · [Prompt transport](PROMPT-TRANSPORT.md)
 
 Also in the repository root: [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`SECURITY.md`](../SECURITY.md) and [`CHANGES.md`](../CHANGES.md).
