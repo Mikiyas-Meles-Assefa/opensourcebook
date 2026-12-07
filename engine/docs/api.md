@@ -588,6 +588,15 @@ keeps why a failed call failed (`error`: `timeout`, `http`, `network` or
   are left out.
 - Adding a source is the existing `POST /v1/sources` (README); with a
   `projectId` it goes into that project, without one into the Inbox.
+- A link whose server answers 404 or 410, or 500 to 599, is not saved at once:
+  `POST /v1/sources` answers `409 { error: "page_not_found" |
+  "page_server_error", message, pageStatus }`, where `message` is the question
+  to ask and `pageStatus` the HTTP status. Only the status decides. Send the
+  same body again with `useAnyway: true` to save it as any other link. A link
+  that could not be asked is added as usual.
+- `extraction.littleText` is `true` when only a little text could be read from
+  a link (a page built by scripts, most often), and `extraction.titleOnly` is
+  `true` when Reddit gave only a post's title; paste the text instead.
 - Filing moves a source into a project, or back to the Inbox with `null`. It
   is idempotent. Items and outputs that use the source keep pointing at it.
 - A source keeps up to 1,000,000 characters of text, whether read from a link

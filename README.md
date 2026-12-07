@@ -159,7 +159,7 @@ Every row, with the prices and how they were worked out: [`docs/guide/time-and-c
 - Open Sourcebook fetches the links you add as sources, and the video agent may search the web and open pages while it makes a video.
 - A hosted voice, if you add its key, is sent the narration's text. The voice that runs on your computer sends nothing.
 
-The full list: [`docs/PRIVACY.md`](docs/PRIVACY.md).
+The full list, and what the update check and the optional usage statistics send: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 ## How it is built
 
