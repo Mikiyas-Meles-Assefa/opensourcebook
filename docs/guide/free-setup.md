@@ -31,7 +31,7 @@ The first screen is **Connect your coding agent**.
 4. Wait while it says "Getting ready to use it". The first time takes a minute or two. Then it says **Using free models, no key.**
 5. Press **Next**.
 
-Using OpenCode or Antigravity instead? Install it, sign in once the normal way, then press **Check again** and **Connect** on its row.
+Using OpenCode or Antigravity instead? Press **Install** on its row (it shows the line it will run and asks first), or install it yourself. Sign in once the normal way, then press **Check again** and **Connect** on its row.
 
 ### 3. Set up the free voice
 
