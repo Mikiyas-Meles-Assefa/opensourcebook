@@ -16,13 +16,14 @@ describe("LanguageChoice", () => {
   });
 
   it("is not shown while English is the only language", () => {
+    // Real translations (fr, pt-BR, ...) are registered in LANGUAGES; hide them for this test.
     const others = Object.entries(LANGUAGES).filter(([code]) => code !== "en");
     for (const [code] of others) delete LANGUAGES[code];
     try {
       const { container } = render(<LanguageChoice />);
       expect(container).toBeEmptyDOMElement();
     } finally {
-      for (const [code, one] of others) LANGUAGES[code] = one;
+      for (const [code, entry] of others) LANGUAGES[code] = entry;
     }
   });
 
