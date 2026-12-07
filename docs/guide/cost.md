@@ -16,6 +16,8 @@ On a plan you already pay for, Open Sourcebook adds no extra charge: the work co
 
 OpenCode is an agent that comes with free models you can use without an account. Install it, pick OpenCode as your agent in Open Sourcebook, and it can make everything, videos included. Pair it with Kokoro for a free voice.
 
+You do not even need to install it: in Setup, the **API key** row has **Free models to try (no key)**, which runs them for you. Exactly what to click, with the free voice too: [Free setup](free-setup.md).
+
 OpenCode has been run less with Open Sourcebook than Claude Code and Codex ([What works](../LIMITS.md#supported-agents)). How good a video is depends a lot on the model.
 
 ## OpenRouter

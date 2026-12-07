@@ -10,6 +10,7 @@ Every page, grouped. The same pages, with search, are at [opensourcebook.app/doc
 | [How it works](guide/how-it-works.md) | Your agent does the making; what runs on your computer |
 | [Download the desktop app](guide/desktop-app.md) | Mac, Windows and Linux, and the warning on first open |
 | [The one-line install](INSTALL.md) | Installing by pasting one line, and API keys |
+| [Free setup](guide/free-setup.md) | A free AI and a free voice, and exactly what to click |
 | [Your agent and plan](guide/your-agent.md) | Which agents work, local models, who makes what |
 | [Free, and what it costs](guide/cost.md) | Free ways to run it, OpenRouter, API keys, time per video |
 | [Time and cost per video](guide/time-and-cost.md) | Measured time and cost per minute of video, and which model to pick |

@@ -60,14 +60,39 @@ More on each, and on how to ask for one: [`docs/USING.md`](docs/USING.md). What 
 
 ## Install
 
-Download the desktop app ([what is new](docs/RELEASES.md)):
+No terminal needed.
 
-| [Mac (Apple Silicon)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-mac-arm64.dmg) | [Windows (beta)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-win-x64.exe) | [Linux (beta)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-linux-x64.AppImage) |
-|---|---|---|
+1. **Download** the app for your computer ([what is new](docs/RELEASES.md)):
 
-The apps are not signed yet. On a Mac, if it says Apple could not verify it, open System Settings › Privacy & Security and choose Open Anyway; on Windows, choose More info › Run anyway. Step by step for each system, Linux too: [`docs/guide/desktop-app.md`](docs/guide/desktop-app.md).
+   | [Mac (Apple Silicon)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-mac-arm64.dmg) | [Windows (beta)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-win-x64.exe) | [Linux (beta)](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/latest/download/Open-Sourcebook-linux-x64.AppImage) |
+   |---|---|---|
 
-Or install it with one line. On a Mac or Linux, paste this into a terminal:
+2. **Open it.** On a Mac, open the `.dmg`, drag Open Sourcebook into Applications and double-click it. On Windows, double-click the `.exe`. On Linux, allow the file to run as a program, then double-click it.
+3. **Say yes once.** The app is not signed yet, so your computer asks the first time. On a Mac: System Settings › Privacy & Security › **Open Anyway**. On Windows: **More info** › **Run anyway**.
+4. **Wait a few minutes.** The first start sets everything up. Later starts take seconds.
+5. **Follow the setup.** Connect the AI you have, then pick a voice or skip it for now. No paid plan? See [Free setup](#free-setup).
+
+Step by step for each system: [`docs/guide/desktop-app.md`](docs/guide/desktop-app.md).
+
+## Free setup
+
+You can make videos with no paid plan and no key:
+
+| What | Free choice |
+|---|---|
+| The AI | **Free models to try (no key)**, built in. Or OpenCode's free models, or Antigravity on a free Google account. |
+| The voice | **On this computer** (Kokoro): no key, no account, English. |
+
+1. In setup, on **Connect your coding agent**, find the **API key** row and press **Use a key**.
+2. Pick **Free models to try (no key)** and press **Use free models**. Wait a minute or two, then press **Next**.
+3. On the voice screen, pick **On this computer** and press **Install it** (a few hundred MB, once). Pick a voice, then press **Next**.
+4. Press **New project**, add a source and ask for a video.
+
+Free models have limits, their makers may keep what you send, and videos take longer. More: [`docs/guide/free-setup.md`](docs/guide/free-setup.md).
+
+## Install with one line
+
+For people who use a terminal. On a Mac or Linux, paste this into a terminal:
 
 ```bash
 curl -fsSL https://opensourcebook.app/install | sh
