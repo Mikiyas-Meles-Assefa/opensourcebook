@@ -575,6 +575,12 @@ export interface DoneInput {
 }
 
 /** `DELETE /v1/projects/:id`: how many of each went with it. */
+/** `POST /v1/projects/:id/duplicate`: the new project, and how many sources and chats it was given. */
+export interface ProjectDuplicated {
+  project: Project;
+  copied: { sources: number; chats: number };
+}
+
 export interface ProjectDeleted {
   projectId: string;
   deleted: ProjectCounts;
