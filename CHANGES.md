@@ -4,6 +4,11 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 The lines are kept under the day they landed and are never reordered, because an update compares them. Each version's notes, grouped and in short, are in [`docs/RELEASES.md`](docs/RELEASES.md): **0.3.0** (2026-12-01) is everything from 2026-12-01 down to the 0.2.0 lines of 2026-11-28.
 
+## 2026-12-08
+
+- A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
+- A finished video that wasn't reviewed has "Review this video": a fresh viewer watches it, then its maker fixes what they found and anything you asked for. The video before the review stays beside the reviewed one, and you keep whichever you like.
+
 ## 2026-12-07
 
 - A link whose page came back as not found or with a server error now asks "Use it anyway?" before it is added, and a page where only a little text could be read says so when you add it.
