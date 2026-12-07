@@ -26,7 +26,7 @@ What each part of Open Sourcebook is built with. Every program is TypeScript on 
 
 ## The AI
 
-Open Sourcebook has no model of its own. It runs the agent you already have: Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code or Mistral Vibe, on your plan or your key ([Your agent and plan](guide/your-agent.md)).
+Open Sourcebook has no model of its own. It runs the agent you already have: Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code or Mistral Vibe, on your plan or your key, or an API key pasted in the app, run through an OpenCode it installs in its own folder ([Your agent and plan](guide/your-agent.md)).
 
 ## Checks
 

@@ -15,7 +15,7 @@ Open Sourcebook runs on your own computer as four programs, started together by 
 | Agent connector (`services/agent-connector/`) | Starts your own agent for a chat turn or a piece of work, gives it Open Sourcebook's tools, and sends each tool call back | the engine, the scenes service, your agent |
 | Scenes service (`services/scenes/`) | Builds, voices and renders videos and audio, with headless Chrome and ffmpeg | the engine, the connector |
 | Launcher (`cli/`) and desktop app (`desktop/`) | Start, stop and update the four programs, and open the web app | all four |
-| Your agent | Claude Code, Codex, OpenCode or another, installed and signed in by you | its own provider |
+| Your agent | Claude Code, Codex, OpenCode or another of the nine, installed and signed in by you, or an API key pasted in the app | its own provider, or the one the key is from |
 
 The phone app (`ios/`) is separate and behind the web app. Today a phone opens the web app itself, by QR code ([On your phone](PHONE.md)).
 
