@@ -138,7 +138,7 @@ Used most with Claude Code and Codex. If an agent fails for you, open an issue a
 
 ## Time and cost per video
 
-Measured on real videos, per 1 minute of finished video, with the reviewer off (one turn of the making agent, no fresh viewer). "API equivalent" is every kind of token (fresh input, output, cache reads and writes) at the provider's public API price; on a plan you already pay for, it is your plan's usage instead. Most rows are one run each.
+Measured on one real video each, per 1 minute of finished video, with the reviewer off (one turn of the making agent, no fresh viewer). "API equivalent" is an estimate: every kind of token at the provider's public API price. On a plan you already pay for, it is your plan's usage instead.
 
 | Agent | Model, effort | Minutes of making | API equivalent |
 |---|---|---|---|
@@ -146,17 +146,15 @@ Measured on real videos, per 1 minute of finished video, with the reviewer off (
 | Claude Code | Haiku 5.5, low | 4.0 | $0.31 |
 | Claude Code | Opus 5.5, low | 7.3 | $2.67 |
 | Codex (previous version) | gpt-6.1-terra, low | 2.6 | $0.17 |
-| Antigravity | Gemini 4 Hydrogen, medium | 5.8 | $0.66 |
+| Antigravity | Gemini 4 Hydrogen, low | 4.5 | $0.66 |
 | OpenCode | DeepSeek V4.1 Flash, default | 12.6 | $0.21 |
-| Cursor | Grok 4.7, low | 15.9 | $2.74 |
+| Cursor | Grok 4.7, medium | 10.4 | $2.21 |
 
+- Fastest: Claude Code with Sonnet 5.5 at medium. Cheapest: DeepSeek V4.1 Flash on OpenCode, but slow.
+- Start at low or medium effort: the highest effort took about 2 to 4 times as long, and cost more. Grok 4.7 at high did not finish in 60 minutes.
 - The app's default is the reviewer on. That takes longer and costs more; how much is not measured yet.
-- Start at low or medium effort: on most models the highest effort took about 2 to 4 times as long, and cost more.
-- Fastest here: Claude Code with Sonnet 5.5 or Haiku 5.5 at low or medium, about 3 to 4 minutes per minute of video.
-- Least work: gpt-6-luna, gpt-6.1-terra, Haiku 5.5 and DeepSeek V4.1 Flash; DeepSeek on OpenCode is slow.
-- Keep Gemini 4 Neon, Opus 5.5 and Grok 4.7 for a video a smaller model got wrong; they cost the most per minute.
 
-Every row, with the prices and how they were worked out: [`docs/guide/time-and-cost.md`](docs/guide/time-and-cost.md).
+Every row, two charts, the videos side by side and how it was measured: [Compare models](docs/guide/time-and-cost.md).
 
 ## What leaves your computer
 
