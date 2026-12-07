@@ -28,7 +28,7 @@ Each beat's scene is written in a small scene language, made for explainer video
 | Scene language | The words a scene is written in, built into frames | `services/scenes/engine/language/` |
 | Kits | Parts that compute their own steps: sorts, graphs, matrices, maths | `services/scenes/engine/kits/` |
 | Pieces | About 50 ready-made things to put on screen, such as a number line, a timeline or a map | `services/scenes/pieces/` |
-| Styles | The look of a video: line, fill, page, letters, motion and captions. Twelve are offered | `services/scenes/styles/` |
+| Styles | The look of a video: line, fill, page, letters, motion and captions. Four are offered: Whiteboard, Blueprint, Flat illustrated and Documentary | `services/scenes/styles/` |
 | Skills | What the agent reads: how to make a video, how to teach, voice and pictures | `services/scenes/skills/` |
 | Toolbox | Web search, open archives of pictures, PDFs, video frames, cut-outs | `services/scenes/src/toolbox/` |
 
