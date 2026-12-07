@@ -13,6 +13,8 @@ import type {
   ProviderPatch,
   RemakeInput,
   RemakeStarted,
+  ReviewInput,
+  ReviewStarted,
   Providers,
   VideoMaker,
   AddSourceInput,
@@ -564,6 +566,18 @@ export class ApiClient {
   /** Makes one scene of a made thing again, with the person's note; the old one stays until the new one is written. */
   remakeScene(outputId: string, scene: string, input: RemakeInput = {}): Promise<RemakeStarted> {
     return this.request("POST", `/v1/outputs/${enc(outputId)}/scenes/${enc(scene)}/remake`, { json: input });
+  }
+  /** Reviews a finished thing once, with the person's note for its maker; the one before stays beside the reviewed one. */
+  reviewOutput(outputId: string, input: ReviewInput = {}): Promise<ReviewStarted> {
+    return this.request("POST", `/v1/outputs/${enc(outputId)}/review`, { json: input });
+  }
+  /** Keeps one of a reviewed pair, the one before or the one after; the other is put away. */
+  keepReviewed(outputId: string): Promise<{ output: { id: string }; archived: string }> {
+    return this.request("POST", `/v1/outputs/${enc(outputId)}/keep`);
+  }
+  /** Tries a job that failed again (a review of a finished thing). */
+  retryJob(id: string): Promise<{ job: { id: string; status: string } }> {
+    return this.request("POST", `/v1/jobs/${enc(id)}/retry`);
   }
   /** Opens the folder a job works in, in this computer's file manager (a video's job folder); refused on a paired phone. */
   showJobFiles(id: string): Promise<{ shown: true }> {
