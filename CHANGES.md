@@ -4,6 +4,23 @@ The newest first. `opensourcebook update` prints the lines here that your copy d
 
 The lines are kept under the day they landed and are never reordered, because an update compares them. Each version's notes, grouped and in short, are in [`docs/RELEASES.md`](docs/RELEASES.md): **0.3.0** (2026-12-01) is everything from 2026-12-01 down to the 0.2.0 lines of 2026-11-28.
 
+## 2026-12-07
+
+- A link whose page came back as not found or with a server error now asks "Use it anyway?" before it is added, and a page where only a little text could be read says so when you add it.
+- When a Reddit post link is added and Reddit only lets us read its title, the app now says so and suggests pasting the post's text instead.
+- When your agent stops before the video is drawn, Open Sourcebook tells it once what is missing (like a plan it has to fix) and lets it carry on, instead of failing straight away.
+- A drawing the agent writes with a setting the video can't show, or a circle or arc given a name, is now turned back with the right way to write it, and the agent sees a note when words may be hard to read on the colour behind them.
+- Models no longer vanish from the picker when the list can't be loaded for a moment; the last list stays and it tries again.
+- An agent that isn't on your computer yet has an Install button in setup and in Settings › Providers: it shows the exact line it will run, runs that agent's own installer once you say yes, and if it fails it says what went wrong and the line you can run yourself.
+- When making a video, turn on Use my script and paste your own words: the video says them word for word, and your agent only splits them into scenes and draws them.
+- A plan can download all its finished videos at once, as one zip named after the plan with each video under its own title, and it says how many were included and how many are not finished yet.
+- A project can be duplicated from its menu into "<name> (copy)" with the same sources, and its chats too if you tick "Also copy the chats"; the original stays as it was.
+- Open Sourcebook now speaks Brazilian Portuguese, thanks to @MrN3wbi3.
+- Every error has a "Report this" button that shows the short report first (app version, system, agent and error code, nothing from your sources) and opens it as a new GitHub issue in your browser for you to send.
+- Open Sourcebook now asks once whether to share usage statistics (only counts: videos made, the agent used, whether they failed, never your files, text or prompts), and Settings › Updates has switches for that and for checking for updates automatically.
+- The desktop app looks for a newer version through Open Sourcebook's own small server, sending only the version and the system, and goes to GitHub as before when that server does not answer.
+- The docs now have measured time and cost per minute of video for each agent and model, a free setup with exactly what to click, a page on what leaves your computer, and pages on how Open Sourcebook is built, with a picture of how the parts connect.
+
 ## 2026-12-06
 
 - An agent with no lock on your computer (Mistral Vibe everywhere; OpenCode, an API key, Gemini CLI and Qwen Code off a Mac; most agents on Windows) now has a Full access switch, in setup and in Settings › Providers. It is off until you turn it on; on, the agent works in a video's folder with its own commands, files and web, like the others, with nothing holding it there. Settings shows "Runs inside its own lock" for an agent that has one.
