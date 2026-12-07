@@ -26,8 +26,8 @@ export const sections = [
         description: 'Which agents work, local models, connecting one, and who makes what.' },
       { slug: 'cost', from: 'docs/guide/cost.md',
         description: 'Free to use: free ways to run it, OpenRouter, API keys, and time per video.' },
-      { slug: 'time-and-cost', from: 'docs/guide/time-and-cost.md',
-        description: 'Measured minutes and API-equivalent cost per minute of video, for each agent, model and effort, and which to pick.' },
+      { slug: 'time-and-cost', from: 'docs/guide/time-and-cost.md', title: 'Compare models',
+        description: 'Time and API-equivalent cost per minute of video for each agent, model and effort, with charts and the videos to watch.' },
     ],
   },
   {
