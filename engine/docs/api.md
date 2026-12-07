@@ -2407,6 +2407,15 @@ also send `changes: { title, brief, style, targetSeconds, scenePlan? }`;
 `targetSeconds: null` clears the length. Invalid changes are refused before
 approval or draft changes. Unchanged resumes use the saved work as before.
 
+A maker that can say the person's own words (`ownScript`) offers `useScript`
+(a toggle, "Use my script") and `script` (text up to 30,000 characters, shown
+only while `useScript` is on). With both, the engine sends `script` on
+`POST /videos`; the scenes service gives the agent the script whole, and its
+`write_beat` refuses narration that is not the script's next piece word for
+word (punctuation and capitals kept, spaces and line breaks free), and its
+`finish` refuses until the beats say all of it. Without a script nothing
+changes. A resume keeps the script the video started with.
+
 ## Papers, code and podcasts (Nov 30, 2026)
 
 A few kinds of source are read by a reader of their own (`src/extract/readers/`, one file each, listed in

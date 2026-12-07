@@ -34,7 +34,7 @@ import { ASPECTS, VIDEO_LIMITS, VIDEO_SCHEMA_VERSION, type Scene, type SceneCite
 import { PipelineError } from "../../retry";
 import type { VideoSettings } from "../definition";
 import { workPickFor } from "../../agent-fields";
-import { parseVideoAgent } from "../definition";
+import { ownScriptOf, parseVideoAgent } from "../definition";
 import { reviewerPickOf, type ReviewerSettings } from "../../agent-fields";
 import { checkVideo, keptNotes, keptOver, summarize, type VideoBlueprint } from "../checks";
 import { OPEN_PICK, type VideoMaker, type VideoMakerStatus, type VideoMakerStyle } from "../makers";
@@ -134,6 +134,7 @@ export function createScenesMaker(options: ScenesMakerOptions): VideoMaker<Scene
     local: true,
     usesAgent: true,
     scenePlanning: true,
+    ownScript: true,
     engine: new ScenesEngine(options, label),
     maxRepairRounds: 1,
     styles: () => stylesOf(heard()),
@@ -442,6 +443,8 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
           style: blueprint.style,
           ...(ctx.node.settings.approveScenes ? { approveScenes: true } : {}),
           ...(ctx.node.settings.scenePlan ? { scenePlan: ctx.node.settings.scenePlan } : {}),
+          // The person's own script, said word for word, only while Use my script is on.
+          ...(ownScriptOf(ctx.node.settings) ? { script: ownScriptOf(ctx.node.settings) } : {}),
           ...(picked.agent ? { agent: picked.agent } : {}),
           ...(picked.model ? { model: picked.model } : {}),
           ...(picked.effort ? { effort: picked.effort } : {}),

@@ -62,6 +62,8 @@ export interface VideoMaker<Blueprint = unknown> {
   readonly usesAgent?: boolean;
   /** Can pause with a scene list for the person before drawing. */
   readonly scenePlanning?: boolean;
+  /** Can say the person's own script word for word, its agent splitting it into scenes without changing a word. */
+  readonly ownScript?: boolean;
   readonly engine: OutputEngine<VideoSettings, Blueprint, Video>;
   readonly maxRepairRounds: number;
   /** Its styles, read each time a descriptor is built; empty when it has none. */

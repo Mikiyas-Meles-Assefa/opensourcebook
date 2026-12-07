@@ -200,6 +200,8 @@ export interface NewScenesVideo {
   style: string;
   approveScenes?: boolean;
   scenePlan?: string;
+  /** The person's own script, said word for word; left out, the agent writes the words. An older service ignores it. */
+  script?: string;
   agent?: string;
   model?: string;
   effort?: string;

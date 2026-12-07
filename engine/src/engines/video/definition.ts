@@ -54,6 +54,10 @@ export interface VideoSettings {
   style?: string;
   approveScenes?: boolean;
   scenePlan?: string;
+  /** Use my script: the video says `script` word for word. Off or absent, the agent writes the words. */
+  useScript?: boolean;
+  /** The person's own script, read only while `useScript` is on. */
+  script?: string;
   /** Agent/model pick ("agent", "agent:<provider>", or "agent:<provider>:<model>"); absent/"auto" uses the maker's default. */
   agent?: string;
   /** Thinking effort for the picked agent; absent/"auto" uses the work default. */
@@ -91,6 +95,15 @@ const ASPECT_OPTIONS: Record<AspectName, Omit<SettingOption, "value">> = {
 };
 
 export const DEFAULT_VIDEO_SETTINGS: VideoSettings = { minutes: 0, aspect: "portrait" };
+
+/** The most characters of a person's own script: a long video's worth (the scenes service holds the same). */
+export const SCRIPT_MAX_CHARS = 30_000;
+
+/** The person's own script when Use my script is on and the box has words; else none, and the agent writes the words. */
+export function ownScriptOf(settings: Pick<VideoSettings, "useScript" | "script">): string | undefined {
+  const script = settings.useScript === true ? settings.script?.trim() : undefined;
+  return script || undefined;
+}
 
 /** Reads the concrete agent, model, and effort from video settings (ignoring open/"auto" values); agent-fields.ts. */
 export function parseVideoAgent(settings: Pick<VideoSettings, "agent" | "effort">): { agent?: string; model?: string; effort?: string } {
@@ -193,6 +206,13 @@ function makerAndAgentFields(makers: VideoMakerRegistry | undefined): SettingFie
     const showWhen = list.length > planning.length ? { key: "maker", in: [...(fallback && planning.includes(fallback) ? [OPEN_PICK] : []), ...planning.map((maker) => maker.id)] } : undefined;
     fields.push({ key: "approveScenes", label: "Approve the scene list before drawing", kind: "toggle", help: "Pause to read the planned scenes and change the request before drawing begins.", ...(showWhen ? { showWhen } : {}) });
     fields.push({ key: "scenePlan", label: "Scene list notes", kind: "text", help: "Changes to the planned scenes for the maker to follow.", ...(showWhen ? { showWhen } : {}) });
+  }
+  const scripted = list.filter((maker) => maker.ownScript);
+  if (scripted.length) {
+    const fallback = makers?.default();
+    const showWhen = list.length > scripted.length ? { key: "maker", in: [...(fallback && scripted.includes(fallback) ? [OPEN_PICK] : []), ...scripted.map((maker) => maker.id)] } : undefined;
+    fields.push({ key: "useScript", label: "Use my script", kind: "toggle", help: "The video says your own words. Off: your agent writes them.", ...(showWhen ? { showWhen } : {}) });
+    fields.push({ key: "script", label: "Your script", kind: "text", maxLength: SCRIPT_MAX_CHARS, help: "Paste what the video should say, word for word. Your agent splits it into scenes and draws them, and never changes a word.", showWhen: { key: "useScript", in: ["true"] } });
   }
   return fields;
 }
@@ -363,7 +383,7 @@ export function parseVideoSettings(raw: unknown): SettingsResult<VideoSettings> 
   const record = raw as Record<string, unknown>;
   const issues: ValidationIssue[] = [];
   for (const key of Object.keys(record)) {
-    if (!(key in settings) && !(PICK_KEYS as readonly string[]).includes(key) && !MARK_KEYS.includes(key) && !["approveScenes", "scenePlan"].includes(key) && !AGENT_SETTING_KEYS.includes(key) && !REVIEWER_SETTING_KEYS.includes(key)) {
+    if (!(key in settings) && !(PICK_KEYS as readonly string[]).includes(key) && !MARK_KEYS.includes(key) && !["approveScenes", "scenePlan", "useScript", "script"].includes(key) && !AGENT_SETTING_KEYS.includes(key) && !REVIEWER_SETTING_KEYS.includes(key)) {
       issues.push(issue(`$.${key}`, "unknown_key", `Unknown setting "${key}"`));
     }
   }
@@ -385,6 +405,14 @@ export function parseVideoSettings(raw: unknown): SettingsResult<VideoSettings> 
   if (record.scenePlan !== undefined) {
     if (typeof record.scenePlan === "string" && record.scenePlan.length <= 12000) settings.scenePlan = record.scenePlan;
     else issues.push(issue("$.scenePlan", "type", "Scene list notes must be text up to 12000 characters"));
+  }
+  if (record.useScript !== undefined) {
+    if (typeof record.useScript === "boolean") settings.useScript = record.useScript;
+    else issues.push(issue("$.useScript", "type", "useScript must be true or false"));
+  }
+  if (record.script !== undefined) {
+    if (typeof record.script === "string" && record.script.length <= SCRIPT_MAX_CHARS) settings.script = record.script;
+    else issues.push(issue("$.script", "type", `Your script must be text up to ${SCRIPT_MAX_CHARS} characters`));
   }
   Object.assign(settings, readAgentFields(record, issues), readReviewerFields(record, issues));
   if (record.minutes !== undefined) {
