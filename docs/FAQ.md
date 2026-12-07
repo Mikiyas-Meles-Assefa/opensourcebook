@@ -114,7 +114,7 @@ Yes. Each of the four styles looks very different; pick one on the sheet ([The f
 
 ### Can I translate it into my language?
 
-Yes. Brazilian Portuguese is there already (Settings › Appearance › Language). Every word the app shows is in one English file; a new language is a copy of it with the words translated, and you do not need to code. The steps are in [Translating the app](TRANSLATING.md). Say which language you are taking on the [Translate the app](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/154) issue, so two people do not do the same one.
+Yes. French and Brazilian Portuguese are there already (Settings › Appearance › Language). Every word the app shows is in one English file; a new language is a copy of it with the words translated, and you do not need to code. The steps are in [Translating the app](TRANSLATING.md). Say which language you are taking on the [Translate the app](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/154) issue, so two people do not do the same one.
 
 ### Something broke, or I want a feature
 

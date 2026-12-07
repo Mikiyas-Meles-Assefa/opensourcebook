@@ -17,10 +17,12 @@ The lines are kept under the day they landed and are never reordered, because an
 - A plan can download all its finished videos at once, as one zip named after the plan with each video under its own title, and it says how many were included and how many are not finished yet.
 - A project can be duplicated from its menu into "<name> (copy)" with the same sources, and its chats too if you tick "Also copy the chats"; the original stays as it was.
 - Open Sourcebook now speaks Brazilian Portuguese, thanks to @MrN3wbi3.
+- Open Sourcebook can now be shown in French, thanks to @devrajbando.
 - Every error has a "Report this" button that shows the short report first (app version, system, agent and error code, nothing from your sources) and opens it as a new GitHub issue in your browser for you to send.
 - Open Sourcebook now asks once whether to share usage statistics (only counts: videos made, the agent used, whether they failed, never your files, text or prompts), and Settings › Updates has switches for that and for checking for updates automatically.
 - The desktop app looks for a newer version through Open Sourcebook's own small server, sending only the version and the system, and goes to GitHub as before when that server does not answer.
 - The docs now have measured time and cost per minute of video for each agent and model, a free setup with exactly what to click, a page on what leaves your computer, and pages on how Open Sourcebook is built, with a picture of how the parts connect.
+- The time and cost page is now Compare models: a short answer first, one table of every agent, model and effort, two charts you can hover, the same topic at each effort to watch side by side, and what we learned.
 
 ## 2026-12-06
 

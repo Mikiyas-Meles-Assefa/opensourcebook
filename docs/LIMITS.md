@@ -71,5 +71,5 @@ What the one-line install has and has not been tried on, in full: [`install/READ
 - Claude Code and Codex are the agents used most. The others are supported and have been run less ([table above](#supported-agents)).
 - A YouTube link is read from the captions YouTube publishes, with nothing to set up; a video with no captions keeps only its title and description. Video on other sites, recordings, scans read on a computer that is not a Mac, and pages built by scripts use tools on your computer when they are installed (yt-dlp, whisper.cpp with ffmpeg, Tesseract, and the Chrome videos are drawn with), and say what to install when they are not. Speech to text has been run only against stand-ins so far.
 - The iPhone app in `ios/` is not part of the install and has not caught up with flashcards, audio and guides. See [`docs/IPHONE.md`](IPHONE.md).
-- The app's words are in English and Brazilian Portuguese so far. What your agent makes follows the language of your sources and your request ([Translating](TRANSLATING.md)).
+- The app's words are in English, French and Brazilian Portuguese so far. What your agent makes follows the language of your sources and your request ([Translating](TRANSLATING.md)).
 - There is no stand-in mode. If no agent or key can make a thing, Open Sourcebook says what is missing before you start.

@@ -13,7 +13,7 @@ Repository: https://github.com/Mikiyas-Meles-Assefa/opensourcebook
 - The person's files and projects stay on their computer. Their agent still sends what it reads to its own provider (docs/PRIVACY.md).
 - No API key is needed on a plan. A key works too: pasted in the app (OpenRouter, DeepSeek, OpenAI, Anthropic and more), or free models with no key, and it runs everything (docs/guide/cost.md).
 - A video can say the person's own script word for word (Use my script). A plan's videos download as one zip, and a project can be duplicated.
-- The app's words are in English and Brazilian Portuguese (docs/TRANSLATING.md). Usage statistics are sent only if the person says yes (docs/PRIVACY.md).
+- The app's words are in English, French and Brazilian Portuguese (docs/TRANSLATING.md). Usage statistics are sent only if the person says yes (docs/PRIVACY.md).
 - A video's sound and audio need a voice: a key for a voice service, or Kokoro, a free voice installed on the computer with 28 voices, Heart by default (docs/VOICE.md).
 
 ## Install

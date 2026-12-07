@@ -60,7 +60,7 @@ Settings › Updates also has **Check for updates automatically** and **Share us
 
 ## Your language, and when something breaks
 
-- **Language.** Settings › Appearance › Language: English and Brazilian Portuguese so far. A new language is one file of words ([`TRANSLATING.md`](TRANSLATING.md)).
+- **Language.** Settings › Appearance › Language: English, French and Brazilian Portuguese so far. A new language is one file of words ([`TRANSLATING.md`](TRANSLATING.md)).
 - **Report this.** Every error has a **Report this** button. It shows the short report first (the version, your system, the agent and the error code, nothing from your sources) and opens it as a new GitHub issue in your browser, for you to send or not.
 
 ## How it works

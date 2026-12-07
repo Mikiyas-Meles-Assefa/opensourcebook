@@ -84,6 +84,7 @@ All twelve steps are built (style worlds for 4 styles so far), each behind its o
 - ✅ Use my script: the video says your own words, word for word ([#164](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues/164))
 - ✅ Download all of a plan's videos as one zip, and duplicate a project
 - ✅ Brazilian Portuguese, the first translation
+- ✅ French
 - ✅ Report this on every error, and usage statistics only if you say yes
 - ✅ Measured time and cost per minute of video for each agent and model ([time and cost](guide/time-and-cost.md))
 

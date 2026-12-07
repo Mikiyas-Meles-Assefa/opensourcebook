@@ -2,7 +2,7 @@
 
 Each version of Open Sourcebook, newest first, with the notes its release page carries. `CHANGES.md` is the other list: the one `opensourcebook update` prints, one line at a time, to a person whose copy is behind. This page is for people deciding whether to try Open Sourcebook, and for anyone linking to a version.
 
-A version is the `version` in the root `package.json`. Tag it as `v` and that number (`v0.3.0`) on the commit the notes describe, and publish a GitHub release for the tag with these notes: publishing it starts `.github/workflows/desktop-release.yml`, which builds the Mac, Windows and Linux apps and attaches them. Until 1.0, a new middle number (0.3.0) is a version with new things to make or do, and a new last number (0.3.1) is fixes only.
+A version is the `version` in the root `package.json`. Tag it as `v` and that number (`v0.3.0`) on the commit the notes describe, and publish a GitHub release for the tag with these notes: publishing it starts `.github/workflows/desktop-release.yml`, which builds the Mac, Windows and Linux apps and attaches them. Until 1.0, a new middle number (0.3.0) is a version with new things to make or do, and a new last number (0.3.1) is small: mostly fixes and a few new things.
 
 ## Unreleased
 
@@ -10,7 +10,7 @@ Nothing yet. What lands on main after 0.3.1 goes here, one line each, and moves 
 
 ## 0.3.1
 
-Every agent you might have, or an API key, and the same tools for each. Nine agents can make videos now, each in a video's own folder with its own shell, files and web where something holds it there, and a pasted API key works with no agent at all. The app can be translated, and speaks Brazilian Portuguese. It is the CHANGES lines from 2026-12-03 to 2026-12-07.
+Every agent you might have, or an API key, and the same tools for each. Nine agents can make videos now, each in a video's own folder with its own shell, files and web where something holds it there, and a pasted API key works with no agent at all. The app can be translated, and speaks French and Brazilian Portuguese. It is the CHANGES lines from 2026-12-03 to 2026-12-07.
 
 **Agents**
 
@@ -43,7 +43,7 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 
 **The app**
 
-- Every word the app shows is in one file, so it can be translated ([how](TRANSLATING.md)). Settings › Appearance › Language picks one. Brazilian Portuguese is the first.
+- Every word the app shows is in one file, so it can be translated ([how](TRANSLATING.md)). Settings › Appearance › Language picks one. Brazilian Portuguese was the first, then French.
 - Every error has a **Report this** button: it shows the short report first (version, system, agent and error code, nothing from your sources) and opens it as a GitHub issue for you to send.
 - Open Sourcebook asks once whether to share usage statistics (only counts, never your files, text or prompts). Settings › Updates has switches for that and for checking for updates automatically. The update check asks Open Sourcebook's own small server with only the version and the system ([Privacy](PRIVACY.md)).
 - The engine and the web app run as plain Node programs on your computer, so starting needs less.
@@ -57,7 +57,7 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 - GitHub Copilot, Gemini CLI, Qwen Code and Mistral Vibe have not made a measured video yet. Gemini CLI and Mistral Vibe have not run on a real model ([What works](LIMITS.md#supported-agents)).
 - An agent turned to Full access runs commands anywhere on your computer as you, with nobody approving each one.
 
-Thanks to @MrN3wbi3 for Brazilian Portuguese, @Beehtrix for the blocked page, Open a folder and page title fixes (#135, #136, #137), and liyusha7 for the arrow keys on a video and plan status tests (#138, #139).
+Thanks to @MrN3wbi3 for Brazilian Portuguese, @devrajbando for French (#174), @Beehtrix for the blocked page, Open a folder and page title fixes (#135, #136, #137), and liyusha7 for the arrow keys on a video and plan status tests (#138, #139).
 
 ## 0.3.0 (2026-12-01)
 

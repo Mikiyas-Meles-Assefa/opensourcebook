@@ -55,7 +55,7 @@ Website: [opensourcebook.app](https://opensourcebook.app)
 | **Audio, guides and a mind map** | A voice that walks you through your sources, notes to keep with a cite at every claim, and your sources' main ideas drawn as a map in the chat. |
 | **Talk back to anything** | Ask about a moment of a video, a card or a quiz answer, or say "make it shorter". One scene of a video can be made again from a note. |
 | **On your phone** | Scan a QR code and a phone on the same Wi-Fi opens your projects, with everything you made as a feed to scroll. |
-| **In your language** | English and Brazilian Portuguese so far, picked in Settings › Appearance. A new language is one file of words ([how](docs/TRANSLATING.md)). |
+| **In your language** | English, French and Brazilian Portuguese so far, picked in Settings › Appearance. A new language is one file of words ([how](docs/TRANSLATING.md)). |
 | **Yours** | It runs on your own computer, your files stay there, and the code is open source under MIT. When a new version is out, the app says so and updates itself with one button. Duplicate a project to try something new on the same sources. When something breaks, **Report this** shows a short report (no text from your sources) and opens it as a GitHub issue for you to send. |
 
 More on each, and on how to ask for one: [`docs/USING.md`](docs/USING.md). What has been run for real, and what is rough: [`docs/LIMITS.md`](docs/LIMITS.md).

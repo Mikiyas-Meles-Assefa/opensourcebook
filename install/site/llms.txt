@@ -14,7 +14,7 @@ Repository: https://github.com/Mikiyas-Meles-Assefa/opensourcebook
 - The making is done by the coding agent the person already has: Claude Code, Codex, Antigravity, Cursor, GitHub Copilot, OpenCode, Gemini CLI, Qwen Code or Mistral Vibe. Used most with Claude Code and Codex. An agent not yet installed can be installed from the app's setup.
 - No API key is needed on a plan. A key works too: pasted in the app (OpenRouter, DeepSeek, OpenAI, Anthropic and more), or free models with no key.
 - A video can say the person's own script word for word. A plan's videos download as one zip.
-- The app's words are in English and Brazilian Portuguese. Usage statistics are sent only if the person says yes.
+- The app's words are in English, French and Brazilian Portuguese. Usage statistics are sent only if the person says yes.
 - Every cite is checked word for word against the source.
 - The person's files and projects stay on their computer. Their agent still sends what it reads to its own provider.
 - A video's sound and audio need a voice: a key for a voice service, or Kokoro, a free voice installed on the computer (28 voices, Heart by default).

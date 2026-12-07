@@ -41,7 +41,7 @@ Your agent sends what it reads from your sources to its own provider, as it does
 
 The rest is what you set up or add yourself:
 
-- what your own agent sends to its own provider as it works (Anthropic for Claude Code, OpenAI for Codex, OpenCode's own hosted models when you use OpenCode's free models without an account, Google for Antigravity, Cursor for Cursor's agent, GitHub for GitHub Copilot, Google for Gemini CLI, the provider you set up in Qwen Code (Alibaba for Qwen's own sign-in), Mistral for Mistral Vibe);
+- what your own agent sends to its own provider as it works (Anthropic for Claude Code, OpenAI for Codex, OpenCode's own hosted models when you use OpenCode's free models without an account, Google for Antigravity, Cursor for Cursor's agent, GitHub for GitHub Copilot, Google for Gemini CLI, the provider you set up in Qwen Code (Alibaba for Qwen's own sign-in), Mistral for Mistral Vibe, and the provider an API key is from when you paste one);
 - the requests Open Sourcebook makes to read what your sources point at: a link source's page and the pictures and files in it, and, if you set its key, the reader service `r.jina.ai` (`JINA_API_KEY`);
 - the video agent's web searches and the pages, pictures, archives and videos it opens while it makes a video, and its calls to Meta's API if you set `META_API_KEY`;
 - the text of a video's or an audio's narration if you add an ElevenLabs or a Speechify key (Kokoro sends nothing: it downloads its model from Hugging Face once, when you install it, and then runs on your computer);
