@@ -12,7 +12,9 @@
  * a longer wait. Each job's folder also holds a note for the agent, its sources and what was read from them
  * (src/folder.ts, docs/JOB-FOLDER.md). Finished jobs stay a while, then are cleaned up: a job is kept while among the last
  * few or recent, never while being made. When the fresh viewer is on, a finished video is watched once by a blind viewer
- * turn and its maker gets one more turn with the viewer's notes (src/review.ts), never more than once a video.
+ * turn and its maker gets one more turn with the viewer's notes (src/review.ts), never more than once a video. A finished
+ * video that was not reviewed can be, once, on the person's ask (POST /videos/:id/review): a new job copied from it goes
+ * through that same round, with the person's own words for its maker, and the finished one is left as it is.
  */
 import { pagePrompts } from "./prompt-pages.ts";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -25,7 +27,7 @@ import { forVideo, instructionsFor, systemPrompt, turnPrompt } from "./prompt.ts
 import { writeSkills } from "./skills.ts";
 import { tokens } from "./knowledge.ts";
 import { emptyMaking, makingText, noteOwnTool, type Making } from "./making.ts";
-import { currentCut, makeCut, type Cut } from "./cut.ts";
+import { currentCut, cutKey, makeCut, type Cut } from "./cut.ts";
 import { changedBeats, keepBeforePolish, keepCut, polishText, readBeforePolish, restoreCut, reviewLines, VIEWER_INSTRUCTIONS, VIEWER_MINUTES, VIEWER_SYSTEM, viewerCall, viewerListing, viewerPrompt, reviewFromText, type Review, type ViewerSession } from "./review.ts";
 import { clock, reportText } from "./report.ts";
 import { speedBook } from "./speed.ts";
@@ -73,6 +75,11 @@ export interface Result {
    * or the person), and the fresh viewer's own turn apart, with the pick it ran on.
    */
   timing: { makingSeconds: number; review?: { seconds: number; agent: string; model?: string; effort?: string } };
+  /**
+   * The fresh viewer's round on this video, when it had one: how it ended, and `asked` when the person asked for it
+   * after the video was finished. Absent: it was never reviewed.
+   */
+  review?: { state: string; asked?: true };
 }
 
 export interface JobRecord {
@@ -103,6 +110,10 @@ export interface JobRecord {
    * again, and their note in their own words. The video it came from is left as it was.
    */
   remake?: Remake;
+  /** A review the person asked for after the video was finished: the video it was copied from, and their words. */
+  reviewAsked?: { of: string; note?: string };
+  /** On a finished video the person asked to have reviewed: the id of the copy that is reviewed, so it is asked once. */
+  reviewedAs?: string;
   /** Where the finished video was copied in the library, once it was (src/folder.ts). */
   library?: string;
   createdAt: string;
@@ -124,6 +135,15 @@ export interface RemakeAsk {
   agent?: string;
   model?: string;
   effort?: string;
+}
+
+/** What `reviewAfter` is asked: the new video's id, the person's words, and who reviews it when they named another. */
+export interface ReviewAsk {
+  id: string;
+  note?: string;
+  reviewAgent?: string;
+  reviewModel?: string;
+  reviewEffort?: string;
 }
 
 /** How often, and for how long, a running turn is checked on (`Connector.running`). */
@@ -399,6 +419,11 @@ export class Jobs {
       }
       const wait = this.carryOn(job, `was ${job.state} when the service stopped`);
       if (wait === undefined) continue;
+      // A review the person asked for after the video was done is never written again: its round, or the video as it was.
+      if (job.reviewAsked && !polishing) {
+        void this.make(job, { delayMs: wait, ...this.carryReview(job, draft, "the service restarted while the viewer watched") });
+        continue;
+      }
       if (polishing) {
         void this.make(job, { delayMs: wait, polish: "the service restarted" });
         continue;
@@ -531,6 +556,90 @@ export class Jobs {
   }
 
   /**
+   * A review of a finished video that was never reviewed, on the person's ask: the finished job's folder and draft,
+   * its video too, are copied into a new job, so the finished one stays as it is; the copy goes through the fresh
+   * viewer's one round (a blind viewer, then one maker turn with the notes), whatever the review setting. The person's
+   * note goes to the maker's turn first, as theirs, and never to the viewer; with a note the maker's turn runs even
+   * when the viewer finds nothing. The viewer is the one named, else the agent, model and effort that made the video.
+   * Asked once a video: refused when it was reviewed when it was made, or a review of it was asked for already. The
+   * same new id again is the same review.
+   */
+  reviewAfter(id: string, ask: ReviewAsk): { job?: JobRecord; refused?: { code: "not_done" | "draft_gone" | "already_reviewed" | "taken"; message: string } } {
+    const known = this.jobs.get(ask.id);
+    if (known) return known.reviewAsked?.of === id ? { job: known } : { refused: { code: "taken", message: `There is already a video with the id ${ask.id}.` } };
+    const old = this.jobs.get(id);
+    if (!old) return {};
+    if (old.state !== "done") return { job: old, refused: { code: "not_done", message: `Only a finished video can be reviewed; this one is ${old.state}.` } };
+    if (old.reviewedAs) return { job: old, refused: { code: "already_reviewed", message: "This video was already sent for review once. The reviewed one is kept beside it." } };
+    const from = this.folder(id);
+    let draft: Draft;
+    try {
+      draft = JSON.parse(readFileSync(join(from, "draft.json"), "utf8")) as Draft;
+      normalizePictures(draft.pictures);
+    } catch {
+      return { job: old, refused: { code: "draft_gone", message: "This video's draft is no longer on this computer, so it cannot be reviewed now." } };
+    }
+    if (draft.review) return { job: old, refused: { code: "already_reviewed", message: "This video was already reviewed when it was made." } };
+    if (!draft.script?.scenes.length || unfinished(draft).length) return { job: old, refused: { code: "draft_gone", message: "This video's draft is no longer whole on this computer, so it cannot be reviewed now." } };
+    const oldCut = draft.cut && currentCut(this.context(old)) ? draft.cut : undefined;
+    const to = this.folder(ask.id);
+    // Everything the agent made and the video itself, but not the old video's own record, its sources or its refusals.
+    const left = new Set(["job.json", "job.json.tmp", "draft.json", "draft.json.tmp", "README.md", REFUSALS, "sources", "extracted", "review"]);
+    cpSync(from, to, { recursive: true, filter: (path) => !left.has(relative(from, path).split(sep)[0]!) });
+    // Paths into the old folder (the voice's files) point into the copy.
+    const quoted = (path: string) => JSON.stringify(`${path}${sep}`).slice(1, -1);
+    const copy = JSON.parse(JSON.stringify(draft).split(quoted(from)).join(quoted(to))) as Draft;
+    delete copy.review;
+    copy.finished ??= {};
+    // The viewer: the one the person named, else whoever made the video, on what it was made with.
+    const made = old.agent ?? (old.request.agent ? { id: old.request.agent, model: old.request.model, effort: old.request.effort } : undefined);
+    const reviewer = ask.reviewAgent ? { reviewAgent: ask.reviewAgent, ...(ask.reviewModel ? { reviewModel: ask.reviewModel } : {}), ...(ask.reviewEffort ? { reviewEffort: ask.reviewEffort } : {}) } : made?.id ? { reviewAgent: made.id, ...(made.model ? { reviewModel: made.model } : {}), ...(made.effort ? { reviewEffort: made.effort } : {}) } : {};
+    const { review: _review, reviewAgent: _agent, reviewModel: _model, reviewEffort: _effort, ...rest } = old.request;
+    const request: VideoRequest = { ...rest, id: ask.id, review: true, ...reviewer, ...(old.request.style === "auto" && (draft.style ?? draft.script.style) ? { style: draft.style ?? draft.script.style! } : {}) };
+    const now = new Date().toISOString();
+    const note = ask.note?.trim().slice(0, 2_000);
+    const job: JobRecord = {
+      id: ask.id,
+      request,
+      state: "writing",
+      progress: 0.6,
+      step: "Getting a fresh viewer ready",
+      steps: [{ label: "Getting a fresh viewer ready", at: now }],
+      ...(old.style ? { style: old.style } : {}),
+      timings: { writingMs: 0, voiceMs: 0, buildMs: 0, renderMs: 0, toolCalls: 0, turns: 0 },
+      ...(old.agent ? { agent: old.agent } : {}),
+      reviewAsked: { of: id, ...(note ? { note } : {}) },
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.jobs.set(job.id, job);
+    this.drafts.set(job.id, copy);
+    // The finished video is the copy's cut as it stands: its file is copied as it was, so nothing is rendered again for the viewer.
+    if (oldCut && copy.cut) copy.cut.key = cutKey(this.context(job));
+    this.saveDraft(job.id, copy);
+    this.save(job);
+    old.reviewedAs = job.id;
+    this.save(old);
+    this.log(`job ${job.id}: a review of ${id}, asked for after it was done${note ? `, the person's note: ${note.slice(0, 200)}` : ", with no note"}`);
+    void this.make(job, { prepare: true, reviewAfter: true });
+    return { job };
+  }
+
+  /**
+   * How a review asked for after the video was done goes on after a restart or a stop: its round from the start when
+   * none began, the maker's turn on the notes (by the caller) when it was polishing, and otherwise the video as it is
+   * handed over, a viewer cut off while it watched said so.
+   */
+  private carryReview(job: JobRecord, draft: Draft, why: string): { reviewAfter: true } | { produce: true } {
+    if (!draft.review) return { reviewAfter: true };
+    if (draft.review.state === "watching") {
+      draft.review = { ...draft.review, state: "failed", why };
+      this.saveDraft(job.id, draft);
+    }
+    return { produce: true };
+  }
+
+  /**
    * Carries a failed or stopped job on from its draft: a new turn told what exists when the writing was not finished,
    * else the voicing and render again. Asked for by the engine (after a usage limit, or its own restart), so it does
    * not count among the job's own carry-ons, which start afresh. `withoutSound`, after the voice could not speak: the
@@ -549,7 +658,8 @@ export class Jobs {
     }
     if (job.awaitingApproval && !o.approveScenes) return { job, refused: "Approve the scene list before drawing." };
     let changedRequest = false;
-    if (o.changes) {
+    // A review asked for after the video was done reviews that video: a change to the request is never taken into it.
+    if (o.changes && !job.reviewAsked) {
       const changes = o.changes;
       if (changes.scenePlan !== undefined && (typeof changes.scenePlan !== "string" || changes.scenePlan.length > 12000)) return { job, refused: "Scene list notes must be text up to 12000 characters." };
       if (typeof changes.title !== "string" || !changes.title.trim() || changes.title.length > 200 || typeof changes.brief !== "string" || changes.brief.length > 20000 || typeof changes.style !== "string" || (changes.style !== "auto" && !this.o.styles().some((style) => style.id === changes.style)) || (changes.targetSeconds !== null && (typeof changes.targetSeconds !== "number" || !Number.isFinite(changes.targetSeconds) || changes.targetSeconds < 5 || changes.targetSeconds > 1800))) return { job, refused: "Send a title, brief, offered style and length from 5 to 1800 seconds, or no length." };
@@ -579,8 +689,9 @@ export class Jobs {
       this.saveDraft(job.id, draft);
     }
     if (job.state === "done" && !changedRequest) return { job, refused: "This video is already done." };
-    // Who watches it fresh is the person's choice as it stands now, not as it was when the video started.
-    if (o.reviewer) {
+    // Who watches it fresh is the person's choice as it stands now, not as it was when the video started; a review
+    // asked for once the video was done keeps the reviewer it was asked with.
+    if (o.reviewer && !job.reviewAsked) {
       const { review: _review, reviewAgent: _agent, reviewModel: _model, reviewEffort: _effort, ...rest } = job.request;
       job.request = { ...rest, ...o.reviewer };
     }
@@ -594,6 +705,19 @@ export class Jobs {
       this.saveDraft(job.id, draft);
     }
     const polishing = draft.review?.state === "polishing";
+    // A review asked for after the video was done goes on with its round, or hands over the video as it was.
+    if (job.reviewAsked && !polishing) {
+      const how = this.carryReview(job, draft, "it was stopped while the viewer watched");
+      job.state = "writing";
+      delete job.failure;
+      delete job.result;
+      job.resumes = 0;
+      this.stepTo(job, "Carrying on");
+      this.save(job);
+      this.log(`job ${id}: resumed, ${"reviewAfter" in how ? "its review from the start" : "to hand over the video"}`);
+      void this.make(job, how);
+      return { job };
+    }
     const produce = !polishing && !!draft.finished && !unfinished(draft).length;
     job.state = produce ? "voicing" : "writing";
     delete job.failure;
@@ -712,9 +836,10 @@ export class Jobs {
    * Makes a video: the writing, then the voicing and render. `carry` (why the last turn was cut off, "" when not known)
    * makes the first turn a carry-on told what exists; `polish` resumes an interrupted polish turn directly without
    * re-running the viewer; `polishAbandoned` ends a polish that can no longer resume; `produce` skips the writing;
-   * `delayMs` waits first.
+   * `reviewAfter` runs the fresh viewer's round alone, on a finished video the person asked to have reviewed; `delayMs`
+   * waits first.
    */
-  private async make(job: JobRecord, o: { revise?: string[]; carry?: string; produce?: boolean; polish?: string; polishAbandoned?: string; delayMs?: number; prepare?: boolean }): Promise<void> {
+  private async make(job: JobRecord, o: { revise?: string[]; carry?: string; produce?: boolean; polish?: string; polishAbandoned?: string; delayMs?: number; prepare?: boolean; reviewAfter?: boolean }): Promise<void> {
     const abort = new AbortController();
     this.running.set(job.id, { abort });
     // The voice of this run: a change of voice while it is made reaches the next video, not this one.
@@ -726,6 +851,10 @@ export class Jobs {
       if (abort.signal.aborted) return;
       if (o.polish !== undefined || o.polishAbandoned !== undefined) {
         const ok = await this.polishRound(job, abort, o.polish, o.polishAbandoned);
+        if (!ok || abort.signal.aborted || job.state === "stopped") return;
+      } else if (o.reviewAfter) {
+        // A review asked for after the video was done: the round alone, never a writing turn first.
+        const ok = await this.reviewRound(job, abort);
         if (!ok || abort.signal.aborted || job.state === "stopped") return;
       } else if (!o.produce) {
         const written = await this.write(job, abort, o.revise, undefined, o.carry);
@@ -1028,7 +1157,9 @@ export class Jobs {
     if (draft.review || draft.voiceDown || unfinished(draft).length) return true;
     // The writing is done: taken as finished, so a restart from here hands over this video rather than writing more.
     draft.finished ??= {};
-    draft.review = { round: 1, state: "watching", at: new Date().toISOString() };
+    // The person's own words, when they asked for this round after the video was done: for the maker, never the viewer.
+    const asked = job.reviewAsked?.note?.trim();
+    draft.review = { round: 1, state: "watching", at: new Date().toISOString(), ...(asked ? { asked } : {}) };
     this.saveDraft(job.id, draft);
     const record = draft.review;
     const end = (state: NonNullable<Draft["review"]>["state"], why?: string): true => {
@@ -1068,11 +1199,17 @@ export class Jobs {
     this.setProgress(job, 0.7);
     const seen = await this.viewerTurn(job, abort, ctx, cut, kept);
     if (abort.signal.aborted || job.state === "stopped") return false;
-    if (!seen.review) return end("failed", seen.why);
-    record.review = seen.review;
+    // With no answer from the viewer, or nothing in its way, the round ends here, unless the person asked for a fix.
+    if (!seen.review && !asked) return end("failed", seen.why);
+    if (seen.review) {
+      record.review = seen.review;
+      this.log(`job ${job.id}: fresh viewer on cut ${cut.number}${seen.review.via === "text" ? " (read from its words)" : ""}: ${reviewLines(seen.review).join(" | ").slice(0, 1500)}`);
+    } else {
+      record.why = seen.why ?? "the viewer gave no review";
+      this.log(`job ${job.id}: fresh viewer gave no review (${record.why}); the maker still hears the person's note`);
+    }
     if (seen.model) record.model = seen.model;
-    this.log(`job ${job.id}: fresh viewer on cut ${cut.number}${seen.review.via === "text" ? " (read from its words)" : ""}: ${reviewLines(seen.review).join(" | ").slice(0, 1500)}`);
-    if (!seen.review.faults.length) return end("noFaults");
+    if (!seen.review?.faults.length && !asked) return end("noFaults");
 
     // One polish turn: the maker hears the notes and changes what it agrees with. Keep the pre-polish draft on disk
     // before switching to "polishing", so a restart or resume can resend the notes or restore the first cut.
@@ -1123,7 +1260,7 @@ export class Jobs {
     }
 
     if (abandoned) return this.finishWithoutPolish(job, record, before, watchedCut, kept, abandoned);
-    if (!review) return this.finishWithoutPolish(job, record, before, watchedCut, kept, "polish could not resume: the viewer's notes are missing");
+    if (!review && !record.asked) return this.finishWithoutPolish(job, record, before, watchedCut, kept, "polish could not resume: the viewer's notes are missing");
     if (!draft.script?.scenes.length) return this.finishWithoutPolish(job, record, before, watchedCut, kept, "polish could not resume: the script is missing");
     if (!watchedCut) return this.finishWithoutPolish(job, record, before, watchedCut, kept, "polish could not resume: the watched cut is missing");
 
@@ -1136,7 +1273,7 @@ export class Jobs {
     let written: Written;
     for (;;) {
       const current = this.draft(job);
-      const notes = polishText(review, current, watchedCut, { folder });
+      const notes = polishText(review, current, watchedCut, { folder }, record.asked);
       written = await this.writeTurn(job, abort, undefined, undefined, why, notes);
       // Stopped by the person while it polished: stopped it stays (the state changes while the turn runs).
       if (abort.signal.aborted || (job.state as State) === "stopped") return false;
@@ -1383,6 +1520,7 @@ export class Jobs {
 
   /** Marks a job done with its video: the script, where each beat is, the file and the voice it was made with. */
   private take(job: JobRecord, script: NonNullable<Draft["script"]>, passages: Map<string, VideoRequest["passages"][number]>, spans: { id: string; startMs: number; endMs: number }[], file: { bytes: number; durationMs: number }, voice: Result["voice"], cut?: number): void {
+    const reviewState = this.draft(job).review?.state;
     job.result = {
       title: script.title,
       idea: script.idea,
@@ -1396,6 +1534,7 @@ export class Jobs {
       // Which render the person got (the agent's cut, or one made after its turn), so the record says whether it was seen.
       making: (job.making = makingOf(this.draft(job), cut ?? "after")),
       timing: { makingSeconds: +((job.timings.writingMs + job.timings.voiceMs + job.timings.buildMs + job.timings.renderMs) / 1000).toFixed(1), ...(job.reviewed && job.reviewed.seconds > 0 ? { review: job.reviewed } : {}) },
+      ...(reviewState ? { review: { state: reviewState, ...(job.reviewAsked ? { asked: true as const } : {}) } } : {}),
     };
     this.log(`job ${job.id}: how it was made: ${makingText(job.making)}`);
     // How long a whole video takes here, for the next one's estimate: the making itself, never a wait for a limit.
@@ -1569,5 +1708,7 @@ export function view(job: JobRecord) {
     ...(job.result ? { result: job.result } : {}),
     ...(job.making && !job.result ? { making: job.making } : {}),
     ...(job.remake ? { remakeOf: { id: job.remake.of, beat: job.remake.beat } } : {}),
+    ...(job.reviewAsked ? { reviewOf: { id: job.reviewAsked.of } } : {}),
+    ...(job.reviewedAs ? { reviewedAs: job.reviewedAs } : {}),
   };
 }
