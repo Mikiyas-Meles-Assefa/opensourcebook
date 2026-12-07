@@ -90,10 +90,10 @@ export function osName(platform: string | undefined): UsageReport["os"] | undefi
 
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
-/** Whether a finished job is a video's making that counts: a made or failed video, not a scene made again. */
+/** Whether a finished job is a video's making that counts: a made or failed video, not a scene made again or a review asked for after. */
 export function eventOf(job: GenerationJob): UsageReport["event"] | undefined {
   if (job.kind !== "output" || job.type !== "video") return undefined;
-  if (record(job.input).remakeOf !== undefined) return undefined;
+  if (record(job.input).remakeOf !== undefined || record(job.input).reviewOf !== undefined) return undefined;
   if (job.status === "done") return "video_made";
   if ((job.status === "failed" && !job.retryable) || job.status === "dead") return "video_failed";
   return undefined;

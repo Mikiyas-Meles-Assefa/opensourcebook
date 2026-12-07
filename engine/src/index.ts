@@ -25,6 +25,7 @@
  *   GET /v1/outputs   GET /v1/outputs/:id   GET /v1/(projects|plans)/:id/(outputs|usage)
  *   GET /v1/plans/:id/videos   GET /v1/plans/:id/videos/zip   (a plan's finished videos, in one zip)
  *   POST /v1/outputs/:id/scenes/:scene/remake   (one scene of a made thing made again, as a new output)
+ *   POST /v1/outputs/:id/review   POST /v1/outputs/:id/keep   (a finished thing reviewed once, as a new output beside it)
  *   GET|POST /v1/projects/:id/chats   GET|PATCH|DELETE /v1/chats/:id   POST /v1/chats/:id/messages
  *   GET /v1/chats/:id/usage   GET /v1/skills   POST /v1/chats/:id/stop   GET /v1/agent
  *   POST /v1/chats/:id/messages/:messageId/pieces/:piece/close   (a make sheet's Cancel)
@@ -80,6 +81,7 @@ import {
 } from "./routes/plan-edits";
 import { downloadPlanVideos, editOutput, getOutput, listOutputs, listPlanOutputs, listPlanVideos, listProjectOutputs, planUsage, projectUsage } from "./routes/outputs";
 import { remakeScene } from "./routes/remake";
+import { keepReviewed, reviewAfter } from "./routes/review";
 import { makeInProject } from "./routes/make";
 import { answerItem, changePlanMaker, getPlanProgress, keepProgress, tickItem } from "./routes/plans";
 import { createUpload, getAsset, uploadTypes } from "./routes/media";
@@ -320,6 +322,8 @@ async function route(request: Request, deps: EngineDeps | undefined, ctx: Worker
   if (method === "PUT" && edited) return editOutput(request, decodeURIComponent(edited[1]), deps);
   const remade = /^\/v1\/outputs\/([^/]+)\/scenes\/([^/]+)\/remake$/.exec(path);
   if (method === "POST" && remade) return remakeScene(request, decodeURIComponent(remade[1]!), decodeURIComponent(remade[2]!), deps, ctx);
+  const reviewed = /^\/v1\/outputs\/([^/]+)\/(review|keep)$/.exec(path);
+  if (method === "POST" && reviewed) return reviewed[2] === "review" ? reviewAfter(request, decodeURIComponent(reviewed[1]!), deps, ctx) : keepReviewed(request, decodeURIComponent(reviewed[1]!), deps);
 
   if (method === "POST" && path === "/v1/jobs") return createJob(request, deps, ctx);
   const files = /^\/v1\/jobs\/([^/]+)\/files\/show$/.exec(path);

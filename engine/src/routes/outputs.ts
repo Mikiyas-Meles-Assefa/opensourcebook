@@ -8,7 +8,9 @@
  *   GET /v1/plans/:id/videos/zip    → 200 the zip, named after the plan
  *   GET /v1/outputs/:id             → 200 { output }                  with payload, citations, prompt, settings, sources,
  *                                                                     remakesScene when one of its scenes can be made again,
- *                                                                     remakeOf when it is such a remake, and
+ *                                                                     remakeOf when it is such a remake,
+ *                                                                     reviewsAfter / reviewing / reviewPair for a
+ *                                                                     review once it was finished (routes/review.ts), and
  *                                                                     changedChunks (each such cite `changed`) when a
  *                                                                     passage it cites changed in its file since
  *   PUT /v1/outputs/:id/payload     → 200 { output }                  changed by hand, for a format that takes it (a guide)
@@ -30,6 +32,7 @@ import type { EngineDeps } from "../wiring";
 import { ownedPlan } from "./plans";
 import { ownedProject } from "./projects";
 import { remakeOfJob } from "./remake";
+import { reviewFacts } from "./review";
 
 export async function listOutputs(request: Request, deps: EngineDeps): Promise<Response> {
   const auth = await authenticate(request, deps.clientToken);
@@ -113,12 +116,14 @@ export async function getOutput(request: Request, id: string, deps: EngineDeps):
   const remakesScene = (deps.registry.get(served.type)?.remakeScene?.scenes(served.payload).length ?? 0) > 0;
   const full = fullOutput(deps, served);
   const changed = await changedCites(deps, served.citations);
+  const reviewed = await reviewFacts(deps, { ...served, ownerId: output.ownerId });
   return json({
     output: {
       ...full,
       ...(changed.size > 0 ? { citations: served.citations.map((cite) => (cite.chunkId && changed.has(cite.chunkId) ? { ...cite, changed: true } : cite)), changedChunks: [...changed] } : {}),
       ...(remakesScene ? { remakesScene: true } : {}),
       ...(remade ? { remakeOf: { outputId: remade.outputId, scene: remade.scene } } : {}),
+      ...reviewed,
     },
   });
 }

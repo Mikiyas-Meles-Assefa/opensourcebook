@@ -97,6 +97,14 @@ export interface VideoMaker<Blueprint = unknown> {
     check(input: { scene: string; madeBy?: string; kept: Record<string, JsonValue>; signal?: AbortSignal }): Promise<string | undefined>;
   };
   /**
+   * When it can review a video it made once it is finished, as a new video beside it (its engine reads
+   * `EngineContext.reviewOf`): why that video cannot be reviewed now, asked before a job starts, or undefined when it
+   * can. Absent: it cannot.
+   */
+  reviewsAfter?: {
+    check(input: { madeBy?: string; kept: Record<string, JsonValue>; signal?: AbortSignal }): Promise<string | undefined>;
+  };
+  /**
    * When it makes a video in a folder on this computer: opens a job's folder in the file manager, from the job's id and
    * what it kept on the job; undefined once open, else why not. Absent: its videos have no folder to open.
    */

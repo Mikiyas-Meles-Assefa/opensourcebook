@@ -343,6 +343,20 @@ export function videoDefinitionFor(makers: VideoMakerRegistry): VideoDefinition 
         return maker.remakesScene.check({ scene, ...(madeBy ? { madeBy } : {}), kept, ...(signal ? { signal } : {}) });
       },
     },
+    reviewAfter: {
+      // Only a video whose maker can review it once it is finished, and that was not reviewed already.
+      can: (video) => !!reviewerOf(makers, video) && !video?.render?.review,
+      madeWith: (video) => {
+        const agent = video?.render?.maker?.agent;
+        return agent?.id ? { agent: agent.id, ...(agent.model ? { model: agent.model } : {}), ...(agent.effort ? { effort: agent.effort } : {}) } : undefined;
+      },
+      check: async ({ payload, madeBy, kept, signal }) => {
+        const maker = reviewerOf(makers, payload);
+        if (!maker?.reviewsAfter) return "This video can't be reviewed: the way it was made has no way to.";
+        if (payload?.render?.review) return "This video was already reviewed.";
+        return maker.reviewsAfter.check({ ...(madeBy ? { madeBy } : {}), kept, ...(signal ? { signal } : {}) });
+      },
+    },
     jobFiles: {
       can: (settings) => !!filesMakerOf(makers, settings),
       show: async ({ jobId, settings, kept, signal }) => {
@@ -371,6 +385,13 @@ function remakerOf(makers: VideoMakerRegistry, video: Video | undefined): VideoM
   const by = video?.render?.by;
   const maker = typeof by === "string" && !video?.render?.storyboard ? makers.get(by) : undefined;
   return maker?.remakesScene ? maker : undefined;
+}
+
+/** The maker that made a video, when it can review it once it is finished. */
+function reviewerOf(makers: VideoMakerRegistry, video: Video | undefined): VideoMaker | undefined {
+  const by = video?.render?.by;
+  const maker = typeof by === "string" && !video?.render?.storyboard ? makers.get(by) : undefined;
+  return maker?.reviewsAfter ? maker : undefined;
 }
 
 const PICK_KEYS = ["maker", "style"] as const;

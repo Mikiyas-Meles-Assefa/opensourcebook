@@ -1117,6 +1117,43 @@ of the video is kept, and the old one stays (and plays) until the new one is rea
   is not running. A remake job that finds the draft gone after all fails
   with the failure code `draft_gone`.
 
+### Reviewing a finished video (Dec 2026)
+
+A finished video that was not reviewed when it was made can be, once, on the person's ask: a fresh viewer watches it
+blind, then its maker gets one turn with the notes, as in the review round a video can have while it is made. The
+video as it was stays beside the reviewed one, so the person can compare them and keep either.
+
+| Route | Request | Response | Errors |
+|---|---|---|---|
+| `POST /v1/outputs/:id/review` | `{ note?: string (≤ 2,000), agent?: string, model?: string, effort?: string }`; optional `Idempotency-Key` header | `202 { job: { id, status, stage, progress }, reviewOf: { outputId } }` | `404` unknown output; `409 already_reviewed`; `409 being_made`; `409 cannot_review { message }`; `400 invalid_request` |
+| `POST /v1/outputs/:id/keep` | none | `200 { output: { id }, archived }` | `404` unknown output; `409 not_a_pair` |
+
+- Only a format that declares it can take it (`FormatDefinition.reviewAfter`; today video), and only for a made
+  output whose maker can (a drawn scenes video) and that was not reviewed when it was made (`render.review` absent).
+  `GET /v1/outputs/:id` says `"reviewsAfter": true` on such an output while no review of it was asked for.
+- Once an output: a second ask is refused with `409 already_reviewed`, as is an ask on the reviewed output itself
+  and on one reviewed when it was made. A review that was stopped before it made anything does not count. A review
+  that failed is tried again as any job is (`POST /v1/jobs/:id/retry`).
+- `note` is the person's own words about what they want fixed. It goes to the maker's turn first, marked as theirs
+  and to be fixed, and the viewer's notes follow it; the viewer never sees it and watches blind. With a note, the
+  maker's turn runs even when the viewer finds nothing in its way or cannot answer. With no note and nothing found,
+  the video is handed over as it was.
+- With no `agent`, the reviewer is the agent, model and effort the video was made with (`render.maker.agent`),
+  `model` or `effort` given replacing that one; with `agent`, that agent with only the `model` and `effort` given.
+  The maker's turn always runs on the pick the video was made with.
+- It starts an ordinary job of the output's format on the output's own item, with `input.reviewOf: { outputId,
+  note?, reviewer?, madeBy?, kept? }`. On the scenes service it is a copy of the finished video
+  (`POST /videos/:id/review`), so the finished one is never touched: whatever goes wrong in the review, the copy
+  hands over the video as it was, and the original stays as it is.
+- The job writes a new output on that item; the item shows it (a done tick that named the one before names it),
+  and the one before is **kept**, not archived. Its `render.review` is `{ state, asked: true }`. The review's time
+  is its own: usage is logged per turn as for any video (the viewer's turn under `video-review`, the maker's turn
+  under the video), and it is not kept as a making time (`make_times`).
+- `GET /v1/outputs/:id` says, on the one before and on the reviewed one, `reviewPair: { before, after }` while both
+  are kept, and on the one before `reviewing: <job>` while its review is queued, running, waiting or failed.
+- `POST /v1/outputs/:id/keep`, on either of a pair, keeps that one: the other is archived as outputs are, and the
+  item shows the one kept.
+
 ### A plan's videos in one zip (Dec 2026; #147)
 
 `GET /v1/plans/:id/videos` answers `200 { videos: { fileName, total,
