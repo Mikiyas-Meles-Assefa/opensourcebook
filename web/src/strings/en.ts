@@ -2563,4 +2563,12 @@ export const en = {
     duplicate: "Duplicate",
     duplicating: "Duplicating…",
   },
+  // Report this: a short report of an error, opened as a new issue on GitHub in your browser
+  reportThis: {
+    button: "Report this",
+    whatGoes: "This is all the report holds:",
+    nothingElse: "No file names, titles or text from your sources go in it. It opens on GitHub, where you can read it and send it or not.",
+    open: "Open on GitHub",
+    cancel: "Cancel",
+  },
 };
