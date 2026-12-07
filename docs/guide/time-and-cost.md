@@ -10,7 +10,7 @@ How long a video takes and what it would cost depend on the agent, the model and
 
 ## Time and cost per 1 minute of video
 
-**Reviewer off.** Every video here was made in one turn of the making agent: it plans, draws, watches its own frames, fixes them and finishes. No fresh viewer watched the cut and no fix-up turn followed. The app's default is the reviewer on, which takes longer and costs more. How much more is not measured yet.
+**Reviewer off.** Every video here was made in one turn of the making agent: it plans, draws, watches its own frames, fixes them and finishes. No fresh viewer watched the cut and no fix-up turn followed. Every number here is also what you get by default, because a new video has the reviewer off. Turning it on takes longer and costs more. How much more is not measured yet.
 
 "API equivalent" is an estimate: what the same tokens would cost at the provider's public API prices ([how](#how-it-was-measured)). On a plan you already pay for you are not charged this. It shows how much work the video was.
 

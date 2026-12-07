@@ -2,7 +2,7 @@
 
 A short explainer you watch, drawn scene by scene for your material, with narration and captions.
 
-Each scene is designed around its idea and moves like motion graphics, not slides. Your agent writes the scenes, draws them, looks at its own frames and fixes them, and a fresh viewer reviews the cut before you see it. It can use real figures from your PDFs.
+Each scene is designed around its idea and moves like motion graphics, not slides. Your agent writes the scenes, draws them, looks at its own frames and fixes them, and, if you turn it on, a fresh viewer reviews the cut before you see it. It can use real figures from your PDFs.
 
 ## Asking for one
 
@@ -13,7 +13,7 @@ Ask in the chat ("a two-minute video on chapter 7"), type `/video` and what it i
 - **Style.** One of the four below, or the maker's pick.
 - **Use my script.** Turn it on and paste your own words: the video says them word for word, punctuation and all. Your agent only splits them into scenes and draws them. Off, your agent writes the words from your sources.
 - **Approve the scene list before drawing.** Read the planned scenes and change them before any drawing starts.
-- **Made by** and **Reviewed by.** Which agent, model and effort.
+- **Made by** and **Reviewed by.** Which agent, model and effort. Reviewed by is off unless you pick one.
 
 ## The four styles
 

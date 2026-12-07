@@ -183,7 +183,7 @@ Settings are read from the environment, and from `services/scenes/.env` when it 
 | `SCENES_YTDLP` | `yt-dlp` on the path | For frames from video pages. |
 | `SCENES_AGENT_WORKSPACE` | on | `off` keeps the agent's own tools off even where the connector could box them. |
 | `SCENES_AGENT_KNOWLEDGE` | on | `index` gives the agent only the index of its skills at the start, as before, instead of the pages given whole; for comparing. |
-| `SCENES_REVIEW` | on | `off` (or `0`) turns the fresh viewer off for every video; a request's own `review` wins. |
+| `SCENES_REVIEW` | off | `on` (or `1`) turns the fresh viewer on for every video that does not say; a request's own `review` wins. |
 | `SCENES_REVIEW_MODEL`, `SCENES_REVIEW_EFFORT` | the video's | A model and effort for the fresh viewer's turn alone when running on the configured agent; ignored when the video runs on another agent so nothing leaks across agents. |
 | `SCENES_KEEP_AGENT_PROMPT` | off | `1` keeps the agent's built-in prompt on work turns even when its adapter declares `replacesWorkPrompt`; for comparing. |
 | `RENDER_CRF`, `RENDER_SCALE` | `23`, `1` | The video's quality and size. |

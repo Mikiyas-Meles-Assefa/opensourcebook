@@ -41,7 +41,7 @@ Website: [opensourcebook.app](https://opensourcebook.app)
 
 | | |
 |---|---|
-| **Explainer videos, drawn for your material** | Each scene is designed around its idea and moves like motion graphics, not slides. The agent looks at its own frames as it works and fixes them, and a fresh viewer reviews the cut before you see it. With captions, and with narration, music and sound effects once you set a voice. |
+| **Explainer videos, drawn for your material** | Each scene is designed around its idea and moves like motion graphics, not slides. The agent looks at its own frames as it works and fixes them, and a fresh viewer can review the cut before you see it, if you turn that on. With captions, and with narration, music and sound effects once you set a voice. |
 | **Four styles, short explainer videos** | Whiteboard, Blueprint, Flat illustrated and Documentary, each its own world with its own space, camera and transitions, picked by its picture. Ask for 30 seconds or a longer walkthrough, or let the length fit the material. Videos so far run a few minutes; 30 minutes is the most it allows, and none that long has been made. |
 | **Your plan, or an API key** | Use the AI plan you already have, whether that is Claude, ChatGPT, Gemini, Cursor or GitHub Copilot: no API key is needed. Or paste a key in the app (OpenRouter, DeepSeek, OpenAI, Anthropic and more), or try free models with no key. Either way it makes everything, videos included. |
 | **Nine agents, any model they offer** | Claude Code, Codex, OpenCode, Cursor, Antigravity, GitHub Copilot, Gemini CLI, Qwen Code and Mistral Vibe. Pick who makes each kind of thing, with which model and effort. One you don't have yet installs from the app with its Install button. |
@@ -152,7 +152,7 @@ Measured on one real video each, per 1 minute of finished video, with the review
 
 - Fastest: Claude Code with Sonnet 5.5 at medium. Cheapest: DeepSeek V4.1 Flash on OpenCode, but slow.
 - Start at low or medium effort: the highest effort took about 2 to 4 times as long, and cost more. Grok 4.7 at high did not finish in 60 minutes.
-- The app's default is the reviewer on. That takes longer and costs more; how much is not measured yet.
+- These numbers are the app's default: the reviewer is off for a new video. Turning it on takes longer and costs more; how much is not measured yet.
 
 Every row, two charts, the videos side by side and how it was measured: [Compare models](docs/guide/time-and-cost.md).
 
