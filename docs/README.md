@@ -12,6 +12,7 @@ Every page, grouped. The same pages, with search, are at [opensourcebook.app/doc
 | [The one-line install](INSTALL.md) | Installing by pasting one line, and API keys |
 | [Your agent and plan](guide/your-agent.md) | Which agents work, local models, who makes what |
 | [Free, and what it costs](guide/cost.md) | Free ways to run it, OpenRouter, API keys, time per video |
+| [Time and cost per video](guide/time-and-cost.md) | Measured time and cost per minute of video, and which model to pick |
 | [Your first video](guide/first-video.md) | From your sources to a video, in four steps |
 
 ## Using it

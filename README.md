@@ -106,6 +106,27 @@ Open Sourcebook is made and used on a Mac, where the install has been tried from
 
 Used most with Claude Code and Codex. If an agent fails for you, open an issue and it gets fixed. What has been run for real with each, and on which system: [`docs/LIMITS.md`](docs/LIMITS.md).
 
+## Time and cost per video
+
+Measured on real videos, per 1 minute of finished video. "API equivalent" is what the tokens would cost at the provider's public API price; on a plan you already pay for, it is your plan's usage instead. Most rows are one run each.
+
+| Agent | Model, effort | Minutes of making | API equivalent |
+|---|---|---|---|
+| Claude Code | Sonnet 5.5, medium | 3.3 | $0.59 |
+| Claude Code | Haiku 5.5, low | 4.0 | $0.31 |
+| Claude Code | Opus 5.5, low | 7.3 | $2.67 |
+| Codex (previous version) | gpt-6.1-terra, low | 2.6 | $0.17 |
+| Antigravity | Gemini 4 Hydrogen, medium | 5.8 | $0.45 (slightly low) |
+| OpenCode | DeepSeek V4.1 Flash, default | 12.6 | $0.21 |
+| Cursor | Grok 4.7, low | 15.9 | $2.74 |
+
+- Start at low or medium effort: the highest effort took about twice as long or more, and cost more.
+- Fastest here: Claude Code with Sonnet 5.5 or Haiku 5.5 at low or medium, about 3 to 4 minutes per minute of video.
+- Least work: gpt-6-luna, gpt-6.1-terra, Haiku 5.5 and DeepSeek V4.1 Flash; DeepSeek on OpenCode is slow.
+- Keep Opus 5.5 and Grok 4.7 for a video a smaller model got wrong.
+
+Every row, with the prices and how they were worked out: [`docs/guide/time-and-cost.md`](docs/guide/time-and-cost.md).
+
 ## What leaves your computer
 
 - Your files, your projects and everything made stay on your computer. Open Sourcebook has no server that receives them.

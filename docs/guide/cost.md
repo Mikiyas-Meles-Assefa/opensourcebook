@@ -40,4 +40,4 @@ Running a model on your own computer is covered in [Your agent › Local models]
 
 ## Time and cost per video
 
-How long a video takes and how much of a plan it uses depend on the agent, the model, its effort and the video's length. Measured numbers for each are coming soon, on this page.
+How long a video takes and how much of a plan it uses depend on the agent, the model, its effort and the video's length. Measured numbers for each, and which to pick: [Time and cost per video](time-and-cost.md).
