@@ -7,7 +7,7 @@ Open Sourcebook itself is free and open source under MIT. There is no paid tier,
 | Part | Free way | Paid way |
 |---|---|---|
 | Open Sourcebook | Always free | None |
-| The AI that makes things | [OpenCode's free models](#no-paid-plan-use-opencode) | The plan you already pay for (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot), or [an API key through OpenCode](#use-an-api-key) |
+| The AI that makes things | [Free models to try, or OpenCode's free models](#no-paid-plan-use-opencode) | The plan you already pay for (Claude, ChatGPT, Gemini, Cursor, GitHub Copilot and more), or [an API key pasted in the app](#use-an-api-key) |
 | A voice for videos and audio | Kokoro, a free voice on your computer | An ElevenLabs or Speechify key ([A voice](../VOICE.md)) |
 
 On a plan you already pay for, Open Sourcebook adds no extra charge: the work counts against your plan's usage like anything else your agent does ([Your plan's limits](your-agent.md#your-plans-limits)).
@@ -18,7 +18,7 @@ OpenCode is an agent that comes with free models you can use without an account.
 
 You do not even need to install it: in Setup, the **API key** row has **Free models to try (no key)**, which runs them for you. Exactly what to click, with the free voice too: [Free setup](free-setup.md).
 
-OpenCode has been run less with Open Sourcebook than Claude Code and Codex ([What works](../LIMITS.md#supported-agents)). How good a video is depends a lot on the model.
+OpenCode has been run less with Open Sourcebook than Claude Code and Codex, though it has made a full video ([What works](../LIMITS.md#supported-agents)). How good a video is depends a lot on the model.
 
 ## OpenRouter
 
