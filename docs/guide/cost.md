@@ -22,7 +22,7 @@ OpenCode has been run less with Open Sourcebook than Claude Code and Codex, thou
 
 ## OpenRouter
 
-OpenRouter works through OpenCode. Connect OpenRouter inside OpenCode with your own OpenRouter key, then pick OpenCode as your agent in Open Sourcebook. The models you connect in OpenCode show in Open Sourcebook's model picker, and OpenCode makes everything, videos included.
+The simplest way: pick **API key** in Setup or Settings › Providers, choose OpenRouter and paste your key ([Use an API key](#use-an-api-key)). OpenRouter also works through an OpenCode of your own: connect OpenRouter inside OpenCode with your own OpenRouter key, then pick OpenCode as your agent in Open Sourcebook. The models you connect in OpenCode show in Open Sourcebook's model picker, and OpenCode makes everything, videos included.
 
 ## Use an API key
 
