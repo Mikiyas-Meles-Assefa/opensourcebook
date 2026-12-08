@@ -80,7 +80,7 @@ Your files and projects stay on your computer. Your agent sends what it reads to
 
 ### Does it send anything about how I use it?
 
-Only if you say yes. Setup asks once whether to share usage statistics: only counts (videos made, the agent, whether they failed), never your files, text or prompts. The desktop app's update check sends only your version and system. Both can be turned off in Settings › Updates ([Privacy](PRIVACY.md)).
+Only if you say yes. Setup asks once whether to share usage statistics. Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared. The desktop app's update check sends only your version and system. Both can be turned off in Settings › Updates ([Privacy](PRIVACY.md)).
 
 ### Is it fully local or offline?
 

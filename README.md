@@ -162,7 +162,7 @@ Every row, two charts, the videos side by side and how it was measured: [Compare
 - Your agent sends what it reads from your sources to its own provider, as it does whenever you use it.
 - Open Sourcebook fetches the links you add as sources, and the video agent may search the web and open pages while it makes a video.
 - A hosted voice, if you add its key, is sent the narration's text. The voice that runs on your computer sends nothing.
-- The desktop app's update check sends only your version and system. Usage statistics (only counts) are sent only if you say yes when asked.
+- The desktop app's update check sends only your version and system. Usage statistics are sent only if you say yes when asked. Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared.
 
 The full list, and what the update check and the optional usage statistics send: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 

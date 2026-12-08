@@ -24,7 +24,7 @@ The lines are kept under the day they landed and are never reordered, because an
 - Open Sourcebook now speaks Brazilian Portuguese, thanks to @MrN3wbi3.
 - Open Sourcebook can now be shown in French, thanks to @devrajbando.
 - Every error has a "Report this" button that shows the short report first (app version, system, agent and error code, nothing from your sources) and opens it as a new GitHub issue in your browser for you to send.
-- Open Sourcebook now asks once whether to share usage statistics (only counts: videos made, the agent used, whether they failed, never your files, text or prompts), and Settings › Updates has switches for that and for checking for updates automatically.
+- Open Sourcebook now asks once whether to share usage statistics. Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared. Settings › Updates has switches for that and for checking for updates automatically.
 - The desktop app looks for a newer version through Open Sourcebook's own small server, sending only the version and the system, and goes to GitHub as before when that server does not answer.
 - The docs now have measured time and cost per minute of video for each agent and model, a free setup with exactly what to click, a page on what leaves your computer, and pages on how Open Sourcebook is built, with a picture of how the parts connect.
 - The time and cost page is now Compare models: a short answer first, one table of every agent, model and effort, two charts you can hover, the same topic at each effort to watch side by side, and what we learned.
