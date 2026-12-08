@@ -143,7 +143,7 @@ export function openCodeSignIns(where: () => string): SignInChoice[] {
     command: () => ({ bin: where(), args: ["auth", "login", integration, "--method", method, ...more, "--standalone"], printsOnly: true }),
   });
   return [
-    way("opencode", "OpenCode account", "opencode", "device"),
+    way("opencode", "OpenCode account (Zen and Go)", "opencode", "device"),
     way("chatgpt", "ChatGPT", "openai", "chatgpt-browser"),
     way("github-copilot", "GitHub Copilot", "github-copilot", "device", ["--answer", "deploymentType=github.com"]),
   ];
