@@ -34,8 +34,8 @@ function installs(adapter: InstallAdapter, platform: NodeJS.Platform, code: numb
   return { made, home, remove: () => rmSync(home, { recursive: true, force: true }) };
 }
 
-const until = async <T>(read: () => Promise<T>, done: (v: T) => boolean): Promise<T> => {
-  for (let i = 0; i < 200; i++) {
+const until = async <T>(read: () => Promise<T>, done: (v: T) => boolean, tries = 200): Promise<T> => {
+  for (let i = 0; i < tries; i++) {
     const v = await read();
     if (done(v)) return v;
     await new Promise((r) => setTimeout(r, 25));
@@ -152,10 +152,13 @@ test("install: one that takes too long is stopped with everything it started", {
   const script = `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }); require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(c.pid)); setInterval(() => {}, 1000);`;
   const adapter = agent([false]);
   const source: InstallSource = { adapter: (id) => (id === adapter.id ? adapter : undefined), agentEnv: (env) => env };
-  const made = new AgentInstalls({ root, home, platform: "darwin", env: { PATH: process.env.PATH }, waitMs: 1500, source: async () => source, shell: () => ({ bin: process.execPath, args: ["-e", script] }) });
+  const made = new AgentInstalls({ root, home, platform: "darwin", env: { PATH: process.env.PATH }, waitMs: 5000, source: async () => source, shell: () => ({ bin: process.execPath, args: ["-e", script] }) });
   try {
     await made.start("claude", "curl -fsSL https://example.test/install.sh | bash");
-    const failed = await until(() => made.state("claude"), (v) => v.state !== "installing");
+    // The program it started is up before the time runs out.
+    for (let i = 0; i < 200 && !existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 25));
+    assert.ok(existsSync(pidFile), "the line started its program");
+    const failed = await until(() => made.state("claude"), (v) => v.state !== "installing", 600);
     assert.ok(failed.state === "failed" && failed.message.includes("took too long"));
     const pid = Number(readFileSync(pidFile, "utf8"));
     const alive = () => {
