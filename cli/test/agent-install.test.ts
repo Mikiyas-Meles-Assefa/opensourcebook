@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { AgentInstalls, connectorInstalls, lineFor, shellFor, type InstallAdapter, type InstallSource } from "../agent-install.ts";
+import { AgentInstalls, connectorInstalls, lineFor, NotConfirmed, shellFor, type InstallAdapter, type InstallSource } from "../agent-install.ts";
 import { UnknownAgent } from "../signin.ts";
 
 const root = join(import.meta.dirname, "..", "..");
@@ -55,9 +55,9 @@ test("install: runs only the adapter's own line for this system, and the agent i
     try {
       const before = await s.made.state("claude");
       assert.deepEqual(before, { agent: "claude", label: "Claude Code", url: "https://example.test/docs", command: line, found: false, state: "idle" });
-      const started = await s.made.start("claude");
+      const started = await s.made.start("claude", line);
       assert.equal(started.state, "installing");
-      assert.equal((await s.made.start("claude")).state, "installing", "a second press while it runs starts nothing");
+      assert.equal((await s.made.start("claude", line)).state, "installing", "a second press while it runs starts nothing");
       const after = await until(() => s.made.state("claude"), (v) => v.state !== "installing");
       assert.equal(after.state, "done");
       assert.equal(after.found, true, "looked for again once it is done");
@@ -75,7 +75,7 @@ test("install: a system with no install line runs nothing and offers only the in
   const s = installs(agent([false], { command: "curl https://example.test/install -fsS | bash", url: "https://example.test/docs" }), "win32", 0, ran);
   try {
     assert.deepEqual(await s.made.state("claude"), { agent: "claude", label: "Claude Code", url: "https://example.test/docs", found: false, state: "unsupported" });
-    assert.equal((await s.made.start("claude")).state, "unsupported");
+    assert.equal((await s.made.start("claude", "anything")).state, "unsupported");
     assert.deepEqual(ran, []);
   } finally {
     s.remove();
@@ -86,7 +86,7 @@ test("install: a failed install says plainly what failed and the line to run you
   const ran: string[] = [];
   const s = installs(agent([false, true]), "darwin", 3, ran);
   try {
-    await s.made.start("claude");
+    await s.made.start("claude", "curl -fsSL https://example.test/install.sh | bash");
     const failed = await until(() => s.made.state("claude"), (v) => v.state !== "installing");
     assert.equal(failed.state, "failed");
     assert.equal(failed.found, false);
@@ -104,7 +104,7 @@ test("install: an agent Open Sourcebook does not know is refused before anything
   const ran: string[] = [];
   const s = installs(agent([false]), "darwin", 0, ran);
   try {
-    await assert.rejects(s.made.start("rm -rf"), UnknownAgent);
+    await assert.rejects(s.made.start("rm -rf", "rm -rf"), UnknownAgent);
     await assert.rejects(s.made.state("nope"), UnknownAgent);
     assert.deepEqual(ran, []);
   } finally {
@@ -129,4 +129,46 @@ test("install: every agent in the connector's registry that has an install line 
   assert.ok(claude?.install?.command, "the agent's own file carries its install line");
   assert.equal(source.adapter("nope"), undefined);
   assert.ok(existsSync(join(root, "services", "agent-connector", "src", "agents", "claude.ts")));
+});
+
+test("install: nothing runs without the yes to this system's exact line", async () => {
+  const ran: string[] = [];
+  const s = installs(agent([false]), "darwin", 0, ran);
+  try {
+    await assert.rejects(s.made.start("claude"), NotConfirmed);
+    await assert.rejects(s.made.start("claude", "irm https://example.test/install.ps1 | iex"), NotConfirmed, "a yes to another system's line is not a yes to this one");
+    await assert.rejects(s.made.start("claude", "curl https://other.test | sh"), NotConfirmed);
+    assert.deepEqual(ran, []);
+    assert.equal((await s.made.state("claude")).state, "idle");
+  } finally {
+    s.remove();
+  }
+});
+
+test("install: one that takes too long is stopped with everything it started", { skip: process.platform === "win32" && "the group stop is Unix's; Windows uses taskkill /T" }, async () => {
+  const home = mkdtempSync(join(tmpdir(), "opensourcebook-agent-install-"));
+  const pidFile = join(home, "child.pid");
+  // The "shell" starts a program of its own that would outlive it, notes that program's pid, and waits.
+  const script = `const c = require("node:child_process").spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" }); require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(c.pid)); setInterval(() => {}, 1000);`;
+  const adapter = agent([false]);
+  const source: InstallSource = { adapter: (id) => (id === adapter.id ? adapter : undefined), agentEnv: (env) => env };
+  const made = new AgentInstalls({ root, home, platform: "darwin", env: { PATH: process.env.PATH }, waitMs: 1500, source: async () => source, shell: () => ({ bin: process.execPath, args: ["-e", script] }) });
+  try {
+    await made.start("claude", "curl -fsSL https://example.test/install.sh | bash");
+    const failed = await until(() => made.state("claude"), (v) => v.state !== "installing");
+    assert.ok(failed.state === "failed" && failed.message.includes("took too long"));
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    const alive = () => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    for (let i = 0; i < 40 && alive(); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(alive(), false, "the program the line started was stopped too");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });

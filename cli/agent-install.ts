@@ -15,6 +15,9 @@ import { pathToFileURL } from "node:url";
 import { UnknownAgent } from "./signin.ts";
 import { withOwnNode } from "./voice.ts";
 
+/** The install was asked for without the person's yes to the exact line it runs. */
+export class NotConfirmed extends Error {}
+
 /** How long an install may run before it is stopped. */
 const WAIT_MS = 20 * 60_000;
 
@@ -65,6 +68,21 @@ export function shellFor(line: string, platform: NodeJS.Platform): { bin: string
     : { bin: "/bin/sh", args: ["-c", line] };
 }
 
+/** Stops a process and everything it started: the whole group on Unix, the tree with taskkill on Windows. */
+export function stopTree(pid: number | undefined, windows: boolean, fallback: () => void): void {
+  if (pid === undefined) return fallback();
+  if (windows) {
+    const kill = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    kill.once("error", fallback);
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    fallback();
+  }
+}
+
 export class AgentInstalls {
   private readonly states = new Map<string, Own>();
   private readonly o: { root: string; home: string; env: NodeJS.ProcessEnv; platform: NodeJS.Platform; waitMs: number; source: () => Promise<InstallSource>; shell: typeof shellFor };
@@ -105,12 +123,17 @@ export class AgentInstalls {
     return { ...base, found, ...own };
   }
 
-  /** Runs the agent's own install line unless it is running already; answers with where it stands. */
-  async start(id: string): Promise<AgentInstallState> {
+  /**
+   * Runs the agent's own install line unless it is running already; answers with where it stands. `yes` is the line the
+   * person said yes to: it must be this system's line exactly, or nothing runs (NotConfirmed), so a request alone,
+   * or a yes to a line that has changed since, installs nothing.
+   */
+  async start(id: string, yes?: string): Promise<AgentInstallState> {
     const { adapter, source } = await this.adapter(id);
     const base = this.base(adapter);
     const line = base.command;
     if (!line) return { ...base, state: "unsupported" };
+    if (yes !== line) throw new NotConfirmed(`Installing ${adapter.label} needs a yes to the exact line it runs: ${line}`);
     const now = this.states.get(id);
     if (now?.state === "installing") return { ...base, ...now };
     const started: Own = { state: "installing", since: new Date().toISOString() };
@@ -135,12 +158,14 @@ export class AgentInstalls {
     const shell = this.o.shell(line, this.o.platform);
     return new Promise((resolve) => {
       let timedOut = false;
-      const child = spawn(shell.bin, shell.args, { env: withOwnNode(env), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      // Its own process group on Unix, so a stop reaches everything the line started, not only the shell.
+      const windows = process.platform === "win32";
+      const child = spawn(shell.bin, shell.args, { env: withOwnNode(env), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: !windows });
       child.stdout.on("data", (chunk: Buffer) => out.write(chunk));
       child.stderr.on("data", (chunk: Buffer) => out.write(chunk));
       const timer = setTimeout(() => {
         timedOut = true;
-        child.kill();
+        stopTree(child.pid, windows, () => child.kill("SIGKILL"));
       }, this.o.waitMs);
       timer.unref();
       // Answered once, after the log is written out, whether the shell could not start or ended.

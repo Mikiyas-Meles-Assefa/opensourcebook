@@ -54,7 +54,7 @@ export function InstallStep({ p, fallback, onInstalled, pollMs = POLL_MS }: { p:
     setProblem(undefined);
     told.current = false;
     try {
-      setNow(await client.startAgentInstall(p.id));
+      setNow(await client.startAgentInstall(p.id, command));
     } catch (e) {
       setProblem(e);
     }

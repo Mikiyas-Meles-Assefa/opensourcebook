@@ -40,7 +40,7 @@ describe("installing an agent with its own install line", () => {
     expect(ask).toHaveTextContent(`Install Qwen Code? This runs: ${line}`);
     expect(engine.calls.some((c) => c.method === "POST")).toBe(false);
     await userEvent.click(within(ask).getByRole("button", { name: "Yes, install" }));
-    expect(engine.calls.filter((c) => c.method === "POST").map((c) => c.path)).toEqual(["/launcher/agents/qwen/install"]);
+    expect(engine.calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body])).toEqual([["/launcher/agents/qwen/install", { confirm: true, command: line }]]);
     await waitFor(() => expect(installed).toHaveBeenCalledTimes(1));
     expect(screen.getByRole("status")).toHaveTextContent("Installed. Now sign in to it.");
   });

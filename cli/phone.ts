@@ -22,7 +22,7 @@
  *   GET    /launcher/agents/:id/sign-in       how signing in to an agent from the setup screen is going
  *   POST   /launcher/agents/:id/sign-in       starts the agent's own sign-in, which opens the browser
  *   GET    /launcher/agents/:id/install       how installing an agent is going, its install line, and whether it is found now
- *   POST   /launcher/agents/:id/install       runs the agent's own install line (cli/agent-install.ts)
+ *   POST   /launcher/agents/:id/install       runs the agent's own install line, with the yes to it (cli/agent-install.ts)
  *   GET    /launcher/api-key                  the providers an API key can be for, which one is kept, and setting up what runs it (cli/apikey.ts)
  *   POST   /launcher/api-key                  { provider, key? }: keeps the key (never sent back) and sets up what runs it
  *   DELETE /launcher/api-key                  forgets the key
@@ -53,7 +53,7 @@ import type { OpenCodes, RunKeys } from "./opener.ts";
 import type { SetupRow } from "./check.ts";
 import { keepOf, MAX_KEEP, type BackupSchedule } from "./backups.ts";
 import { UnknownAgent, type AgentSignIns } from "./signin.ts";
-import type { AgentInstalls } from "./agent-install.ts";
+import { NotConfirmed, type AgentInstalls } from "./agent-install.ts";
 import { BadKey, type ApiKeys } from "./apikey.ts";
 import type { VoiceInstalls } from "./voice.ts";
 import { CannotUpdate, type Updates } from "./updates.ts";
@@ -341,10 +341,20 @@ export class Phone {
       const installs = this.o.installs;
       if (install && installs && (req.method === "GET" || req.method === "POST")) {
         try {
-          const answer = req.method === "GET" ? await installs.state(install[1]!) : await installs.start(install[1]!);
-          return reply(req.method === "POST" && answer.state === "installing" ? 202 : 200, answer);
+          if (req.method === "GET") return reply(200, await installs.state(install[1]!));
+          // The person's yes travels with the ask: `{ confirm: true, command }`, the exact line they were shown.
+          let yes: string | undefined;
+          try {
+            const body = JSON.parse((await readSmall(req, 4096)) ?? "") as { confirm?: unknown; command?: unknown };
+            if (body.confirm === true && typeof body.command === "string") yes = body.command;
+          } catch {
+            // No yes.
+          }
+          const answer = await installs.start(install[1]!, yes);
+          return reply(answer.state === "installing" ? 202 : 200, answer);
         } catch (error) {
           if (error instanceof UnknownAgent) return reply(404, { error: "not_found", message: error.message });
+          if (error instanceof NotConfirmed) return reply(400, { error: "not_confirmed", message: error.message });
           throw error;
         }
       }

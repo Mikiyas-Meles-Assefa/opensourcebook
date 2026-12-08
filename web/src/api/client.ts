@@ -663,8 +663,9 @@ export class ApiClient {
   agentInstall(id: string): Promise<AgentInstallState> {
     return this.request("GET", `/launcher/agents/${enc(id)}/install`);
   }
-  startAgentInstall(id: string): Promise<AgentInstallState> {
-    return this.request("POST", `/launcher/agents/${enc(id)}/install`);
+  /** `command` is the exact line the person was shown and said yes to; the launcher runs nothing without it. */
+  startAgentInstall(id: string, command: string): Promise<AgentInstallState> {
+    return this.request("POST", `/launcher/agents/${enc(id)}/install`, { json: { confirm: true, command } });
   }
 
   // An API key pasted into the app, kept by the launcher (cli/apikey.ts), through the proxy. Only this computer reaches it; the key is never sent back.
