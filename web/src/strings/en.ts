@@ -845,6 +845,8 @@ export const en = {
     account: "Account",
     signedIn: "Signed in on your computer. {label} answers with your own account; Open Sourcebook never holds its credentials.",
     signInBelow: "Sign in on your computer with the command below, then check again.",
+    accounts: "Accounts",
+    accountsLead: "Signing in is optional: each account you sign in to adds its models to {label}. Your browser opens to sign in.",
     keySaved: "Your key is saved on this computer.",
     pasteKey: "Paste an API key from a model provider, or try free models with no key.",
     models: "Models",

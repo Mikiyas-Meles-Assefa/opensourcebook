@@ -17,8 +17,24 @@ const POLL_MS = 2000;
  * before it, or an agent whose sign-in asks something in a terminal) it says the terminal command, as it always has.
  * Open Sourcebook never sees the login; it only asks how the sign-in is going, and calls `onSignedIn` when it is done.
  * A page that shows the command its own way passes it as `fallback`.
+ *
+ * `optional` is for an agent that is ready without signing in, where a sign-in only adds another account's models: its
+ * ways are led by `optional.lead` and put in `optional.around`, and there is nothing at all, not even the terminal line,
+ * when there are no ways to pick from or no button. How a sign-in ended before this was shown is not told again then.
  */
-export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: Provider; onSignedIn: () => void; fallback?: ReactNode; pollMs?: number }) {
+export function SignInStep({
+  p,
+  onSignedIn,
+  fallback,
+  optional,
+  pollMs = POLL_MS,
+}: {
+  p: Provider;
+  onSignedIn: () => void;
+  fallback?: ReactNode;
+  optional?: { lead: string; around: (body: ReactNode) => ReactNode };
+  pollMs?: number;
+}) {
   const client = useApi();
   const loaded = useLoad(() => client.agentSignIn(p.id), [client, p.id]);
   const [now, setNow] = useState<AgentSignInState>();
@@ -26,12 +42,18 @@ export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: P
   const state = now ?? loaded.data;
   const signedIn = useRef(onSignedIn);
   const told = useRef(false);
+  // Whether a sign-in was started, or seen waiting, while this was shown: an optional one only tells of those.
+  const [watched, setWatched] = useState(false);
   useEffect(() => {
     signedIn.current = onSignedIn;
   });
 
   // While the browser is waited for, ask how it is going until it ends.
   const waiting = state?.state === "waiting";
+  if (waiting && !watched) setWatched(true);
+  // An optional one says how a sign-in ended only for one it watched, so an old answer is not shown as new.
+  const tell = state?.state === "done" && (!optional || watched);
+  const failed = state?.state === "failed" && (!optional || watched);
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => {
@@ -40,11 +62,11 @@ export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: P
     return () => clearInterval(timer);
   }, [waiting, client, p.id, pollMs]);
   useEffect(() => {
-    if (state?.state === "done" && !told.current) {
+    if (tell && !told.current) {
       told.current = true;
       signedIn.current();
     }
-  }, [state?.state]);
+  }, [tell]);
 
   const terminal = fallback !== undefined ? (
     <>{fallback}</>
@@ -56,11 +78,14 @@ export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: P
     <>{t("signInStep.signInHere", { name: p.label })}</>
   );
   const none = isApiError(loaded.error) || state === undefined || state.state === "unsupported";
+  const choices = state?.choices && state.choices.length > 1 ? state.choices : undefined;
+  if (optional && (none || !choices)) return null;
   if (none) return terminal;
 
   async function start(choice?: string) {
     setProblem(undefined);
     told.current = false;
+    setWatched(true);
     try {
       setNow(await client.startAgentSignIn(p.id, choice));
     } catch (e) {
@@ -68,13 +93,12 @@ export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: P
     }
   }
 
-  const choices = state.choices && state.choices.length > 1 ? state.choices : undefined;
   const code = state.state === "waiting" ? state.code : undefined;
-  return (
+  const body = (
     <>
       {choices && !waiting ? (
         <span className="fr-signin-ways">
-          <span className="fr-signin-lead">{t(state.state === "failed" ? "signInStep.pickAgain" : "signInStep.pick", { name: p.label })}</span>
+          <span className="fr-signin-lead">{failed ? t("signInStep.pickAgain") : (optional?.lead ?? t("signInStep.pick", { name: p.label }))}</span>
           <span className="fr-signin fr-signin-choices">
             {choices.map((c) => (
               <OutlineButton key={c.id} onClick={() => void start(c.id)}>
@@ -113,12 +137,12 @@ export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: P
           </a>
         </span>
       )}
-      {state.state === "failed" && (
+      {failed && state.state === "failed" && (
         <span className="fr-signin-more" role="alert">
           {state.message}
         </span>
       )}
-      {state.state === "done" && (
+      {tell && (
         <span className="fr-signin-more" role="status">
           {t("signInStep.signedIn")}
         </span>
@@ -130,4 +154,5 @@ export function SignInStep({ p, onSignedIn, fallback, pollMs = POLL_MS }: { p: P
       )}
     </>
   );
+  return optional ? <>{optional.around(body)}</> : body;
 }
