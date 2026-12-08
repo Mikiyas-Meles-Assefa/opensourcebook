@@ -8,6 +8,16 @@ The lines are kept under the day they landed and are never reordered, because an
 
 - A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
 - A finished video that wasn't reviewed has "Review this video": a fresh viewer watches it, then its maker fixes what they found and anything you asked for. The video before the review stays beside the reviewed one, and you keep whichever you like.
+- In-app updates now download only from Open Sourcebook's own GitHub releases, and usage statistics send an agent, model or style only when it is a built-in one (anything else is sent as "other").
+- In a copied project's chats, plans and things made in the original show as a plain note and can no longer change the original.
+- A scene the agent draws with a lifted shadow, dashes, a clip or a tint is no longer refused.
+- "Use my script" no longer refuses a scene over curly or straight quotes, "…" or "...", spacing around dashes or unusual spaces, and a script too short for a video is turned down at once with how many words it needs.
+- A stopped video goes on with your script as it is now, and without it once Use my script is off. A stray `*` no longer shows up in a video's words or captions.
+- Asking for a review of a finished video keeps how it sounds: one made without sound stays silent, and one made in a voice that is no longer set up is not spoken again in another voice. Stopping a review takes you back to Review this video, and the reviewer you pick shows by name.
+- Installing an agent from the app runs only with your yes to the exact line shown, an install that takes too long is fully stopped, and the Install button can't start the same install twice.
+- `opensourcebook source add --use-anyway` adds a link whose page says it is gone or broken, and a link you already saved is no longer questioned when its page has since gone.
+- The model list no longer re-checks your agent on every ask after a failure, and signing out of Claude Code or Codex shows at once.
+- French setup counts its steps right.
 
 ## 2026-12-07
 
