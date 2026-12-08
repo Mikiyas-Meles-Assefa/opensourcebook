@@ -46,6 +46,14 @@ describe("installing an agent with its own install line", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Installed. Now sign in to it.");
   });
 
+  it("puts focus on the yes when it asks, and back on Install when the ask goes", async () => {
+    open(launcher([{ ...base, found: false, state: "idle" }]));
+    await userEvent.click(await screen.findByRole("button", { name: "Install Qwen Code" }));
+    expect(screen.getByRole("button", { name: "Yes, install" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Install Qwen Code" })).toHaveFocus();
+  });
+
   it("runs nothing when the person cancels", async () => {
     const engine = open(launcher([{ ...base, found: false, state: "idle" }]));
     await userEvent.click(await screen.findByRole("button", { name: "Install Qwen Code" }));
