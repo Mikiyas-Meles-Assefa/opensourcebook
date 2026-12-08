@@ -229,6 +229,20 @@ test("a ready provider whose sign-in ended before is not checked again, nor show
   }
 });
 
+test("the Accounts section shows an account already connected, offers adding another quietly, and the others' Sign in buttons", async () => {
+  const known = [{ ...ways[0]!, connected: [{ label: "Personal" }] }, { ...ways[1]!, connected: [] }, ways[2]!];
+  const { calls } = renderApp("/settings?provider=opencode", {
+    "GET /v1/providers": listed(opencode),
+    "GET /launcher/agents/:id/sign-in": { agent: "opencode", choices: known, state: "idle" },
+    "POST /launcher/agents/:id/sign-in": { agent: "opencode", choices: known, state: "waiting", since: "2026-11-28T10:00:00.000Z", choice: "opencode" },
+  });
+  const accounts = await within(await screen.findByRole("region", { name: "Providers" })).findByRole("region", { name: "Accounts" });
+  expect(await within(accounts).findByRole("listitem")).toHaveTextContent(/OpenCode account.*Connected.*Personal/);
+  expect(within(accounts).getAllByRole("button").map((b) => b.textContent)).toEqual(["Add another account", "Sign in with ChatGPT", "Sign in with GitHub Copilot"]);
+  await userEvent.click(within(accounts).getByRole("button", { name: "Add another account with OpenCode account" }));
+  expect(calls.filter((c) => c.method === "POST")).toMatchObject([{ path: "/launcher/agents/opencode/sign-in", body: { choice: "opencode" } }]);
+});
+
 test("a ready provider with one way to sign in, or none the launcher can start, shows no Accounts section", async () => {
   for (const answer of [{ agent: "opencode", state: "idle" }, { agent: "opencode", state: "unsupported" }, [404, { error: "not_found", message: "x" }]]) {
     const { unmount } = renderApp("/settings?provider=opencode", { "GET /v1/providers": listed(opencode), "GET /launcher/agents/:id/sign-in": answer });
