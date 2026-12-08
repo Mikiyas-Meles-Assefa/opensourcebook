@@ -88,7 +88,7 @@ export function InstallStep({ p, fallback, onInstalled, pollMs = POLL_MS }: { p:
             <OutlineButton onClick={() => setAsking(false)}>{t("installStep.cancel")}</OutlineButton>
           </span>
         </div>
-      ) : (
+      ) : state.state === "done" ? null : (
         <>
           <span className="fr-install">
             <button
@@ -118,6 +118,7 @@ export function InstallStep({ p, fallback, onInstalled, pollMs = POLL_MS }: { p:
           )}
         </>
       )}
+      {/* Once it is done only what came of it shows: the tick, or the warn that it is not seen yet. */}
       {state.state === "failed" && (
         <div className="notice error fr-install-more" role="alert">
           {state.message}
