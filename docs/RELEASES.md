@@ -6,9 +6,7 @@ A version is the `version` in the root `package.json`. Tag it as `v` and that nu
 
 ## Unreleased
 
-What lands on main after 0.3.1 goes here, one line each, and moves into the next version's notes (0.3.2) when it is tagged.
-
-- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. With Settings › What makes what › Check the cites of every answer on (off by default), each answer is checked before you see it and your agent gets one go at fixing what was flagged; it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
+Nothing yet. What lands on main after 0.3.1 goes here, one line each, and moves into the next version's notes when it is tagged.
 
 ## 0.3.1
 
@@ -44,6 +42,10 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 
 - A web page keeps its figures and pictures. Large PDFs, spreadsheets and uploads (up to 512 MB) are read further.
 - A link whose page is not found asks "Use it anyway?", a page with little readable text says so, a blocked page is no longer saved as if it were read, and a Reddit post that only gives its title suggests pasting the text.
+
+**Cites**
+
+- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. With Settings › What makes what › Check the cites of every answer on (off by default), each answer is checked before you see it and your agent gets one go at fixing what was flagged; it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
 
 **The app**
 
