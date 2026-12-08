@@ -430,7 +430,10 @@ class ScenesEngine implements OutputEngine<VideoSettings, ScenesBlueprint, Video
       // The reviewer as the item has it now, so a change made while it was stopped holds when it goes on; a review
       // asked for once the video was done keeps the reviewer it was asked with.
       const reviewer = ctx.reviewOf ? undefined : reviewOf(ctx.node.settings, (await workPickFor(ctx)).agent);
-      if (await this.call(() => this.client.resume(id, ctx.services.signal, { withoutSound, ...(reviewer ? { reviewer } : {}), ...(ctx.services.chosen === "approve-scenes" ? { approveScenes: true } : {}), changes: { title: ctx.node.title, brief: ctx.node.prompt, style: blueprint.style, targetSeconds: ctx.node.settings.minutes > 0 ? Math.round(ctx.node.settings.minutes * 60) : null, ...(ctx.node.settings.scenePlan !== undefined ? { scenePlan: ctx.node.settings.scenePlan } : {}) } }))) {
+      // The person's own script as the item has it now, sent on as the first time: only while Use my script is on.
+      const script = ownScriptOf(ctx.node.settings);
+      const changes = { title: ctx.node.title, brief: ctx.node.prompt, style: blueprint.style, targetSeconds: ctx.node.settings.minutes > 0 ? Math.round(ctx.node.settings.minutes * 60) : null, ...(ctx.node.settings.scenePlan !== undefined ? { scenePlan: ctx.node.settings.scenePlan } : {}), ...(script ? { script } : {}) };
+      if (await this.call(() => this.client.resume(id, ctx.services.signal, { withoutSound, ...(reviewer ? { reviewer } : {}), ...(ctx.services.chosen === "approve-scenes" ? { approveScenes: true } : {}), changes }))) {
         await ctx.services.checkpoint?.put(VIDEO_KEY, id);
         await ctx.services.checkpoint?.put("requestChanged", false);
         return id;
