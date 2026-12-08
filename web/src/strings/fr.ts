@@ -1600,6 +1600,25 @@ export const fr: Translation = {
     changed: "Ce qui a changé",
     pickAny: "Choisissez tout ce qui convient.",
     unknown: "Cette partie de la réponse ne peut pas encore être affichée ici.",
+    supportPartly: "N’appuie qu’en partie cette phrase",
+    supportNot: "N’appuie peut-être pas cette phrase",
+    supportUnjudged: "Votre agent n’a pas pu juger cette citation",
+  },
+  // Sous une réponse terminée du chat : demande à votre agent si chaque citation appuie la phrase où elle se trouve
+  checkCites: {
+    check: "Vérifier les citations",
+    about: "Votre agent relit chaque citation et son passage, dans un nouveau tour, et marque une citation qui n’appuie peut-être pas sa phrase. Cela prend un tour de temps et d’utilisation, et il peut se tromper.",
+    checking: "Vérification des citations…",
+    done: "Citations vérifiées par votre agent, qui peut se tromper.",
+    failed: "Votre agent n’a pas pu vérifier les citations.",
+    tryAgain: "Réessayer",
+  },
+  // Réglages › Qui fait quoi : l’interrupteur pour vérifier les citations de chaque réponse
+  citeCheckSetting: {
+    everyAnswer: "Vérifier les citations de chaque réponse",
+    on: "Après chaque réponse, votre agent vérifie si chaque citation appuie sa phrase. La réponse s’affiche d’abord ; les marques arrivent ensuite. Cela ajoute un tour de temps et d’utilisation.",
+    off: "Désactivé. Vous pouvez vérifier une réponse à la fois avec Vérifier les citations, sous elle.",
+    didntSave: "Ce n’a pas été enregistré. Réessayez.",
   },
 
   // ============================================================

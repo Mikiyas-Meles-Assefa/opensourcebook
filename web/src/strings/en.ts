@@ -1599,6 +1599,25 @@ export const en = {
     changed: "What changed",
     pickAny: "Pick any that fit.",
     unknown: "This part of the reply can't be shown here yet.",
+    supportPartly: "Only partly supports this sentence",
+    supportNot: "May not support this sentence",
+    supportUnjudged: "Your agent couldn't judge this cite",
+  },
+  // Under a finished chat answer: asks your agent whether each quote supports the sentence it sits on
+  checkCites: {
+    check: "Check the cites",
+    about: "Your agent reads each quote and its passage again, in a fresh turn, and marks a cite that may not support its sentence. It takes a turn of time and usage, and it can be wrong.",
+    checking: "Checking the cites…",
+    done: "Cites checked by your agent, which can be wrong.",
+    failed: "Your agent couldn't check the cites.",
+    tryAgain: "Try again",
+  },
+  // Settings › What makes what: the switch to check every answer's cites
+  citeCheckSetting: {
+    everyAnswer: "Check the cites of every answer",
+    on: "After each answer, your agent checks whether each quote supports its sentence. The answer shows first; the marks come after. It adds a turn of time and usage.",
+    off: "Off. You can check one answer at a time with Check the cites under it.",
+    didntSave: "That didn't save. Try again.",
   },
 
   // ============================================================

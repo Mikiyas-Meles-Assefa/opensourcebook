@@ -1601,6 +1601,25 @@ export const ptBR: Translation = {
     changed: "O que mudou",
     pickAny: "Escolha todas as que fizerem sentido.",
     unknown: "Esta parte da resposta ainda não pode ser exibida aqui.",
+    supportPartly: "Apoia esta frase só em parte",
+    supportNot: "Pode não apoiar esta frase",
+    supportUnjudged: "Seu agente não conseguiu avaliar esta citação",
+  },
+  // Abaixo de uma resposta pronta do chat: pergunta ao seu agente se cada citação apoia a frase em que está
+  checkCites: {
+    check: "Verificar as citações",
+    about: "Seu agente relê cada citação e seu trecho, em um novo turno, e marca uma citação que pode não apoiar a frase. Leva um turno de tempo e de uso, e ele pode errar.",
+    checking: "Verificando as citações…",
+    done: "Citações verificadas pelo seu agente, que pode errar.",
+    failed: "Seu agente não conseguiu verificar as citações.",
+    tryAgain: "Tentar de novo",
+  },
+  // Configurações › Quem faz o quê: o botão para verificar as citações de cada resposta
+  citeCheckSetting: {
+    everyAnswer: "Verificar as citações de cada resposta",
+    on: "Depois de cada resposta, seu agente verifica se cada citação apoia a frase. A resposta aparece primeiro; as marcas vêm depois. Isso adiciona um turno de tempo e de uso.",
+    off: "Desligado. Você pode verificar uma resposta por vez com Verificar as citações, abaixo dela.",
+    didntSave: "Não foi salvo. Tente de novo.",
   },
 
   // ============================================================
