@@ -300,12 +300,15 @@ export function MakersSettings() {
                     {!row.format ? (
                       <span className="mw-not">{t("makersSettings.notForChat")}</span>
                     ) : hasReviewer(row) ? (
-                      <button type="button" className="mw-cell" disabled={!canPick} aria-label={t("makersSettings.reviewedByCell", { name: rowName(row) })} onClick={() => setOpen({ kind: "reviewer", row })}>
+                      <button type="button" className={`mw-cell${review.kind === "off" ? " mw-add" : ""}`} disabled={!canPick} aria-label={t("makersSettings.reviewedByCell", { name: rowName(row) })} onClick={() => setOpen({ kind: "reviewer", row })}>
                         {review.kind === "off" ? (
-                          <span className="mw-two muted">
-                            <b>{t("makersSettings.none")}</b>
-                            <span>{t("makersSettings.addOne")}</span>
-                          </span>
+                          <>
+                            <Icon name="eye" />
+                            <span className="mw-two muted">
+                              <b>{t("makersSettings.none")}</b>
+                              <span>{t("makersSettings.addOne")}</span>
+                            </span>
+                          </>
                         ) : (
                           <Who pick={review.pick} turnKind={turnKindOf(row.format, "reviewer")} />
                         )}
