@@ -2326,6 +2326,36 @@ describe("checking that a reply's quotes support their sentences", () => {
     expect(within(screen.getByRole("list", { name: /did/i })).getByText("Checking the cites")).toBeInTheDocument();
   });
 
+  test("with the check before the answer, the reply is never drawn and then taken away: steps only while it is checked, then the answer once", async () => {
+    const step = (tool: string, label: string, state: string) => ({ tool, label, state, startedAt: now, ...(state === "running" ? {} : { endedAt: now }) });
+    const searched = step("search_passages", "Searching your sources", "done");
+    const stages = [
+      answer({ state: "running", pieces: [], cites: [], text: "", steps: [searched, step("reply", "Writing the reply", "running")] }),
+      // Even words the engine passes on while the check runs are not drawn.
+      answer({ state: "running", steps: [searched, step("reply", "Writing the reply", "running"), step("check_cites", "Checking the cites", "running")] }),
+      answer({ citeCheck: { state: "done", startedAt: now, endedAt: now }, steps: [searched, step("reply", "Writing the reply", "done"), step("check_cites", "Checking the cites", "done")] }),
+    ];
+    let stage = 0;
+    let seen = false;
+    let vanished = false;
+    const observer = new MutationObserver(() => {
+      const there = document.body.textContent?.includes("Every limit exists.") ?? false;
+      if (seen && !there) vanished = true;
+      seen ||= there;
+    });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    renderApp("/projects/p1", chatRoutes(() => stages[stage]));
+    expect(await screen.findByText("Writing the reply…")).toBeInTheDocument();
+    expect(screen.queryByText("Every limit exists.")).not.toBeInTheDocument();
+    stage = 1;
+    expect(await screen.findByText("Checking the cites…", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText("Every limit exists.")).not.toBeInTheDocument();
+    stage = 2;
+    expect(await screen.findByText("Every limit exists.", {}, { timeout: 3000 })).toBeInTheDocument();
+    observer.disconnect();
+    expect(vanished).toBe(false);
+  });
+
   test("Check the cites shows that it is running, then the marks once the check ends", async () => {
     let shown: Record<string, unknown> = answer();
     const { calls } = renderApp(

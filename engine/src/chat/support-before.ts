@@ -41,9 +41,9 @@ interface Judged {
  */
 export async function supportBeforeShown(turn: ToolTurn, reply: { pieces: readonly unknown[]; cites?: readonly Cite[] }, passages: readonly Passage[], now: () => number = Date.now): Promise<BeforeShown> {
   const { deps } = turn;
-  if (!deps.work || !reply.cites?.length || !(await checksEveryAnswer(deps.repos, turn.turn.ownerId))) return { kind: "as-is" };
+  if (!reply.cites?.length || !(await checksBeforeShown(turn))) return { kind: "as-is" };
   const items = judgedItems(reply, passages);
-  if (items.length === 0) return { kind: "as-is" };
+  if (items.length === 0 || !deps.work) return { kind: "as-is" };
   const startedAt = new Date(now()).toISOString();
   const earlier = sentBack(turn);
   if (earlier) {
@@ -79,6 +79,11 @@ export async function supportBeforeShown(turn: ToolTurn, reply: { pieces: readon
     text: `Nothing of this call was shown. Another reader of each cited passage thinks these cites may not support what they sit on:\n${lines.join("\n")}\nThat is another reader's opinion, and it may be wrong. Read each passage again. If it does support the sentence, keep the sentence and its cite exactly as they are: never weaken or drop a correct claim to clear a flag; a flag you keep stays marked for the person. If it does not, say only what the passage says, cite a passage that does say it, or move it into a background block (not from the sources, no cites). Then call reply again with the whole reply. It is not checked again.`,
     note: { group: "reply", fixed: "support", verdicts: [...verdicts] as unknown as JsonValue, weak: weak.map((item) => item.key) },
   };
+}
+
+/** Whether a reply of this turn is checked before it is shown: the setting is on and there is an agent to check with. */
+export async function checksBeforeShown(turn: Pick<ToolTurn, "deps" | "turn">): Promise<boolean> {
+  return Boolean(turn.deps.work) && (await checksEveryAnswer(turn.deps.repos, turn.turn.ownerId));
 }
 
 /** Whether a reply call of this turn was already sent back for its cites' support: its verdicts and the weak ones. */

@@ -4,7 +4,7 @@
  * sight of the chat, its verdicts land on the cites, an unreadable verdict is `unjudged`, a failed turn leaves the
  * reply as it was and says so, and with the setting off no turn is started after a reply.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { WorkEnd, WorkSpec } from "../src/chat/agent/work";
 import { CHECKER_SYSTEM_PROMPT, checkerPrompt, citedSentences, neighbours, readVerdicts } from "../src/chat/cite-support";
 import { createDefaultSkills } from "../src/chat/default-skills";
@@ -50,7 +50,7 @@ async function setup(work = fakeWork(async () => ({ outcome: "done", text: "" })
     const response = await handleRequest(authed(path, { method, ...(body === undefined ? {} : { body }) }), engine.deps, engine.ctx);
     return { status: response.status, body: await bodyOf(response) };
   };
-  const back = async (turn: Started, what: "tools" | "finish", body: unknown) => {
+  const back = async (turn: Started, what: "tools" | "draft" | "finish", body: unknown) => {
     const response = await handleRequest(
       new Request(`${turn.callback.url}/${what}`, { method: "POST", headers: { authorization: `Bearer ${turn.callback.token}`, "content-type": "application/json" }, body: JSON.stringify(body) }),
       engine.deps,
@@ -235,6 +235,27 @@ describe("with the setting on, the cites are checked before the reply is shown",
     ]);
   });
 
+  it("never shows the reply while it is written or checked: it appears once, after the check", async () => {
+    let release: () => void = () => undefined;
+    const t = await on(() => new Promise((resolve) => (release = () => resolve({ outcome: "done", text: JSON.stringify({ verdicts: [{ item: 1, verdict: "supports" }, { item: 2, verdict: "supports" }, { item: 3, verdict: "supports" }] }) }))));
+    const { turn, limits, series } = await t.begin();
+    const written = JSON.stringify({ blocks: t.blocks(limits, series) }).slice(0, 160);
+    expect((await t.back(turn, "draft", { tool: "reply", input: written, calls: 2 })).status).toBe(200);
+    const drafting = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1);
+    expect(drafting.state).toBe("running");
+    expect(drafting.pieces).toEqual([]);
+    const sending = t.send(turn, t.blocks(limits, series));
+    // While the check runs: the steps only, ending with the check.
+    await vi.waitFor(() => expect(t.work.specs).toHaveLength(1));
+    const checking = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1);
+    expect(checking.pieces).toEqual([]);
+    expect(checking.steps.at(-1)).toMatchObject({ tool: "check_cites", state: "running" });
+    release();
+    expect((await sending).body.isError).toBe(false);
+    const shown = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1);
+    expect(shown.pieces).toHaveLength(2);
+  });
+
   it("never sends back twice: a reply sent again unchanged is shown with its marks", async () => {
     const t = await on(async () => ({ outcome: "done", text: VERDICTS }));
     const { turn, limits, series } = await t.begin();
@@ -286,6 +307,16 @@ describe("the checker's verdicts and what it reads", () => {
     const prompt = checkerPrompt([{ sentence: "S", quote: "Q", passage: "two", before: "one", after: "three" }]);
     expect(prompt).toContain("Passage:\ntwo\nSurrounding text, just before the passage (context only):\none\nSurrounding text, just after the passage (context only):\nthree");
     expect(CHECKER_SYSTEM_PROMPT).toContain('When you are unsure, answer "supports"');
+  });
+
+  it("tells the checker that what the sources leave out, and framing words, are not claims to check", () => {
+    // From a real wrong flag: the cited part was supported, the flag was about what the sources lack.
+    const sentence = "The sources do not explain how a lunar eclipse happens in any detail. They say only that the Earth's shadow reaches the Moon in lunar eclipses at full moon.";
+    const prompt = checkerPrompt([{ sentence, quote: "the Earth's shadow reaches the Moon", passage: "In lunar eclipses at full moon, the Earth's shadow reaches the Moon." }]);
+    expect(prompt).toContain(`Sentence: ${sentence}`);
+    expect(CHECKER_SYSTEM_PROMPT).toContain("A statement about what the sources do not cover, do not say, or only touch on is not a claim to check against the passage");
+    expect(CHECKER_SYSTEM_PROMPT).toContain('"according to your notes"');
+    expect(CHECKER_SYSTEM_PROMPT).toContain('A sentence like "The sources do not explain X in detail; they say only that Y" is "supports" when the passage says Y.');
   });
 });
 
