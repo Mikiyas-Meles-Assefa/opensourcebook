@@ -8,7 +8,8 @@
  *   409 { error: "page_not_found" | "page_server_error", message, pageStatus }
  *       the link's server answered 404/410 or 5xx; nothing was saved. The
  *       message is the question to ask; adding again with `useAnyway: true`
- *       saves it as any other link. Only the status code decides.
+ *       saves it as any other link. Only the status code decides. A link
+ *       already saved in that place is not asked about.
  *
  * `extraction.littleText` is true when only a little text could be read from
  * a link (a page built by scripts, most often), so the adder can say so.
@@ -36,6 +37,8 @@ import type { ListedSource, Source, SourceExtraction } from "../studio/repositor
 import type { SourceEnvelope, SourceKind } from "../types/source";
 import type { EngineDeps } from "../wiring";
 import { LITTLE_TEXT } from "../extract/web";
+import { normalizeURL } from "../extract/html";
+import { addressOf } from "../extract/readers";
 import { NEEDS_A_BROWSER } from "../extract/ladders/web";
 import { REDDIT_TITLE_ONLY } from "../extract/ladders/social";
 import { FieldError, clearableText, readFields } from "./fields";
@@ -59,7 +62,8 @@ export async function createSource(request: Request, deps: EngineDeps): Promise<
   }
 
   try {
-    if (body.useAnyway !== true) {
+    // A link already saved in that place is never asked about: the add answers with the one already there.
+    if (body.useAnyway !== true && !(await alreadySaved(deps, auth.ownerId, projectId, optionalString(body, "url")))) {
       const warning = await deps.sources.pageWarning({ ownerId: auth.ownerId, ...(optionalString(body, "url") ? { url: optionalString(body, "url") } : {}), ...(optionalString(body, "uploadId") ? { uploadId: optionalString(body, "uploadId") } : {}) });
       if (warning) return json({ error: warning.code, message: warning.message, pageStatus: warning.status }, 409);
     }
@@ -90,6 +94,16 @@ export async function createSource(request: Request, deps: EngineDeps): Promise<
     if (error instanceof SourceInputError) return errorResponse(error.code, error.message, error.status);
     throw error;
   }
+}
+
+/** Whether this link is saved already, not removed, in the place it is added to (a project, or the Inbox). */
+async function alreadySaved(deps: EngineDeps, ownerId: string, projectId: string | undefined, raw: string | undefined): Promise<boolean> {
+  const typed = raw?.trim();
+  if (!typed) return false;
+  const url = normalizeURL(addressOf(typed) ?? typed);
+  if (!url) return false;
+  const here = projectId ? await deps.repos.sources.listByProject(projectId) : await deps.repos.sources.listInbox(ownerId);
+  return here.some((source) => source.url === url && !source.removedAt);
 }
 
 export async function getSource(request: Request, id: string, deps: EngineDeps): Promise<Response> {

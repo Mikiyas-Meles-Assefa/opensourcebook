@@ -16,7 +16,7 @@ import { FakeExtractor, authed, bodyOf, createTestEngine } from "./support/engin
 /** A stand-in extractor whose links answer with the given statuses (200 when not listed). */
 class StatusExtractor extends FakeExtractor {
   readonly asked: string[] = [];
-  constructor(private readonly statuses: Record<string, number>, byURL: Record<string, Partial<SourceEnvelope>> = {}) {
+  constructor(readonly statuses: Record<string, number>, byURL: Record<string, Partial<SourceEnvelope>> = {}) {
     super(byURL);
   }
   async pageStatus(url: string): Promise<number | undefined> {
@@ -93,6 +93,19 @@ describe("POST /v1/sources with a link", () => {
     expect((await bodyOf(response)).source).toMatchObject({ url: "https://example.com/gone", origin: "link" });
     expect(extractor.asked).toEqual([]);
     expect(extractor.calls).toHaveLength(1);
+  });
+
+  it("asks nothing about a link already saved in that place, and answers with the one there", async () => {
+    const extractor = new StatusExtractor({ "https://example.com/was-fine": 200 });
+    const engine = createTestEngine({ extractor });
+    const first = await bodyOf(await handleRequest(add({ url: "https://example.com/was-fine" }), engine.deps));
+    // The page has gone since it was saved.
+    extractor.statuses["https://example.com/was-fine"] = 404;
+    extractor.asked.length = 0;
+    const again = await handleRequest(add({ url: "https://example.com/was-fine" }), engine.deps);
+    expect(again.status).toBe(200);
+    expect((await bodyOf(again)).source.id).toBe(first.source.id);
+    expect(extractor.asked).toEqual([]);
   });
 
   it("asks nothing of pasted text", async () => {
