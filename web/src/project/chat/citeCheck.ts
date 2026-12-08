@@ -1,4 +1,4 @@
-import type { Cite, Message } from "../../api/types";
+import type { CiteSupport, Message } from "../../api/types";
 import { t } from "../../strings";
 
 /** A check still marked running this long after it began has died with the engine; it can be started again. */
@@ -18,10 +18,11 @@ export function canCheckCites(message: Message): boolean {
 }
 
 /**
- * What a checked cite says beyond its number (chat/cite-support.ts in the engine): nothing when its passage supports
+ * What a checked cite says beyond its number, in the chat and in made things (chat/cite-support.ts and
+ * engines/cite-support.ts in the engine): nothing when its passage supports
  * the sentence; a small mark when it only partly does or may not; a note when it could not be judged.
  */
-export function supportOf(cite: Cite): { mark?: string; words: string; verdict: "partly" | "not" | "unjudged" } | undefined {
+export function supportOf(cite: { support?: CiteSupport | undefined }): { mark?: string; words: string; verdict: "partly" | "not" | "unjudged" } | undefined {
   const verdict = cite.support?.verdict;
   if (verdict === "partly") return { mark: "~", words: t("pieceViews.supportPartly"), verdict };
   if (verdict === "not") return { mark: "!", words: t("pieceViews.supportNot"), verdict };

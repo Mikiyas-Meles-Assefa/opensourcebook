@@ -1600,8 +1600,8 @@ export const fr: Translation = {
     changed: "Ce qui a changé",
     pickAny: "Choisissez tout ce qui convient.",
     unknown: "Cette partie de la réponse ne peut pas encore être affichée ici.",
-    supportPartly: "N’appuie qu’en partie cette phrase",
-    supportNot: "N’appuie peut-être pas cette phrase",
+    supportPartly: "N’appuie qu’en partie ce pour quoi elle est citée",
+    supportNot: "N’appuie peut-être pas ce pour quoi elle est citée",
     supportUnjudged: "Votre agent n’a pas pu juger cette citation",
   },
   // Sous une réponse terminée du chat : demande à votre agent si chaque citation appuie la phrase où elle se trouve
@@ -1615,9 +1615,9 @@ export const fr: Translation = {
   },
   // Réglages › Qui fait quoi : l’interrupteur pour vérifier les citations de chaque réponse
   citeCheckSetting: {
-    everyAnswer: "Vérifier les citations de chaque réponse",
-    on: "Après chaque réponse, votre agent vérifie si chaque citation appuie sa phrase. La réponse s’affiche d’abord ; les marques arrivent ensuite. Cela ajoute un tour de temps et d’utilisation.",
-    off: "Désactivé. Vous pouvez vérifier une réponse à la fois avec Vérifier les citations, sous elle.",
+    everyAnswer: "Vérifier que les citations appuient ce qu’elles disent",
+    on: "Après chaque réponse du chat, et à la fin de la création de cartes, d’un quiz, d’un guide ou d’un audio, votre agent vérifie si chaque citation appuie ce pour quoi elle est citée. Une réponse s’affiche d’abord et ses marques arrivent ensuite ; un créateur a une occasion de corriger ce qui a été marqué. Cela ajoute un tour de temps et d’utilisation.",
+    off: "Désactivé. Vous pouvez toujours vérifier une réponse du chat à la fois avec Vérifier les citations, sous elle.",
     didntSave: "Ce n’a pas été enregistré. Réessayez.",
   },
 
