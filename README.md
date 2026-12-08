@@ -150,11 +150,12 @@ Measured on one real video each, per 1 minute of finished video, with the review
 | OpenCode | DeepSeek V4.1 Flash, default | 12.6 | $0.21 |
 | Cursor | Grok 4.7, medium | 10.4 | $2.21 |
 
-- Fastest: Claude Code with Sonnet 5.5 at medium. Cheapest: DeepSeek V4.1 Flash on OpenCode, but slow.
+- Fastest on this version: Claude Code with Sonnet 5.5 at medium. Codex's 2.6 is from the previous version.
+- Cheapest on this version: DeepSeek V4.1 Flash on OpenCode's Go plan, but slow.
 - Start at low or medium effort: the highest effort took about 2 to 4 times as long, and cost more. Grok 4.7 at high did not finish in 60 minutes.
 - These numbers are the app's default: the reviewer is off for a new video. Turning it on takes longer and costs more; how much is not measured yet.
 
-Every row, two charts, the videos side by side and how it was measured: [Compare models](docs/guide/time-and-cost.md).
+Every row, two charts, the same topic at each effort and how it was measured: [Compare models](docs/guide/time-and-cost.md).
 
 ## What leaves your computer
 
