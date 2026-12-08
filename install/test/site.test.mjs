@@ -112,6 +112,8 @@ test('the Organization data names the project, its code and how to reach it', ()
   assert.ok(data.sameAs.includes('https://github.com/Mikiyas-Meles-Assefa/opensourcebook'));
   assert.equal(data.contactPoint['@type'], 'ContactPoint');
   assert.equal(data.contactPoint.url, 'https://opensourcebook.app/contact');
+  assert.equal(data.email, 'hello@opensourcebook.app');
+  assert.equal(data.contactPoint.email, 'hello@opensourcebook.app');
   assert.ok(data.contactPoint.contactType);
 });
 

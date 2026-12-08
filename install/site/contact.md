@@ -8,6 +8,10 @@ Open Sourcebook is maintained in the open on GitHub, so that is where to reach t
 
 Before opening a new one, [search the open issues](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/issues): someone may have asked already.
 
+## Email
+
+For anything that is not a bug or a change, write to [hello@opensourcebook.app](mailto:hello@opensourcebook.app). Bugs and ideas are answered faster as issues, where others can see them too.
+
 ## A security problem
 
 Please do not post it in a public issue. Use GitHub's private vulnerability reporting: on the repository, open the **Security** tab and choose **Report a vulnerability**. [SECURITY.md](https://github.com/Mikiyas-Meles-Assefa/opensourcebook/blob/main/SECURITY.md) says what to include and what happens next.
