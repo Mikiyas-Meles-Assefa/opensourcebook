@@ -2602,7 +2602,8 @@ export const en = {
   usageStats: {
     step: "Statistics",
     title: "Share usage statistics?",
-    body: "Only counts: how many videos you make, which agent you use, and whether they fail. Never your files, your text or your prompts. Nothing is used for training.",
+    body: "Only numbers about the videos you make: how many, how they were made, and whether they worked. Never your files, your text or your prompts. Nothing is used for training.",
+    whatIsSent: "See exactly what is sent",
     share: "Share",
     noThanks: "No thanks",
     back: "Back",

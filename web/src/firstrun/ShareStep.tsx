@@ -1,4 +1,5 @@
 import { OutlineButton } from "../design/Buttons";
+import { WhatIsSent } from "../usage/UsageCard";
 import { UsageButtons } from "../usage/UsageQuestion";
 import { t } from "../strings";
 
@@ -13,6 +14,7 @@ export function ShareStep({ onBack, onNext }: { onBack: () => void; onNext: () =
         <div className="fr-head">
           <h1 id="fr-h">{t("usageStats.title")}</h1>
           <p>{t("usageStats.body")}</p>
+          <WhatIsSent />
         </div>
         <div className="fr-body">
           <UsageButtons onAnswered={onNext} />

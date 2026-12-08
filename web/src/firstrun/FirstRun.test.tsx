@@ -250,7 +250,8 @@ describe("step 3: share usage statistics", () => {
   it("says exactly what is shared, with Share and No thanks side by side and neither chosen", async () => {
     renderApp("/welcome/share", engineWith(asked));
     expect(await screen.findByRole("heading", { name: "Share usage statistics?" })).toBeInTheDocument();
-    expect(screen.getByText("Only counts: how many videos you make, which agent you use, and whether they fail. Never your files, your text or your prompts. Nothing is used for training.")).toBeInTheDocument();
+    expect(screen.getByText("Only numbers about the videos you make: how many, how they were made, and whether they worked. Never your files, your text or your prompts. Nothing is used for training.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See exactly what is sent" })).toHaveAttribute("href", expect.stringContaining("/docs/privacy#"));
     const share = screen.getByRole("button", { name: "Share" });
     const no = screen.getByRole("button", { name: "No thanks" });
     // No default: the two look alike, neither is focused, pressed or primary, and there is no Next to go on without one.
