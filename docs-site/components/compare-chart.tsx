@@ -32,7 +32,7 @@ function details(r: Run) {
     `$${r.perVideoMinute.apiCostUsd.toFixed(2)} API equivalent per minute of video`,
     `Video ${length(r.videoSeconds)} long, made in ${r.makingMinutes.toFixed(1)} minutes, $${r.apiCostUsd.toFixed(2)} in all`,
     `${r.topic}, ${r.style} style, ${r.date}`,
-    r.video ? 'Click to watch' : 'Video link to add',
+    ...(r.video ? ['Click to watch'] : []),
   ].join('\n');
 }
 
