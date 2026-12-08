@@ -7,6 +7,7 @@ The lines are kept under the day they landed and are never reordered, because an
 ## 2026-12-08
 
 - Under a chat answer, "Check the cites" asks your agent, in a fresh turn, whether each quote supports the sentence it sits on, and marks the ones that may not with a reason. With Settings › What makes what › Check the cites of every answer on (off by default), each answer is checked before you see it, and your agent gets one go at fixing a flagged cite. Answers take longer.
+- With no default for the chat set in Settings, a new chat starts on the agent, model and effort you last picked in a chat, and remembers it after a restart. A default you set still wins.
 - The sounds a video can use are new and free for any use, commercial use included.
 - A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
 - A finished video that wasn't reviewed has "Review this video": a fresh viewer watches it, then its maker fixes what they found and anything you asked for. The video before the review stays beside the reviewed one, and you keep whichever you like.
