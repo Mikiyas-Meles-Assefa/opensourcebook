@@ -35,7 +35,7 @@ The agent is told which cites failed and why, and gets the chance to fix them: c
 
 ## Does the quote support the sentence?
 
-A real quote can sit next to a sentence it does not back up. For chat answers there is a second check for that, and it is yours to ask for.
+A real quote can sit next to a sentence it does not back up. There is a second check for that, in chat answers and in flashcards, quizzes, guides and audio. It is off unless you ask for it.
 
 Under a finished answer, press **Check the cites**. Open Sourcebook starts a fresh turn of your own agent. That turn has no tools and does not see your chat. It gets only a list: each cited sentence, the words it quotes, and the whole passage they come from. For each one your agent says whether the passage backs up the sentence, with a one-line reason.
 
@@ -48,13 +48,23 @@ Under a finished answer, press **Check the cites**. Open Sourcebook starts a fre
 
 Nothing in the answer is deleted or rewritten. The answer shows first; the marks arrive when the check is done. If your agent's turn fails, the answer says so and you can try again.
 
-To check every answer this way, turn on **Check the cites of every answer** in Settings › What makes what. It is off by default.
+To check every answer this way, turn on **Check that cites support what they say** in Settings › What makes what. It is off by default.
+
+The same switch checks what your agent makes:
+
+| Where | What happens with the switch on |
+|---|---|
+| Chat | Every answer is checked after it is shown, as with **Check the cites**. |
+| Flashcards, quiz, guide, audio | When the item is checked as a whole at the end, the same fresh turn judges each cite that quotes words. A cite judged partly or may not is told to the maker, with the reason, in the one round it already gets to fix things. It can change the wording, cite a passage that does say it, or make the line its own words without the cite. It is never refused for this, and gets no extra round. What is still marked afterwards shows on the cite the same way as in the chat. A cite the maker changed in that round is not judged again, so it has no mark. |
+| Video | Not checked this way yet. |
+
+If your agent's checking turn fails, the item is made as it would be with the switch off, and nothing is marked.
 
 Keep in mind:
 
 - **It is your agent's judgement, and it can be wrong.** It reads the passage the way it reads anything; a mark is a reason to look, not a ruling.
 - **It costs a turn.** Each check is one more turn of your agent: it takes time and uses your plan or key, like any reply.
-- **Only chat answers, and only cites that quote words.** Flashcards, quizzes, guides, audio and videos do not get this check yet.
+- **Only cites that quote words, and not in videos.** A cite with no quote has nothing to judge, and videos do not get this check yet.
 
 ## What is not checked
 
