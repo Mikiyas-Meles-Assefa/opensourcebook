@@ -35,9 +35,14 @@ The agent is told which cites failed and why, and gets the chance to fix them: c
 
 ## Does the quote support the sentence?
 
-A real quote can sit next to a sentence it does not back up. For chat answers there is a second check for that, and it is yours to ask for.
+A real quote can sit next to a sentence it does not back up. For chat answers there is a second check for that, and it is yours to ask for, in one of two ways:
 
-Under a finished answer, press **Check the cites**. Open Sourcebook starts a fresh turn of your own agent. That turn has no tools and does not see your chat. It gets only a list: each cited sentence, the words it quotes, and the whole passage they come from. For each one your agent says whether the passage backs up the sentence, with a one-line reason.
+- **After an answer, when you ask.** Under a finished answer, press **Check the cites**. The answer stays as it is and the marks arrive when the check is done.
+- **Before every answer.** Turn on **Check the cites of every answer** in Settings › What makes what. It is off by default. Your agent's answer is checked before you see it, and your agent gets one go at fixing what was flagged. Answers take longer.
+
+Either way, Open Sourcebook starts a fresh turn of your own agent. That turn has no tools and does not see your chat. It gets only a list: each cited sentence, the words it quotes, the whole passage they come from, and the text just before and after that passage, for context. For each one your agent says whether the passage backs up the sentence, with a one-line reason.
+
+It is told to flag only what it is sure of. It flags a cite as partly supporting the sentence only when a specific part of the sentence is not in the passage, or a condition the passage makes was left out. It flags a cite as not supporting the sentence only when the passage clearly does not say it, or says the opposite. A paraphrase, a summary, a unit conversion or simple arithmetic from the passage counts as supported. When it is unsure, or gives no concrete reason, the cite counts as supported.
 
 | What your agent said | What you see on the cite |
 |---|---|
@@ -46,14 +51,14 @@ Under a finished answer, press **Check the cites**. Open Sourcebook starts a fre
 | May not support | A small **!** on the number, with the reason |
 | No verdict it could read | The cite says your agent couldn't judge it |
 
-Nothing in the answer is deleted or rewritten. The answer shows first; the marks arrive when the check is done. If your agent's turn fails, the answer says so and you can try again.
+**When you press Check the cites**, nothing in the answer is deleted or rewritten. If your agent's checking turn fails, the answer says so and you can try again.
 
-To check every answer this way, turn on **Check the cites of every answer** in Settings › What makes what. It is off by default.
+**With the switch on**, the check is one more step while your agent writes ("Checking the cites"). A flagged cite goes back to the agent once, with the reason, the same way a quote that is not word for word does. It is told the flag is another reader's opinion: if the passage does say it, it keeps the sentence and the cite as they are, and never weakens or drops a correct claim to clear a flag. Otherwise it can say only what the passage says, cite a passage that does say it, or move the line into the part marked not from your sources. It is not judged again after that: a cite it left as it was keeps its mark, and one it changed has none. If it fixed any, the answer says so in one quiet line, such as "2 cites were fixed after checking." If the checking turn fails, times out or is stopped, you get the answer exactly as you would with the switch off, with a note that the check failed and Try again. An answer your agent writes in several parts is checked after it is done instead.
 
 Keep in mind:
 
 - **It is your agent's judgement, and it can be wrong.** It reads the passage the way it reads anything; a mark is a reason to look, not a ruling.
-- **It costs a turn.** Each check is one more turn of your agent: it takes time and uses your plan or key, like any reply.
+- **It costs a turn.** Each check is one more turn of your agent: it takes time and uses your plan or key, like any reply. With the switch on, a flagged answer also takes one more turn of the agent that wrote it.
 - **Only chat answers, and only cites that quote words.** Flashcards, quizzes, guides, audio and videos do not get this check yet.
 
 ## What is not checked
