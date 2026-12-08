@@ -76,18 +76,28 @@ test('gitIgnored marks ignored local paths without hiding tracked docs', async (
   assert.equal(ignored.has('docs/USING.md'), false);
 });
 
-test('the comparison page draws its charts from its data file, and its table shows the same numbers', async () => {
+test('the comparison page draws its charts from its data file, and its GitHub table shows the same numbers', async () => {
   const from = 'docs/guide/time-and-cost.md';
   const markdown = await readFile(join(root, from), 'utf8');
   const data = JSON.parse(await readFile(join(root, 'docs', 'guide', 'compare-models.json'), 'utf8'));
   const { markdown: mdx, charts } = await withCharts(markdown, from);
-  assert.equal(charts, 2);
+  assert.equal(charts, 1);
   assert.doesNotMatch(mdx, /<!--/);
-  assert.match(mdx, /<CompareChart metric="time" runs=\{\[/);
-  for (const r of data.runs.filter((run) => run.status === 'done')) {
+  assert.doesNotMatch(mdx, /\| Agent \| Model \| Effort \|/, 'on the site the charts stand in for the table');
+  const runs = JSON.parse(mdx.match(/<CompareCharts runs=\{(\[[\s\S]*?\])\} \/>/)[1]);
+  const done = data.runs.filter((run) => run.status === 'done');
+  assert.deepEqual(runs.map((r) => r.id), done.map((r) => r.id));
+  for (const r of done) {
     const row = `| ${r.model} | ${r.effort} | ${r.perVideoMinute.makingMinutes.toFixed(1)} | $${r.perVideoMinute.apiCostUsd.toFixed(2)} |`;
     assert.ok(markdown.includes(row), `${r.id}: the table has ${row}`);
+    const drawn = runs.find((x) => x.id === r.id);
+    assert.deepEqual(drawn.perVideoMinute.makingMinutes, r.perVideoMinute.makingMinutes);
+    assert.deepEqual(drawn.perVideoMinute.apiCostUsd, r.perVideoMinute.apiCostUsd);
+    assert.equal(drawn.tokensM, (r.tokens.fresh + r.tokens.output + r.tokens.cacheRead + (r.tokens.cacheWrite ?? 0)) / 1e6);
   }
+  const haiku = runs.find((r) => r.id === 'claude-code-haiku-5.5-low');
+  assert.equal(haiku.tokensM.toFixed(2), '5.05');
+  assert.equal(haiku.perVideoMinute.tokensM.toFixed(1), '3.1');
   const { built } = await buildPages();
   assert.ok(built.find((b) => b.page.from === from).file.endsWith('.mdx'));
 });

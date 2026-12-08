@@ -109,24 +109,35 @@ export function writtenStylesBlock(markdown) {
   return markdown.slice(start, end + STYLES_END.length);
 }
 
-// A chart: <!-- chart: time, compare-models.json --> in a page, the data file beside it. On GitHub the comment shows
-// nothing and the page's table stands in; on the site it becomes a CompareChart (components/compare-chart.tsx) with the
-// file's finished runs, and the page is written as MDX for it.
-const CHART = /<!-- chart: (time|cost), ([\w.-]+\.json) -->/g;
+// The charts: <!-- charts: compare-models.json --> in a page, the data file beside it. On GitHub the comment shows
+// nothing and the table between <!-- table: on GitHub --> and <!-- /table --> stands in; on the site the comment
+// becomes CompareCharts (components/compare-chart.tsx) with the file's finished runs, the table is left out because
+// the charts show the same numbers, and the page is written as MDX for it.
+const CHARTS = /<!-- charts: ([\w.-]+\.json) -->/g;
+const GITHUB_TABLE = /<!-- table: on GitHub -->[\s\S]*?<!-- \/table -->\n?/g;
 
-/** Puts each chart's runs in place of its comment: { markdown, charts } (charts: how many). */
+/** A run's tokens, every kind the agent logged, in millions: fresh input, output, cache reads and cache writes. */
+export function tokensInMillions(run) {
+  const t = run.tokens ?? {};
+  return ((t.fresh ?? 0) + (t.output ?? 0) + (t.cacheRead ?? 0) + (t.cacheWrite ?? 0)) / 1e6;
+}
+
+/** Puts the charts' runs in place of their comment: { markdown, charts } (charts: how many). */
 export async function withCharts(markdown, from) {
-  const found = [...markdown.matchAll(CHART)];
+  const found = [...markdown.matchAll(CHARTS)];
   if (!found.length) return { markdown, charts: 0 };
-  let result = markdown;
-  for (const [comment, metric, file] of found) {
+  let result = markdown.replace(GITHUB_TABLE, '');
+  for (const [comment, file] of found) {
     const data = JSON.parse(await readFile(join(root, posix.dirname(from), file), 'utf8'));
-    const runs = data.runs.filter((r) => r.status === 'done').map((r) => ({
-      id: r.id, agent: r.agent, model: r.model, effort: r.effort, version: r.version, date: r.date, topic: r.topic,
-      style: r.style, videoSeconds: r.videoSeconds, makingMinutes: r.makingMinutes, apiCostUsd: r.apiCostUsd,
-      perVideoMinute: r.perVideoMinute, video: r.video,
-    }));
-    result = result.replace(comment, `<CompareChart metric="${metric}" runs={${JSON.stringify(runs)}} />`);
+    const runs = data.runs.filter((r) => r.status === 'done').map((r) => {
+      const tokensM = tokensInMillions(r);
+      return {
+        id: r.id, agent: r.agent, model: r.model, effort: r.effort, version: r.version, date: r.date, topic: r.topic,
+        style: r.style, videoSeconds: r.videoSeconds, makingMinutes: r.makingMinutes, apiCostUsd: r.apiCostUsd, tokensM,
+        perVideoMinute: { ...r.perVideoMinute, tokensM: tokensM / (r.videoSeconds / 60) }, video: r.video, file: r.file,
+      };
+    });
+    result = result.replace(comment, `<CompareCharts runs={${JSON.stringify(runs)}} />`);
   }
   // MDX reads no HTML comments.
   return { markdown: result.replace(/<!--[\s\S]*?-->\n?/g, ''), charts: found.length };

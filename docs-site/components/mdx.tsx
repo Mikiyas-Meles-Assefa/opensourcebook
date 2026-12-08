@@ -1,11 +1,11 @@
 import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
-import { CompareChart } from './compare-chart';
+import { CompareCharts } from './compare-chart';
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
-    CompareChart,
+    CompareCharts,
     ...components,
   } satisfies MDXComponents;
 }

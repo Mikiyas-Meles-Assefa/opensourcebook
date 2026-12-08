@@ -28,6 +28,20 @@
 :root {
   --osb-primary: #6C5CE7;
   --osb-dot: #FFB020;
+  /* One colour per agent on the comparison page's charts, in its order there: the app's own colours. */
+  --osb-agent-1: #6C5CE7;
+  --osb-agent-2: #2563EB;
+  --osb-agent-3: #0F766E;
+  --osb-agent-4: #15803D;
+  --osb-agent-5: #B45309;
+}
+
+.dark {
+  --osb-agent-1: #B7AEFF;
+  --osb-agent-2: #7AB4FF;
+  --osb-agent-3: #4FD1C5;
+  --osb-agent-4: #4ADE80;
+  --osb-agent-5: #FBBF24;
 }
 
 .dark {
