@@ -34,6 +34,12 @@ A video's narration needs [a voice](../VOICE.md). Without one, the video is made
 
 It takes minutes, and how many depends a lot on the agent, the model and its effort: the strongest models take much longer. Measured times for each: [Time and cost per video](time-and-cost.md). You can keep using Open Sourcebook while it works.
 
+## Review this video
+
+A new video is not reviewed unless you turn the reviewer on. A finished video that was not reviewed has **Review this video**, once. A fresh viewer watches it without knowing how it was made, then its maker fixes what they found. You can add a note on what you want fixed: only the maker reads it, not the viewer. You can also pick who reviews; the one that made it still makes the fixes.
+
+The video from before the review stays beside the reviewed one. Watch both, press **Keep this one** on the one you like, and the other is put away.
+
 ## Changing it
 
 - Open a thread on any moment to ask about it or disagree.
