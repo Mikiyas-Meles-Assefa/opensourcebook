@@ -19,6 +19,7 @@
 import { pagePrompts } from "./prompt-pages.ts";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { cp } from "node:fs/promises";
+import { SCRIPT_MAX_CHARS, scriptMinWords, scriptWords } from "./own-script.ts";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { readLimit, type AgentProblem, type Connector, type LimitReset } from "./connector.ts";
@@ -676,9 +677,11 @@ export class Jobs {
    * else the voicing and render again. Asked for by the engine (after a usage limit, or its own restart), so it does
    * not count among the job's own carry-ons, which start afresh. `withoutSound`, after the voice could not speak: the
    * video is finished with no voice, its captions carrying the words, as a video with no voice key is made.
-   * `reviewer`, who watches the finished video fresh as the person has it now, replaces the request's.
+   * `reviewer`, who watches the finished video fresh as the person has it now, replaces the request's. `changes` is the
+   * request as the item has it now; its `script` is the person's own script, checked as the first time, and left out
+   * when they no longer use one.
    */
-  resume(id: string, o: { withoutSound?: boolean; approveScenes?: boolean; reviewer?: Reviewer; changes?: { title: string; brief: string; style: string; targetSeconds: number | null; scenePlan?: string } } = {}): { job?: JobRecord; refused?: string } {
+  resume(id: string, o: { withoutSound?: boolean; approveScenes?: boolean; reviewer?: Reviewer; changes?: { title: string; brief: string; style: string; targetSeconds: number | null; scenePlan?: string; script?: string } } = {}): { job?: JobRecord; refused?: string } {
     const job = this.jobs.get(id);
     if (!job) return {};
     if (job.state !== "failed" && job.state !== "stopped" && !(job.state === "done" && o.changes)) return { job, refused: `Only a video that failed or was stopped can be carried on; this one is ${job.state}.` };
@@ -695,11 +698,19 @@ export class Jobs {
       const changes = o.changes;
       if (changes.scenePlan !== undefined && (typeof changes.scenePlan !== "string" || changes.scenePlan.length > 12000)) return { job, refused: "Scene list notes must be text up to 12000 characters." };
       if (typeof changes.title !== "string" || !changes.title.trim() || changes.title.length > 200 || typeof changes.brief !== "string" || changes.brief.length > 20000 || typeof changes.style !== "string" || (changes.style !== "auto" && !this.o.styles().some((style) => style.id === changes.style)) || (changes.targetSeconds !== null && (typeof changes.targetSeconds !== "number" || !Number.isFinite(changes.targetSeconds) || changes.targetSeconds < 5 || changes.targetSeconds > 1800))) return { job, refused: "Send a title, brief, offered style and length from 5 to 1800 seconds, or no length." };
-      const changed = changes.scenePlan !== job.request.scenePlan || changes.title !== job.request.title || changes.brief !== job.request.brief || changes.style !== job.request.style || changes.targetSeconds !== (job.request.targetSeconds ?? null);
+      let script: string | undefined;
+      if (changes.script !== undefined && changes.script !== null) {
+        if (typeof changes.script !== "string") return { job, refused: "The script must be text, or left out." };
+        script = changes.script.trim() || undefined;
+        const fits = Math.min(SCRIPT_MAX_CHARS, job.request.limits.maxScenes * job.request.limits.narrationMaxChars);
+        if (script && script.length > fits) return { job, refused: `This script is ${script.length} characters; a video holds at most ${fits}.` };
+        if (script && scriptWords(script).length < scriptMinWords(job.request.limits)) return { job, refused: `This script is too short for a video. Write at least ${scriptMinWords(job.request.limits)} words.` };
+      }
+      const changed = script !== job.request.script || changes.scenePlan !== job.request.scenePlan || changes.title !== job.request.title || changes.brief !== job.request.brief || changes.style !== job.request.style || changes.targetSeconds !== (job.request.targetSeconds ?? null);
       if (changed) {
         changedRequest = true;
         const restyled = changes.style !== job.request.style;
-        job.request = { ...job.request, ...changes, scenePlan: changes.scenePlan, targetSeconds: changes.targetSeconds ?? undefined };
+        job.request = { ...job.request, ...changes, scenePlan: changes.scenePlan, script, targetSeconds: changes.targetSeconds ?? undefined };
         delete draft.finished;
         delete draft.cut;
         delete draft.review;
@@ -727,7 +738,7 @@ export class Jobs {
       const { review: _review, reviewAgent: _agent, reviewModel: _model, reviewEffort: _effort, ...rest } = job.request;
       job.request = { ...rest, ...o.reviewer };
     }
-    const why = changedRequest ? "the person changed the request, length or style; adapt the saved draft to the current request before finishing" : job.failure ? CUT_BECAUSE[job.failure.code] : undefined;
+    const why = changedRequest ? "the person changed the request, length, style or their script; adapt the saved draft to the current request before finishing" : job.failure ? CUT_BECAUSE[job.failure.code] : undefined;
     if (o.withoutSound && !job.withoutSound) {
       job.withoutSound = { because: draft.voiceDown?.message ?? "" };
     }
