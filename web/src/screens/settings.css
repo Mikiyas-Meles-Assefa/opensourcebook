@@ -175,8 +175,6 @@ button.sx-back { font: inherit; font-weight: 600; font-size: 14px; padding: 0; b
 /* Accounts: the optional sign-ins of a ready agent (SignInStep.tsx), lead, buttons and code as in setup. */
 .pv-accounts .pv-d { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pv-accounts .fr-signin-ways { margin-top: 0; }
-.pv-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pv-cmd code { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border-radius: 8px; padding: 5px 9px; box-shadow: 0 0 0 1px var(--accentBorder); }
 .pv-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .pv-filter { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; box-shadow: 0 0 0 1px var(--border); color: var(--muted); }
 .pv-filter:focus-within { box-shadow: 0 0 0 1.5px var(--primary); }
@@ -225,7 +223,6 @@ button.sx-back { font: inherit; font-weight: 600; font-size: 14px; padding: 0; b
 .pv-two > .pv-sec { border-top: 0; }
 .pv-how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 .pv-how li { padding-left: 2px; }
-.pv-how li > .pv-cmd { margin-top: 4px; }
 .pv-how a { color: var(--primaryText); font-weight: 600; margin-left: 4px; }
 .pv-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
 .pv-chip.on { color: var(--successText); }
