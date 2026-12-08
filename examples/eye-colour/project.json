@@ -41,7 +41,7 @@
         {
           "role": "assistant",
           "content": {
-            "text": "Here you can ask questions about your three sources on colour vision and colour blindness, or have things made from them. Just type in this chat; answers from your sources point to the exact spot each claim came from.\n\n- **Ask a question**, such as \"how do cones tell colours apart?\"\n- **Make one thing** by asking or typing a command: `/video` to watch, `/flashcards` to remember, `/quiz` to check yourself, `/audio` to listen to, or `/guide` for notes to keep and print.\n- **Get a path through the material** with `/plan`, or say what it's for, such as \"help me learn this for an exam\".\n- **Check your understanding** with `/teachback`: explain an idea in your own words and see what's right, missing or wrong.\n- **See how ideas connect** with `/mindmap`.\n\nWhen you ask for one thing, a filled-in sheet opens; change anything you like and press its button to make it. A plan appears as a card, and nothing in it is made until you press **Start**. Afterwards you can ask for changes in plain words, such as \"make it shorter\".",
+            "text": "Here you can ask questions about your three sources on colour vision and colour blindness, or have things made from them. Just type in this chat; answers from your sources point to the exact spot each claim came from.\n\n- **Ask a question**, such as \"how do cones tell colours apart?\"\n- **Make one thing** by asking or typing a command: `/video` to watch, `/flashcards` to remember, `/quiz` to check yourself, `/audio` to listen to, or `/guide` for notes to keep and print.\n- **Get a path through the material** with `/plan`, or say what it's for, such as \"help me learn this for an exam\".\n\nWhen you ask for one thing, a filled-in sheet opens; change anything you like and press its button to make it. A plan appears as a card, and nothing in it is made until you press **Start**. Afterwards you can ask for changes in plain words, such as \"make it shorter\".",
             "pieces": [
               {
                 "kind": "text",
@@ -63,17 +63,9 @@
                   {
                     "text": "**Get a path through the material** with `/plan`, or say what it's for, such as \"help me learn this for an exam\".",
                     "cites": []
-                  },
-                  {
-                    "text": "**Check your understanding** with `/teachback`: explain an idea in your own words and see what's right, missing or wrong.",
-                    "cites": []
-                  },
-                  {
-                    "text": "**See how ideas connect** with `/mindmap`.",
-                    "cites": []
                   }
                 ],
-                "text": "- **Ask a question**, such as \"how do cones tell colours apart?\"\n- **Make one thing** by asking or typing a command: `/video` to watch, `/flashcards` to remember, `/quiz` to check yourself, `/audio` to listen to, or `/guide` for notes to keep and print.\n- **Get a path through the material** with `/plan`, or say what it's for, such as \"help me learn this for an exam\".\n- **Check your understanding** with `/teachback`: explain an idea in your own words and see what's right, missing or wrong.\n- **See how ideas connect** with `/mindmap`.",
+                "text": "- **Ask a question**, such as \"how do cones tell colours apart?\"\n- **Make one thing** by asking or typing a command: `/video` to watch, `/flashcards` to remember, `/quiz` to check yourself, `/audio` to listen to, or `/guide` for notes to keep and print.\n- **Get a path through the material** with `/plan`, or say what it's for, such as \"help me learn this for an exam\".",
                 "cites": []
               },
               {
@@ -417,6 +409,69 @@
               {
                 "text": "Making a plan",
                 "steps": 2,
+                "state": "done"
+              },
+              {
+                "text": "Wrote the reply",
+                "steps": 1,
+                "state": "done"
+              }
+            ]
+          }
+        },
+        {
+          "role": "user",
+          "content": {
+            "text": "that's a lot for a first go. can you cut it down to just 3 or 4 small things? like one short video of about a minute, a set of flashcards and a quiz"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": {
+            "text": "Done: your plan is now just **three small things**, a video of about a minute, then 12 flashcards, then a 6-question quiz with easier questions. It should take well under 15 minutes in all.\n\nIt still runs from light to colour blindness, but only along the main thread. The brain pathway, inheritance, colour constancy, tests and aids are left out of the plan's focus, and the longer videos and the two-page guide are gone. I can add any of these back after your first go. Nothing is made until you press **Start**.\n\n[The plan card (changed)]\n- Removed \"Rods and cones: the eye's light detectors\" (video).\n- Removed \"Three cones, three channels\" (video).\n- Removed \"Into the brain, and why colours stay steady\" (video).\n- Removed \"Check: from light to the brain\" (quiz).\n- Removed \"Why colour blindness happens\" (video).\n- Removed \"Types, tests and living with it\" (video).\n- Removed \"Cards: colour blindness\" (flashcards).\n- Removed \"Repair: what you missed\" (video).\n- Removed \"Colour vision on two pages\" (guide).\n- Changed \"Colour vision in one minute\" (video): title, brief, settings, sources.\n- Changed \"Cards: the essentials\" (flashcards): title, brief, settings, sources.\n- Changed \"Quick check\" (quiz): title, brief, settings, sources.\n- Cleared a stage label.\n- Cleared a stage label.\n- Renamed the plan \"Colour vision: a quick first go\".",
+            "pieces": [
+              {
+                "kind": "text",
+                "text": "Done: your plan is now just **three small things**, a video of about a minute, then 12 flashcards, then a 6-question quiz with easier questions. It should take well under 15 minutes in all.",
+                "cites": []
+              },
+              {
+                "kind": "text",
+                "text": "It still runs from light to colour blindness, but only along the main thread. The brain pathway, inheritance, colour constancy, tests and aids are left out of the plan's focus, and the longer videos and the two-page guide are gone. I can add any of these back after your first go. Nothing is made until you press **Start**.",
+                "cites": []
+              },
+              {
+                "kind": "plan",
+                "planId": "p4",
+                "action": "edited",
+                "changes": [
+                  "Removed \"Rods and cones: the eye's light detectors\" (video).",
+                  "Removed \"Three cones, three channels\" (video).",
+                  "Removed \"Into the brain, and why colours stay steady\" (video).",
+                  "Removed \"Check: from light to the brain\" (quiz).",
+                  "Removed \"Why colour blindness happens\" (video).",
+                  "Removed \"Types, tests and living with it\" (video).",
+                  "Removed \"Cards: colour blindness\" (flashcards).",
+                  "Removed \"Repair: what you missed\" (video).",
+                  "Removed \"Colour vision on two pages\" (guide).",
+                  "Changed \"Colour vision in one minute\" (video): title, brief, settings, sources.",
+                  "Changed \"Cards: the essentials\" (flashcards): title, brief, settings, sources.",
+                  "Changed \"Quick check\" (quiz): title, brief, settings, sources.",
+                  "Cleared a stage label.",
+                  "Cleared a stage label.",
+                  "Renamed the plan \"Colour vision: a quick first go\"."
+                ]
+              }
+            ],
+            "stepLines": [
+              {
+                "text": "Reading the plan",
+                "steps": 1,
+                "state": "done"
+              },
+              {
+                "text": "Changing the plan",
+                "steps": 1,
                 "state": "done"
               },
               {
@@ -3577,26 +3632,9 @@
     {
       "key": "p4",
       "chat": "c4",
-      "title": "Colour vision: from light to colour blindness",
+      "title": "Colour vision: a quick first go",
       "status": "draft",
-      "stages": [
-        {
-          "level": 1,
-          "label": "Light and the eye"
-        },
-        {
-          "level": 3,
-          "label": "From cone signals to colour"
-        },
-        {
-          "level": 5,
-          "label": "Colour blindness"
-        },
-        {
-          "level": 8,
-          "label": "Bring it together"
-        }
-      ],
+      "stages": [],
       "days": [],
       "items": [
         {
@@ -3604,228 +3642,54 @@
           "level": 1,
           "ord": 0,
           "type": "video",
-          "title": "Light, wavelength and the colours we name",
-          "prompt": "Shows what light is to your eye and how wavelength relates to the colours you see, drawn so the spectrum is in front of you. Afterwards the person can give the visible range, place the spectral colours along it, say what infrared and ultraviolet are, and explain why some colours (white, pink, brown, magenta) are not a single wavelength. Teach from nothing, using the opening of the Wikipedia article Color vision: the definition of colour vision, the wavelength table, Newton's prisms, hue discrimination, white from mixtures, and non-spectral colours. Leave rods and cones to the video beside this one.",
+          "title": "Colour vision in one minute",
+          "prompt": "Gives you the whole path from light to colour blindness in about a minute, drawn so you can see how each step leads to the next. Afterwards the person can say that wavelengths of light excite three cone types (S, M and L) to different degrees, that the visual system compares those signals to give colour, and that a missing or shifted cone type causes colour vision deficiency. Teach from nothing and define each term as it appears. Use the Wikipedia article Color vision for light, cones and the comparing of signals, and the UChicago lecture 10.7 Color Blindness and the National Eye Institute pages for what goes wrong. The lecture is an automatic transcript with misheard words; read it for meaning. Keep to this one thread: no brain pathway, inheritance, colour constancy, tests or aids. The person asked for a small, short first go.",
           "settings": {
-            "minutes": 4,
-            "aspect": "portrait",
+            "minutes": 1,
             "style": "whiteboard",
             "maker": "scenes"
           },
           "status": "pending",
           "sources": [
-            "s1"
+            "s1",
+            "s3",
+            "s2"
           ]
         },
         {
           "key": "i2",
-          "level": 1,
-          "ord": 1,
-          "type": "video",
-          "title": "Rods and cones: the eye's light detectors",
-          "prompt": "Explains which cells catch light and how three cone types let you tell colours apart, shown with response curves built up one at a time. Afterwards the person can contrast rods and cones (dim, daylight and in-between vision; where each sits on the retina), name the S, M and L cones with their approximate peaks, explain why one wavelength excites several types to different degrees, and why L is not simply a 'red receptor'. Use the Wikipedia article Color vision on scotopic, mesopic and photopic vision, opsins, cone labels, the cone table and retinal distribution. Say in a line what wavelength means, since the video on light sits beside this one. Leave opponent channels and genetics to later items. Define every term the first time.",
+          "level": 2,
+          "ord": 0,
+          "type": "flashcards",
+          "title": "Cards: the essentials",
+          "prompt": "Helps the main points of the one-minute video stick, as a short set you can do in one sitting. Cover light and wavelength, rods versus cones, the S, M and L cones, comparing cone signals, and how a missing or shifted cone leads to colour vision deficiency, with the common red-green kind. Use the Wikipedia article Color vision, the UChicago lecture 10.7 (an automatic transcript; spell terms correctly) and the National Eye Institute pages. Builds on the video; any term it did not teach gets a plain explanation. Keep to the essentials: this is a first go.",
           "settings": {
-            "minutes": 6,
-            "aspect": "portrait",
-            "style": "whiteboard",
-            "maker": "scenes"
+            "cards": 12,
+            "maker": "agent"
           },
           "status": "pending",
           "sources": [
-            "s1"
+            "s1",
+            "s3",
+            "s2"
           ]
         },
         {
           "key": "i3",
-          "level": 2,
-          "ord": 0,
-          "type": "flashcards",
-          "title": "Cards: light, rods and cones",
-          "prompt": "Helps the facts about light and the retina stick so later parts are easy. Cover from the Wikipedia article Color vision: the visible range, the order of spectral colours, scotopic, mesopic and photopic vision, rods versus cones and where they sit, opsins, S, M and L cones with peak ranges, and non-spectral colours. Build only on what the two videos taught; no opponent processing or colour blindness.",
-          "settings": {
-            "cards": 22,
-            "maker": "agent"
-          },
-          "status": "pending",
-          "sources": [
-            "s1"
-          ]
-        },
-        {
-          "key": "i4",
-          "level": 3,
-          "ord": 0,
-          "type": "video",
-          "title": "Three cones, three channels",
-          "prompt": "Shows how the retina compares cone signals, the step that turns three detectors into colour differences. Afterwards the person can explain the trichromatic theory and the opponent-process theory and why both are accepted as describing different stages, and describe the luminance (M plus L), S versus M plus L, and L versus M channels. Use the Wikipedia article Color vision (theories, and the retinal ganglion cells at the start of the brain section) and the UChicago lecture 10.7 on the three channels, including its ripe-apple point. Say that the red-green and blue-yellow names are loose: the article gives the actual axes, and mentions criticism of opponent theory. The lecture is an automatic transcript with misheard words; read it for meaning. M and L make up most cones, S very few. Assumes the rods and cones video. Leave genetics and colour blindness for later.",
-          "settings": {
-            "minutes": 7,
-            "aspect": "portrait",
-            "style": "whiteboard",
-            "maker": "scenes"
-          },
-          "status": "pending",
-          "sources": [
-            "s1",
-            "s2"
-          ]
-        },
-        {
-          "key": "i5",
-          "level": 3,
-          "ord": 1,
-          "type": "video",
-          "title": "Into the brain, and why colours stay steady",
-          "prompt": "Follows the colour signal from the eye to the brain and shows why a white page still looks white under tinted light. Afterwards the person can trace retina, optic nerve, optic chiasm, LGN, V1, V2, V4 and inferior temporal cortex, say roughly what each does with colour, and explain colour constancy, Land's Retinex theory and why colour is said to be subjective. Use the Wikipedia article Color vision on Retinex, the primate brain, subjectivity and chromatic adaptation. Draw the pathway as one map built up stop by stop; keep cell-level detail light. May use the idea of comparing cone signals in plain words without assuming the video beside it.",
-          "settings": {
-            "minutes": 7,
-            "aspect": "portrait",
-            "style": "flat",
-            "maker": "scenes"
-          },
-          "status": "pending",
-          "sources": [
-            "s1"
-          ]
-        },
-        {
-          "key": "i6",
-          "level": 4,
-          "ord": 0,
-          "type": "quiz",
-          "title": "Check: from light to the brain",
-          "prompt": "Checks you can explain how seeing colour works before moving on to what goes wrong. Cover the visible spectrum, rods and cones, trichromatic and opponent theories, the three retinal channels, the order of the brain pathway and colour constancy, from the Wikipedia article Color vision and the UChicago lecture 10.7 (an automatic transcript; read for meaning). Mix recall with reasoning, such as what a channel would report for a given light, and include an ordering question on the pathway. No colour blindness yet.",
-          "settings": {
-            "questions": 12,
-            "difficulty": "standard",
-            "passMark": 70,
-            "feedback": "afterEach",
-            "kinds": [
-              "choice",
-              "order",
-              "match"
-            ],
-            "maker": "agent"
-          },
-          "status": "pending",
-          "sources": [
-            "s1",
-            "s2"
-          ]
-        },
-        {
-          "key": "i7",
-          "level": 5,
-          "ord": 0,
-          "type": "video",
-          "title": "Why colour blindness happens",
-          "prompt": "Explains how a lost or shifted cone causes colour blindness and why it is far more common in men, drawn as genes and curves moving. Afterwards the person can explain the L and M genes side by side on the X chromosome, how recombination shifts or loses one, why losing differs from shifting, the X-linked inheritance pattern, why the S cone case differs, and acquired causes. Use the UChicago lecture 10.7 (automatic transcript with misheard words; the terms are protanopia, deuteranopia, protanomaly, deuteranomaly), the National Eye Institute pages on causes, and the Wikipedia passage on cone genes. Work through inheritance for a son and a daughter. Assumes the earlier videos on cones and channels. Leave the full list of types, testing and aids to the next video.",
-          "settings": {
-            "minutes": 7,
-            "aspect": "portrait",
-            "style": "flat",
-            "maker": "scenes"
-          },
-          "status": "pending",
-          "sources": [
-            "s1",
-            "s3",
-            "s2"
-          ]
-        },
-        {
-          "key": "i8",
-          "level": 6,
-          "ord": 0,
-          "type": "video",
-          "title": "Types, tests and living with it",
-          "prompt": "Sorts out the kinds of colour vision deficiency, how they are found and what can help. Afterwards the person can tell apart the four red-green types, the two blue-yellow types and complete deficiency, name symptoms and risk factors, describe the dot-circle test, and explain what special glasses can and cannot do. Use the National Eye Institute pages and the UChicago lecture 10.7 (automatic transcript; read for meaning) for the traffic-light example, the roughly five percent of men with deuteranomaly, and the notch-filter sunglasses, which the lecture explains for shifted cones and bright light. Assumes the video on causes; do not repeat inheritance.",
-          "settings": {
-            "minutes": 6,
-            "aspect": "portrait",
-            "style": "flat",
-            "maker": "scenes"
-          },
-          "status": "pending",
-          "sources": [
-            "s3",
-            "s2"
-          ]
-        },
-        {
-          "key": "i9",
-          "level": 7,
-          "ord": 0,
-          "type": "flashcards",
-          "title": "Cards: colour blindness",
-          "prompt": "Makes the types and causes easy to recall, since their names are easy to mix up. Cover each type with which cone is lost or shifted where the sources say, what each makes hard to tell apart, X-linked versus other inheritance, acquired causes, testing and aids, from the National Eye Institute pages and the UChicago lecture 10.7 (automatic transcript; spell the terms correctly). Include comparisons such as -anomaly versus -anopia and protan versus deutan. Builds on the two colour blindness videos.",
-          "settings": {
-            "cards": 24,
-            "maker": "agent"
-          },
-          "status": "pending",
-          "sources": [
-            "s3",
-            "s2"
-          ]
-        },
-        {
-          "key": "i10",
           "level": 8,
           "ord": 0,
           "type": "quiz",
-          "title": "Final test: light to colour blindness",
-          "prompt": "Tests the whole chain, so you know whether you can connect light, cones, channels, brain and colour blindness. Draw on all three sources. Favour questions that join ideas: predict what someone with a missing or shifted cone would confuse and why, or work out what a child can inherit from the parents' X chromosomes. Cover every earlier topic. The UChicago lecture is an automatic transcript; read for meaning.",
+          "title": "Quick check",
+          "prompt": "Checks in a few questions that you have the thread from light to colour blindness. Cover only what the one-minute video and the flashcards went over: wavelength, rods and cones, the three cone types, comparing their signals, and what a missing or shifted cone does. Use the Wikipedia article Color vision, the UChicago lecture 10.7 (an automatic transcript; read for meaning) and the National Eye Institute pages. Plain, direct questions suited to a first pass by someone starting from scratch.",
           "settings": {
-            "questions": 18,
-            "difficulty": "harder",
-            "passMark": 75,
-            "feedback": "afterEach",
+            "questions": 6,
+            "difficulty": "easier",
+            "passMark": 70,
             "kinds": [
               "choice",
-              "order",
               "match",
-              "worked"
+              "order"
             ],
-            "maker": "agent"
-          },
-          "status": "pending",
-          "sources": [
-            "s1",
-            "s3",
-            "s2"
-          ]
-        },
-        {
-          "key": "i11",
-          "parent": "i10",
-          "level": 9,
-          "ord": 0,
-          "type": "video",
-          "title": "Repair: what you missed",
-          "prompt": "Re-teaches only the points you missed in the final test, in a fresh way. Read the quiz result and explain each missed idea from the sources with a new picture or example, linking it back to the chain from light to cones to channels to brain. Skip what was answered right.",
-          "settings": {
-            "minutes": 4,
-            "aspect": "portrait",
-            "style": "whiteboard",
-            "maker": "scenes"
-          },
-          "status": "pending",
-          "sources": [
-            "s1",
-            "s3",
-            "s2"
-          ]
-        },
-        {
-          "key": "i12",
-          "level": 9,
-          "ord": 1,
-          "type": "guide",
-          "title": "Colour vision on two pages",
-          "prompt": "Gives you the whole story on two pages to keep and look back at. Lay out the spectrum, rods and cones with the cone table, the two theories and three channels, the brain pathway, colour constancy, and a table of colour vision deficiency types with causes, testing and aids. Draw on all three sources; keep it a reference, not a lesson. The UChicago lecture is an automatic transcript; spell terms correctly.",
-          "settings": {
-            "pages": 2,
             "maker": "agent"
           },
           "status": "pending",
