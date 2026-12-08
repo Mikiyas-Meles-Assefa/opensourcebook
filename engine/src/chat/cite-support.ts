@@ -65,7 +65,7 @@ export interface CiteCheckDeps {
   chat?: Pick<ChatService, "answering">;
 }
 
-/** Whether this owner turned on checking every answer; off when not said. */
+/** Whether this owner turned on checking cites for support (chat answers and made things); off when not said. */
 export async function checksEveryAnswer(repos: Pick<StudioRepositories, "ownerSettings">, ownerId: string): Promise<boolean> {
   return (await repos.ownerSettings.get(ownerId, CHECK_EVERY_ANSWER_KEY)) === true;
 }
@@ -134,7 +134,7 @@ export const CHECKER_SYSTEM_PROMPT = [
 ].join("\n");
 
 /** The checker's prompt: the items, numbered from 1, and nothing else. */
-export function checkerPrompt(items: readonly SupportItem[]): string {
+export function checkerPrompt(items: ReadonlyArray<Pick<SupportItem, "sentence" | "quote" | "passage">>): string {
   const blocks = items.map((item, index) => [`Item ${index + 1}`, `Sentence: ${item.sentence}`, `Quote: ${item.quote}`, `Passage:\n${item.passage}`].join("\n"));
   return `${blocks.join("\n\n---\n\n")}\n\nJudge all ${items.length} item${items.length === 1 ? "" : "s"}.`;
 }
@@ -200,13 +200,18 @@ export async function startCiteCheck(
   return { message: marked ?? input.message };
 }
 
-async function runCheck(deps: CiteCheckDeps, input: { ownerId: string; chat: Session; message: Message }, items: SupportItem[], startedAt: string, now: () => number): Promise<void> {
-  const { repos, work } = deps;
-  const settings = input.chat.settings;
-  const picked = await deps.chat?.answering(input.ownerId, typeof settings.answerer === "string" ? settings.answerer : undefined, typeof settings.effort === "string" ? settings.effort : undefined);
-  const pick: TurnPick = { ...(picked?.agent ? { agent: picked.agent } : {}), ...(picked?.model ? { model: picked.model } : {}), ...(picked?.effort ? { effort: picked.effort } : {}) };
-  const end: WorkEnd = await work!.run({
-    turnId: `cites-${input.message.id.replace(/[^A-Za-z0-9-]/g, "-").slice(0, 60)}-${now().toString(36)}`,
+/**
+ * One fresh turn of the person's agent, with no tools and nothing but the items, judging each: the turn's end, and a
+ * verdict per item when the turn finished (`unjudged` for one it gave none for that can be read). Shared by the chat
+ * and the makers (engines/cite-support.ts).
+ */
+export async function judgeSupport(
+  work: Pick<AgentWork, "run">,
+  items: ReadonlyArray<Pick<SupportItem, "sentence" | "quote" | "passage">>,
+  turn: { turnId: string; target: { type: string; id: string }; pick?: TurnPick; signal?: AbortSignal },
+): Promise<{ end: WorkEnd; verdicts?: CiteSupport[] }> {
+  const end = await work.run({
+    turnId: turn.turnId,
     systemPrompt: CHECKER_SYSTEM_PROMPT,
     prompt: checkerPrompt(items),
     instructions: "No tools here: answer in words, with the JSON asked for.",
@@ -214,9 +219,19 @@ async function runCheck(deps: CiteCheckDeps, input: { ownerId: string; chat: Ses
     work: null,
     step: async () => undefined,
     heartbeat: async () => undefined,
-    target: { type: "cite-check", id: input.message.id },
-    pick,
+    target: turn.target,
+    ...(turn.pick ? { pick: turn.pick } : {}),
+    ...(turn.signal ? { signal: turn.signal } : {}),
   });
+  return end.outcome === "done" ? { end, verdicts: readVerdicts(end.text, items.length) } : { end };
+}
+
+async function runCheck(deps: CiteCheckDeps, input: { ownerId: string; chat: Session; message: Message }, items: SupportItem[], startedAt: string, now: () => number): Promise<void> {
+  const { repos, work } = deps;
+  const settings = input.chat.settings;
+  const picked = await deps.chat?.answering(input.ownerId, typeof settings.answerer === "string" ? settings.answerer : undefined, typeof settings.effort === "string" ? settings.effort : undefined);
+  const pick: TurnPick = { ...(picked?.agent ? { agent: picked.agent } : {}), ...(picked?.model ? { model: picked.model } : {}), ...(picked?.effort ? { effort: picked.effort } : {}) };
+  const { end, verdicts } = await judgeSupport(work!, items, { turnId: `cites-${input.message.id.replace(/[^A-Za-z0-9-]/g, "-").slice(0, 60)}-${now().toString(36)}`, target: { type: "cite-check", id: input.message.id }, pick });
   await repos.usage.record(
     { ownerId: input.ownerId, ...(input.chat.projectId ? { projectId: input.chat.projectId } : {}), sessionId: input.chat.id },
     {
@@ -232,11 +247,10 @@ async function runCheck(deps: CiteCheckDeps, input: { ownerId: string; chat: Ses
     },
   );
   const endedAt = new Date(now()).toISOString();
-  if (end.outcome !== "done") {
+  if (!verdicts) {
     await settle(repos, input.message.id, startedAt, { state: "failed", startedAt, endedAt, problem: end.problem ?? "error" });
     return;
   }
-  const verdicts = readVerdicts(end.text, items.length);
   const byCite = new Map(items.map((item, index) => [item.cite, verdicts[index]!]));
   await settle(repos, input.message.id, startedAt, { state: "done", startedAt, endedAt }, byCite);
 }

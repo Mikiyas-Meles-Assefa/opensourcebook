@@ -20,6 +20,7 @@ import { settleWorkPick } from "./engines/agent-fields";
 import { createDefaultTools } from "./chat/agent/default-tools";
 import { AgentChat } from "./chat/agent/turn";
 import { AgentWork, refreshAgentStatus } from "./chat/agent/work";
+import { checksEveryAnswer } from "./chat/cite-support";
 import { createAgentFlashcardsMaker } from "./engines/flashcards/agent-maker";
 import { createAgentQuizMaker } from "./engines/quiz/agent-maker";
 import { createAgentAudioMaker } from "./engines/audio/agent-maker";
@@ -113,13 +114,15 @@ export function depsForEnv(env: WorkerEnv): EngineDeps | undefined {
   const scenes = scenesClientFromEnv(env, fetchImpl);
   const voice = scenes ? new AudioVoiceClient(scenes.config, fetchImpl) : undefined;
   const itemMakers = env.ITEM_MAKER_DEFAULT?.trim() ? { defaultMaker: env.ITEM_MAKER_DEFAULT.trim() } : {};
+  // Whether the person turned on checking that cites support what they say: the makers ask it at their end-of-work check.
+  const checksCites = async (ownerId?: string) => (ownerId ? checksEveryAnswer(repos, ownerId) : false);
   const registry = createDefaultRegistry({
-    flashcards: { ...itemMakers, ...(work ? { makers: [createAgentFlashcardsMaker({ work })] } : {}) },
-    quiz: { ...itemMakers, ...(work ? { makers: [createAgentQuizMaker({ work })] } : {}) },
+    flashcards: { ...itemMakers, ...(work ? { makers: [createAgentFlashcardsMaker({ work, checksCites })] } : {}) },
+    quiz: { ...itemMakers, ...(work ? { makers: [createAgentQuizMaker({ work, checksCites })] } : {}) },
     ...(makers.length > 0 ? { video: { makers, ...videoMakerDefault(env) } } : {}),
-    audio: { ...(voice ? { voice } : {}), ...(work && voice ? { makers: [createAgentAudioMaker({ work, voice })] } : {}) },
+    audio: { ...(voice ? { voice } : {}), ...(work && voice ? { makers: [createAgentAudioMaker({ work, voice, checksCites })] } : {}) },
     // A guide: written by the person's agent; nothing else to make, the page is drawn from it.
-    guide: work ? { makers: [createAgentGuideMaker({ work })] } : {},
+    guide: work ? { makers: [createAgentGuideMaker({ work, checksCites })] } : {},
   });
   const localFiles = localFilesFromEnv(env, fetchImpl);
   const sources = new SourceService({ repos, extractor, uploads, assets, ...(localFiles ? { localFiles } : {}) });
