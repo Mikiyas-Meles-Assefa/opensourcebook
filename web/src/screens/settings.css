@@ -31,7 +31,10 @@
 .sx-lang-list label { display: flex; align-items: center; gap: var(--space-12); min-height: 48px; border-top: 1px solid var(--border); font-size: 15px; color: var(--text); cursor: pointer; }
 .sx-lang-list label span { flex: 1; min-width: 0; }
 .sx-lang-list label.on span { font-weight: 600; }
-.sx-lang-list input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+/* The app's one radio look (as the voice service cards): an empty ring, and when ticked a primary ring with a primary dot. */
+.sx-lang-list input { appearance: none; -webkit-appearance: none; flex: none; width: 18px; height: 18px; box-sizing: border-box; margin: 0; border: 1.5px solid var(--borderStrong); border-radius: 50%; background: var(--bg); cursor: pointer; }
+.sx-lang-list input:checked { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 3px var(--bg); }
+.sx-lang-list input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sx-row { display: flex; align-items: center; gap: var(--space-16); padding: var(--space-16); max-width: 760px; }
 .sx-two { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .sx-two b { font-size: 14px; line-height: 20px; color: var(--text); }
@@ -72,7 +75,9 @@ button.sx-back { font: inherit; font-weight: 600; font-size: 14px; padding: 0; b
 .mw-why { display: inline-flex; align-items: center; gap: 8px; }
 .mw-q { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--text); font: inherit; font-size: 11px; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
 .mw-q[aria-expanded="true"] { background: var(--primarySoft); color: var(--primaryText); }
-.mw-tip { align-self: flex-end; max-width: 300px; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px rgb(var(--edge) / .1), var(--shadow-card); }
+/* The "?" tip floats over the table, under its header row at the right, so opening it moves nothing. */
+.mw-outer { position: relative; }
+.mw-tip { position: absolute; z-index: 5; top: 44px; right: 8px; width: 300px; max-width: calc(100% - 16px); padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px rgb(var(--edge) / .1), var(--shadow-card); }
 .mw-tip b { font-size: 13px; color: var(--text); }
 .mw-tip p { margin: 4px 0 0; font-size: 12.5px; line-height: 18px; color: var(--mutedText); }
 
@@ -248,5 +253,4 @@ button.sx-back { font: inherit; font-weight: 600; font-size: 14px; padding: 0; b
   .sx-swatch { height: 40px; }
   .sx-lang-tile { display: none; }
   .sx-lang-main > .sx-lbl { padding-top: 0; }
-  .mw-tip { align-self: stretch; max-width: none; }
 }

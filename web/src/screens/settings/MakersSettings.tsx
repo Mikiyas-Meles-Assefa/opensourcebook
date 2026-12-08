@@ -241,6 +241,8 @@ export function MakersSettings() {
       ) : (
         <>
       {!canPick && <NoAgent providers={providers} />}
+      {/* The table scrolls sideways inside its wrap; the tip floats over it from here, under the "?", so it is never clipped. */}
+      <div className="mw-outer">
       <div className="mw-wrap">
         <table className="mw">
           <thead>
@@ -327,15 +329,16 @@ export function MakersSettings() {
           </tbody>
         </table>
       </div>
-      </>
-      )}
-      {loadState === "ready" && why && (
+      {why && (
         <div className="mw-tip" id={tip} role="note">
           <b>{t("makersSettings.whyTime")}</b>
           <p>
             {t("makersSettings.whyTimeBody")}
           </p>
         </div>
+      )}
+      </div>
+      </>
       )}
       {error !== undefined && <p className="setnote err">{errorText(error)}</p>}
       <MakerDialogs makers={makers} />
