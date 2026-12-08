@@ -1,8 +1,10 @@
 /**
  * A project as one file and back (studio/bundle.ts): GET /v1/projects/:id/export
  * and POST /v1/projects/import, over the real routes and SQL, with the files
- * a bundle carries.
+ * a bundle carries, and the example kept in the repo.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AssetStore } from "../src/assets";
 import { ownerIdForToken } from "../src/http";
@@ -282,5 +284,37 @@ describe("a bundle that carries its files (a finished example)", () => {
       ["pdf", undefined, file],
     ]);
     expect(again.files).toEqual([{ asset: file, name: expect.stringMatching(/^source-[12]\.pdf$/), contentType: "application/pdf" }]);
+  });
+});
+
+describe("the example kept in the repo", () => {
+  it("imports with its sources, its made things with their files and all its chats", async () => {
+    const folder = join(__dirname, "../../examples/eye-colour");
+    const bundle = JSON.parse(readFileSync(join(folder, "project.json"), "utf8"));
+    const files = Object.fromEntries(bundle.files.map((f: any) => [f.asset, readFileSync(join(folder, f.name)).toString("base64")]));
+    const t = await setup();
+    const response = await t.call("/v1/projects/import", "POST", { bundle, example: "eye-colour", files });
+    expect(response.status).toBe(201);
+    const { project, droppedOutputs, droppedCites } = await bodyOf(response);
+    expect([droppedOutputs, droppedCites]).toEqual([0, 0]);
+    const { sources } = await bodyOf(await t.call(`/v1/projects/${project.id}/sources`));
+    expect(sources.map((s: any) => s.kind).sort()).toEqual(["pdf", "web", "youtube"]);
+    const { outputs } = await bodyOf(await t.call(`/v1/projects/${project.id}/outputs`));
+    expect(outputs.map((o: any) => o.type).sort()).toEqual(["audio", "flashcards", "quiz", "video"]);
+    for (const file of bundle.files) {
+      const pdf = sources.find((s: any) => s.kind === "pdf");
+      const served = await handleRequest(file.name.startsWith("source-") ? authed(`/v1/sources/${pdf.id}/file`) : new Request(`https://engine.test/v1/assets/${file.asset}`), t.engine.deps);
+      expect(served.status).toBe(200);
+    }
+    const { chats } = await bodyOf(await t.call(`/v1/projects/${project.id}/chats`));
+    expect(chats.map((c: any) => c.title)).toEqual(bundle.chats.map((c: any) => c.title));
+    // The plan drafted in a chat comes back a draft, nothing in it made, ready for Start.
+    const { plans } = await bodyOf(await t.call(`/v1/projects/${project.id}/plans`));
+    expect(plans.filter((p: any) => p.status === "draft")).toHaveLength(1);
+    // Nothing in it names the agent that made it as the one to use next.
+    for (const plan of plans) {
+      const view = await bodyOf(await t.call(`/v1/plans/${plan.id}`));
+      for (const item of view.items) expect(item.settings?.agent).toBeUndefined();
+    }
   });
 });
