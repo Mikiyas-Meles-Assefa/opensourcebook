@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { ownerIdForToken } from "../src/http";
 import { handleRequest } from "../src/index";
+import { COPIED_ELSEWHERE } from "../src/studio/duplicate";
+import { OWN_ID_TABLES } from "../src/studio/repositories/project-rows";
 import { CLIENT_TOKEN, authed, bodyOf, createTestEngine } from "./support/engine-harness";
 
 const TEXT = "# Tides\n\nThe Moon's pull raises the sea on the side of the Earth facing it.";
@@ -67,6 +69,44 @@ describe("POST /v1/projects/:id/duplicate", () => {
     expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
     expect(JSON.stringify(messages[1])).toContain(copySource.id);
     expect(JSON.stringify(messages[1])).not.toContain(t.source.id);
+    expect(await t.repos.projectRows.rowsOf(t.project.id)).toEqual(before);
+  });
+
+  it("turns the copied chats' plan cards into records of the original's, so acting in the copy never touches it", async () => {
+    const t = await filled();
+    const item = await t.repos.plans.addNode({ planId: t.plan.id, level: 0, ord: 0, type: "video", title: "Tides, drawn" });
+    const pieces = [
+      { kind: "plan", planId: t.plan.id, action: "created" },
+      { kind: "plan", planId: t.plan.id, action: "edited", made: "made", changes: ["Stopped"] },
+      { kind: "make", format: "video", title: "Tides again", about: "", sources: [t.source.id], settings: {}, plannedAs: "a video", notices: [], issues: [], remakes: { planId: t.plan.id, itemId: item.id }, state: "open" },
+    ];
+    await t.repos.sessions.append(t.chat.id, { role: "assistant", content: { text: "Here is the plan.", state: "done", pieces, about: { item: item.id } } as never });
+    const before = await t.repos.projectRows.rowsOf(t.project.id);
+    const { project } = await bodyOf(await t.call(`/v1/projects/${t.project.id}/duplicate`, "POST", { chats: true }));
+
+    // No id in the copy's chats points at a row of the original project (read text, kept once by content, is shared).
+    const copy = await t.repos.projectRows.rowsOf(project.id);
+    const chatText = JSON.stringify(["sessions", "messages", "agent_turns", "agent_steps"].map((table) => copy[table]));
+    const originalIds = OWN_ID_TABLES.flatMap((table) => before[table] ?? []).flatMap((row) => (typeof row.id === "string" ? [row.id] : []));
+    expect(originalIds).toContain(t.plan.id);
+    for (const id of originalIds) expect(chatText).not.toContain(id);
+
+    // The cards are records: marked copied, pointing at nothing, the remake gone.
+    const [chat] = await t.repos.sessions.listByProject(project.id);
+    const reply = (await t.repos.sessions.listMessages(chat!.id)).at(-1)!;
+    const copiedPieces = (reply.content as { pieces: Array<Record<string, unknown>> }).pieces;
+    expect(copiedPieces.map((piece) => [piece.kind, piece.copied, piece.planId])).toEqual([
+      ["plan", true, COPIED_ELSEWHERE],
+      ["plan", true, COPIED_ELSEWHERE],
+      ["make", true, undefined],
+    ]);
+    expect(copiedPieces[2]!.remakes).toBeUndefined();
+
+    // What the copy's cards would call finds nothing, and the original's plan and its item are as they were.
+    const planId = String(copiedPieces[0]!.planId);
+    expect((await t.call(`/v1/plans/${planId}`, "PATCH", { title: "Changed" })).status).toBe(404);
+    expect((await t.call(`/v1/plans/${planId}/start`, "POST")).status).toBe(404);
+    expect((await t.call(`/v1/plans/${planId}`, "DELETE")).status).toBe(404);
     expect(await t.repos.projectRows.rowsOf(t.project.id)).toEqual(before);
   });
 
