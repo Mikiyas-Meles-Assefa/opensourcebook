@@ -45,7 +45,7 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 
 - Every word the app shows is in one file, so it can be translated ([how](TRANSLATING.md)). Settings › Appearance › Language picks one. Brazilian Portuguese was the first, then French.
 - Every error has a **Report this** button: it shows the short report first (version, system, agent and error code, nothing from your sources) and opens it as a GitHub issue for you to send.
-- Open Sourcebook asks once whether to share usage statistics. Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared. Settings › Updates has switches for that and for checking for updates automatically. The update check asks Open Sourcebook's own small server with only the version and the system ([Privacy](PRIVACY.md)).
+- Open Sourcebook asks once whether to share usage statistics. Only anonymous numbers: which features are used, and how many people use Open Sourcebook. Settings › Updates has switches for that and for checking for updates automatically. The update check asks Open Sourcebook's own small server with only the version and the system ([Privacy](PRIVACY.md)).
 - The engine and the web app run as plain Node programs on your computer, so starting needs less.
 
 **Docs**

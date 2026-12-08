@@ -56,7 +56,7 @@ Add them with **Add sources**, or start a project with **New project** › **Ope
 
 When a newer version is out, **Update available** appears at the top right of every screen. It shows what is new, and **Update and restart** installs it and opens Open Sourcebook again, in the desktop app, the one-line install, `npx` and a git clone. Settings › Updates shows the version you have, with **Check for updates**. From a terminal, `opensourcebook update` does the same. What each version brought is in [`RELEASES.md`](RELEASES.md).
 
-Settings › Updates also has **Check for updates automatically** and **Share usage statistics**, asked once in setup. Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared. What each sends: [`PRIVACY.md`](PRIVACY.md).
+Settings › Updates also has **Check for updates automatically** and **Share usage statistics**, asked once in setup. Only anonymous numbers: which features are used, and how many people use Open Sourcebook. What each sends: [`PRIVACY.md`](PRIVACY.md).
 
 ## Your language, and when something breaks
 

@@ -8,7 +8,7 @@ The first time Open Sourcebook opens, it has a short setup:
 
 - **Providers.** Connect [the agent you have](your-agent.md). One that is not on your computer yet has an **Install** button, and one that is not signed in has a **Sign in** button for most agents. No agent? Pick **API key**, or the free models that need no key ([Free setup](free-setup.md)).
 - **Voice.** Pick a voice for the narration, or skip it for now. Without a voice the video has no sound, and its captions carry the words ([A voice](../VOICE.md)).
-- **Statistics.** Say once whether to share usage statistics. Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared. ([Privacy](../PRIVACY.md)) Either answer is fine.
+- **Statistics.** Say once whether to share usage statistics. Only anonymous numbers: which features are used, and how many people use Open Sourcebook ([Privacy](../PRIVACY.md)). Either answer is fine.
 - **Try it.** A finished example is on Home to look at before you add your own.
 
 ## 2. Make a project
