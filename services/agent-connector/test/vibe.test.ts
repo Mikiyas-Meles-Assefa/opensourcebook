@@ -254,6 +254,10 @@ test("whether it is signed in, in its own words: its protocol program's _auth/st
     assert.equal(await vibeSignedIn(fakeAcp(at("odd"), { authState: "signed_out" })), undefined, "an answer of another shape: not known");
     assert.equal(await vibeSignedIn(fakeAcp(at("slow"), null), 1_500), undefined, "no answer in time: not known");
     assert.equal(await vibeSignedIn(join(dir, "nowhere", "vibe-acp")), undefined, "not there: not known");
+    // Beside a `vibe.cmd`, as on Windows: a `.cmd` that is not there is refused by Node at once (EINVAL), not reported.
+    assert.equal(await vibeSignedIn(join(dir, "nowhere", "vibe-acp.cmd")), undefined, "a .cmd that is not there: not known");
+    // A name no system can start, which Node refuses by throwing on every platform.
+    assert.equal(await vibeSignedIn("vibe-acp\0"), undefined, "a program that cannot be started: not known, never a throw");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
