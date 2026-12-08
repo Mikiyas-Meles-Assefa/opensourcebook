@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiClient } from "../api/client";
 import { ApiProvider } from "../app/api";
 import type { AgentInstallState, Provider } from "../api/types";
 import { baseRoutes, fakeEngine, redesignRoutes, sampleProviders, sampleSetup, type FakeRequest, type Handler } from "../test/fakeEngine";
@@ -51,6 +52,27 @@ describe("installing an agent with its own install line", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Install Qwen Code" })).toBeEnabled();
     expect(engine.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("keeps Install off from the yes until the launcher answers, so it runs once", async () => {
+    const engine = fakeEngine({ ...baseRoutes, ...launcher([{ ...base, found: false, state: "idle" }]) });
+    let answer!: () => void;
+    const held = new Promise<void>((r) => (answer = r));
+    const slow = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") await held;
+      return engine.fetch(input, init);
+    }) as typeof fetch;
+    render(
+      <ApiProvider client={new ApiClient({ fetch: slow })}>
+        <InstallStep p={missing} fallback={<span>Run this: {line}</span>} onInstalled={() => undefined} pollMs={20} />
+      </ApiProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Install Qwen Code" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, install" }));
+    expect(screen.getByRole("button", { name: "Install Qwen Code" })).toBeDisabled();
+    answer();
+    await waitFor(() => expect(engine.calls.filter((c) => c.method === "POST")).toHaveLength(1));
+    expect(await screen.findByRole("button", { name: "Installing…" })).toBeDisabled();
   });
 
   it("says plainly what failed and the line to run yourself, and offers to try again", async () => {

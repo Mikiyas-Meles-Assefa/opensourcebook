@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { JsonObject, Output, PlanView } from "../api/types";
+import type { JsonObject, Output, PlanView, Provider } from "../api/types";
 import { errorText, isApiError } from "../api/errors";
-import { useApi } from "../app/context";
+import { useApi, useProviders } from "../app/context";
 import { OutlineButton, PrimaryButton } from "../design/Buttons";
 import { MakerPicker, type MakerPick } from "../make/MakerPicker";
 import { t } from "../strings";
@@ -10,6 +10,8 @@ import "./review-after.css";
 /** How often a review under way is read. */
 const POLL_MS = 2000;
 const LIVE: ReadonlySet<string> = new Set(["queued", "running", "waiting"]);
+/** A review the person stopped: not a failure, and it does not count, so the button comes back. */
+const STOPPED = "cancelled";
 
 /**
  * Over a finished thing being watched (engine/docs/api.md, "Reviewing a finished video"): "Review this video" when it
@@ -25,7 +27,11 @@ export function ReviewAfter({ output, onPlay, onPlanChange }: { output: Output; 
   const [kept, setKept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const live = !!o.reviewing && LIVE.has(o.reviewing.status);
+  // The review the person stopped, so it reads as stopped even while the engine is still ending it.
+  const [stopped, setStopped] = useState<string>();
+  const reviewing = o.reviewing && o.reviewing.id !== stopped && o.reviewing.status !== STOPPED ? o.reviewing : undefined;
+  const canReview = !!o.reviewsAfter || (!!o.reviewing && !reviewing);
+  const live = !!reviewing && LIVE.has(reviewing.status);
 
   // A review under way is read again and again until it is done, failed or stopped; then the plan is read once.
   const plan = useRef(onPlanChange);
@@ -98,20 +104,25 @@ export function ReviewAfter({ output, onPlay, onPlanChange }: { output: Output; 
       </div>
     );
   }
-  if (o.reviewing) {
-    const job = o.reviewing;
+  if (reviewing) {
+    const job = reviewing;
     const failed = !live;
+    const stop = async () => {
+      await client.cancelJob(job.id);
+      setStopped(job.id);
+      await reread();
+    };
     return (
       <div className="rvafter" role="status">
         <span>{failed ? (job.errorMessage ? t("reviewAfter.failedWith", { message: job.errorMessage }) : t("reviewAfter.failed")) : job.step ? t("reviewAfter.reviewingStep", { step: job.step }) : t("reviewAfter.reviewing")}</span>
-        <OutlineButton disabled={busy} onClick={() => void act(async () => (failed ? await client.retryJob(job.id) : await client.cancelJob(job.id), await reread()))}>
+        <OutlineButton disabled={busy} onClick={() => void act(async () => (failed ? (await client.retryJob(job.id), await reread()) : await stop()))}>
           {failed ? t("reviewAfter.tryAgain") : t("reviewAfter.stop")}
         </OutlineButton>
         {error !== undefined && <small className="rverr">{errorText(error)}</small>}
       </div>
     );
   }
-  if (!o.reviewsAfter) return null;
+  if (!canReview) return null;
   return (
     <>
       {!asking && (
@@ -128,6 +139,7 @@ export function ReviewAfter({ output, onPlay, onPlanChange }: { output: Output; 
           onReview={(note, pick) =>
             void act(async () => {
               const r = await client.reviewOutput(o.id, { ...(note ? { note } : {}), ...(pick ?? {}) });
+              setStopped(undefined);
               setO({ ...o, reviewsAfter: false, reviewing: { ...r.job, attempt: 1 } });
               setAsking(false);
             })
@@ -143,8 +155,12 @@ function ReviewSheet({ output, busy, error, onCancel, onReview }: { output: Outp
   const [note, setNote] = useState("");
   const [pick, setPick] = useState<MakerPick>();
   const [choosing, setChoosing] = useState(false);
+  const { providers } = useProviders();
   const made = madeWith(output.payload);
-  const who = pick ? pickWords(pick) : made ? `${t("reviewAfter.same")} · ${made}` : t("reviewAfter.same");
+  const who = pick ? pickWords(pick, providers?.providers.find((p) => p.id === pick.agent)) : made ? `${t("reviewAfter.same")} · ${made}` : t("reviewAfter.same");
+  // Opening the sheet moves the focus into it, to the note.
+  const first = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => first.current?.focus(), []);
   return (
     <form
       className="rvsheet"
@@ -165,7 +181,7 @@ function ReviewSheet({ output, busy, error, onCancel, onReview }: { output: Outp
       <p className="rvabout">{t("reviewAfter.about")}</p>
       <label>
         <span>{t("reviewAfter.comment")}</span>
-        <textarea rows={2} value={note} maxLength={2000} aria-label={t("reviewAfter.comment")} placeholder={t("reviewAfter.placeholder")} onChange={(e) => setNote(e.target.value)} />
+        <textarea ref={first} rows={2} value={note} maxLength={2000} aria-label={t("reviewAfter.comment")} placeholder={t("reviewAfter.placeholder")} onChange={(e) => setNote(e.target.value)} />
         <small>{t("reviewAfter.commentHint")}</small>
       </label>
       <div className="rvwho">
@@ -190,6 +206,7 @@ function ReviewSheet({ output, busy, error, onCancel, onReview }: { output: Outp
           role="reviewer"
           value={pick ?? null}
           note={t("reviewAfter.pickerNote")}
+          // Off is not offered here (a review needs a reviewer); no pick leaves the one there.
           onChange={(p) => (p && setPick(p), setChoosing(false))}
           onClose={() => setChoosing(false)}
         />
@@ -208,8 +225,11 @@ function madeWith(payload: JsonObject | undefined): string | undefined {
   return name ? [name, agent.model, agent.effort].filter((part): part is string => typeof part === "string" && !!part).join(" · ") : undefined;
 }
 
-function pickWords(pick: MakerPick): string {
-  return [pick.agent, pick.model, pick.effort].filter(Boolean).join(" · ");
+/** A picked reviewer in words: the agent's name, its model's and its effort's, by their ids only when not listed. */
+function pickWords(pick: MakerPick, provider: Provider | undefined): string {
+  const model = pick.model ? (provider?.models.find((m) => m.id === pick.model)?.label ?? pick.model) : undefined;
+  const effort = pick.effort ? (provider?.efforts.find((e) => e.id === pick.effort)?.label ?? pick.effort) : undefined;
+  return [provider?.label ?? pick.agent, model, effort].filter(Boolean).join(" · ");
 }
 
 /** What a refused review says: plain words for the two the person can meet, else the engine's own. */
