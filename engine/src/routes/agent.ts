@@ -118,7 +118,8 @@ async function checkAfterReply(deps: EngineDeps, turnId: string, ctx: WorkerExec
     const turn = await deps.repos.agentTurns.get(turnId);
     if (!turn || turn.state !== "done" || !(await checksEveryAnswer(deps.repos, turn.ownerId))) return;
     const [chat, message] = await Promise.all([deps.repos.sessions.get(turn.sessionId), deps.repos.sessions.getMessage(turn.messageId)]);
-    if (!chat || !message) return;
+    // A reply judged before it was shown (chat/support-before.ts) is not checked again.
+    if (!chat || !message || (message.content && typeof message.content === "object" && !Array.isArray(message.content) && "citeCheck" in message.content)) return;
     await startCiteCheck(deps, { ownerId: turn.ownerId, chat, message }, (work) => ctx?.waitUntil(work));
   } catch (error) {
     console.warn(`Could not start checking the cites of turn ${turnId}: ${error instanceof Error ? error.message : String(error)}`);

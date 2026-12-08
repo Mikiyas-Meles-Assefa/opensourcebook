@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { WorkEnd, WorkSpec } from "../src/chat/agent/work";
-import { citedSentences, readVerdicts } from "../src/chat/cite-support";
+import { CHECKER_SYSTEM_PROMPT, checkerPrompt, citedSentences, neighbours, readVerdicts } from "../src/chat/cite-support";
 import { createDefaultSkills } from "../src/chat/default-skills";
 import { handleRequest } from "../src/index";
 import { createDefaultRegistry } from "../src/studio/default-registry";
@@ -63,34 +63,36 @@ async function setup(work = fakeWork(async () => ({ outcome: "done", text: "" })
   await call("/v1/sources", "POST", { text: SERIES, projectId: project.id });
   const chat = (await call(`/v1/projects/${project.id}/chats`, "POST", {})).body.chat;
 
-  /** A reply of the person's agent with three cites, written and left running or finished. */
-  const reply = async (finish = true) => {
+  /** Starts a turn and searches, as the agent does before it replies: the turn and the passage labels. */
+  const begin = async () => {
     await call(`/v1/chats/${chat.id}/messages`, "POST", { text: "When does a limit exist?" });
     const turn = started.at(-1)!;
     const limits = /^\[(S\d)#1/.exec((await back(turn, "tools", { name: "search_passages", arguments: { query: "one-sided limits agree" } })).body.text)![1];
     const series = /^\[(S\d)#1/.exec((await back(turn, "tools", { name: "search_passages", arguments: { query: "geometric series converges" } })).body.text)![1];
-    const written = await back(turn, "tools", {
-      name: "reply",
-      arguments: {
-        blocks: [
-          { kind: "paragraph", text: "A limit exists only when both one-sided limits agree.", cites: [{ passage: `${limits}#1`, quote: "both one-sided limits agree" }] },
-          {
-            kind: "bullets",
-            items: [
-              { text: "Values that differ on each side mean there is no limit, and the function is undefined there.", cites: [{ passage: `${limits}#1`, quote: "there is no limit at that point" }] },
-              { text: "Every series converges.", cites: [{ passage: `${series}#1`, quote: "A geometric series converges" }] },
-            ],
-          },
-        ],
-        covered: true,
-      },
-    });
+    return { turn, limits: limits!, series: series! };
+  };
+  /** The reply's blocks: three cites, the last on a sentence its passage does not back; `last` replaces that one. */
+  const blocks = (limits: string, series: string, last = { text: "Every series converges.", quote: "A geometric series converges" }) => [
+    { kind: "paragraph", text: "A limit exists only when both one-sided limits agree.", cites: [{ passage: `${limits}#1`, quote: "both one-sided limits agree" }] },
+    {
+      kind: "bullets",
+      items: [
+        { text: "Values that differ on each side mean there is no limit, and the function is undefined there.", cites: [{ passage: `${limits}#1`, quote: "there is no limit at that point" }] },
+        { text: last.text, cites: [{ passage: `${series}#1`, quote: last.quote }] },
+      ],
+    },
+  ];
+  const send = (turn: Started, list: unknown[]) => back(turn, "tools", { name: "reply", arguments: { blocks: list, covered: true } });
+  /** A reply of the person's agent with three cites, written and left running or finished. */
+  const reply = async (finish = true) => {
+    const { turn, limits, series } = await begin();
+    const written = await send(turn, blocks(limits, series));
     expect(written.body.isError).toBe(false);
     if (finish) await back(turn, "finish", { outcome: "done" });
     const messages = (await call(`/v1/chats/${chat.id}`)).body.messages;
     return messages.at(-1);
   };
-  return { engine, call, back, chat, reply, work, started };
+  return { engine, call, back, chat, reply, begin, blocks, send, work, started };
 }
 
 const VERDICTS = JSON.stringify({
@@ -188,22 +190,102 @@ describe("checking that a cited quote supports its sentence", () => {
     expect((await t.call(`/v1/chats/${t.chat.id}/messages/${mine.id}/check-cites`, "POST")).status).toBe(404);
   });
 
-  it("starts no turn after a reply while the setting is off, and checks every answer once it is on", async () => {
+  it("starts no turn before or after a reply while the setting is off", async () => {
     const t = await setup(fakeWork(async () => ({ outcome: "done", text: VERDICTS })));
     expect((await t.call("/v1/cite-checking")).body).toEqual({ everyAnswer: false });
     const first = await t.reply();
     await t.engine.settle();
     expect(t.work.specs).toHaveLength(0);
     expect(first.citeCheck).toBeUndefined();
-
-    expect((await t.call("/v1/cite-checking", "PUT", { everyAnswer: true })).body).toEqual({ everyAnswer: true });
     expect((await t.call("/v1/cite-checking", "PUT", { everyAnswer: "yes" })).status).toBe(400);
-    const second = await t.reply();
+  });
+});
+
+describe("with the setting on, the cites are checked before the reply is shown", () => {
+  async function on(answer: Parameters<typeof fakeWork>[0]) {
+    const t = await setup(fakeWork(answer));
+    expect((await t.call("/v1/cite-checking", "PUT", { everyAnswer: true })).body).toEqual({ everyAnswer: true });
+    return t;
+  }
+
+  it("sends weak cites back exactly once, with the reasons and to keep a line that is right, and keeps the fixed reply, saying how many were fixed", async () => {
+    const t = await on(async () => ({ outcome: "done", text: VERDICTS }));
+    const { turn, limits, series } = await t.begin();
+    const first = await t.send(turn, t.blocks(limits, series));
+    expect(first.body.isError).toBe(true);
+    expect(first.body.text).toContain('"If the left and right values differ, there is no limit at that point." only partly supports');
+    expect(first.body.text).toContain("It says only geometric series with a small ratio converge.");
+    expect(first.body.text).toContain("keep the sentence and its cite exactly as they are: never weaken or drop a correct claim to clear a flag");
+    // Nothing is shown while it is sent back.
+    expect((await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1).pieces).toEqual([]);
+    // The agent fixes the series line and keeps the other flagged one.
+    const fixed = t.blocks(limits, series, { text: "A geometric series converges when its ratio is smaller than one.", quote: "A geometric series converges when the ratio is smaller than one" });
+    const second = await t.send(turn, fixed);
+    expect(second.body.isError).toBe(false);
+    await t.back(turn, "finish", { outcome: "done" });
     await t.engine.settle();
     expect(t.work.specs).toHaveLength(1);
-    const checked = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.find((message: { id: string }) => message.id === second.id);
+    const shown = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1);
+    expect(shown.pieces[1].items[1].text).toBe("A geometric series converges when its ratio is smaller than one.");
+    expect(shown.citeCheck).toMatchObject({ state: "done", fixed: 1 });
+    expect(shown.cites.map((cite: { support?: unknown }) => cite.support)).toEqual([
+      { verdict: "supports", reason: "The passage says exactly this." },
+      { verdict: "partly", reason: "It says there is no limit, but not that the function is undefined." },
+      undefined,
+    ]);
+  });
+
+  it("never sends back twice: a reply sent again unchanged is shown with its marks", async () => {
+    const t = await on(async () => ({ outcome: "done", text: VERDICTS }));
+    const { turn, limits, series } = await t.begin();
+    expect((await t.send(turn, t.blocks(limits, series))).body.isError).toBe(true);
+    expect((await t.send(turn, t.blocks(limits, series))).body.isError).toBe(false);
+    await t.back(turn, "finish", { outcome: "done" });
+    await t.engine.settle();
+    expect(t.work.specs).toHaveLength(1);
+    const shown = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1);
+    expect(shown.citeCheck).toMatchObject({ state: "done" });
+    expect(shown.citeCheck.fixed).toBeUndefined();
+    expect(shown.cites[2].support).toMatchObject({ verdict: "not" });
+  });
+
+  it("shows the reply as it is, saying the check failed, when the checker's turn fails", async () => {
+    const t = await on(async () => ({ outcome: "failed", problem: "timedOut" }));
+    const { turn, limits, series } = await t.begin();
+    const sent = await t.send(turn, t.blocks(limits, series));
+    expect(sent.body.isError).toBe(false);
+    await t.back(turn, "finish", { outcome: "done" });
+    await t.engine.settle();
+    const shown = (await t.call(`/v1/chats/${t.chat.id}`)).body.messages.at(-1);
+    expect(shown.pieces[1].items[1].text).toBe("Every series converges.");
+    expect(shown.citeCheck).toMatchObject({ state: "failed", problem: "timedOut" });
+    expect(shown.cites.every((cite: { support?: unknown }) => cite.support === undefined)).toBe(true);
+    // No second check after the reply is done.
+    expect(t.work.specs).toHaveLength(1);
+  });
+
+  it("shows the reply as it is when every cite supports its sentence, and starts no check after it", async () => {
+    const t = await on(async () => ({ outcome: "done", text: JSON.stringify({ verdicts: [{ item: 1, verdict: "supports" }, { item: 2, verdict: "supports" }, { item: 3, verdict: "supports" }] }) }));
+    const checked = await t.reply();
+    await t.engine.settle();
+    expect(t.work.specs).toHaveLength(1);
     expect(checked.citeCheck).toMatchObject({ state: "done" });
-    expect(checked.cites[0].support).toEqual({ verdict: "supports", reason: "The passage says exactly this." });
+    expect(checked.cites[0].support).toEqual({ verdict: "supports" });
+  });
+});
+
+describe("the checker's verdicts and what it reads", () => {
+  it("reads an unsure verdict, or a flag with no concrete reason, as supported", () => {
+    const text = JSON.stringify({ verdicts: [{ item: 1, verdict: "unsure" }, { item: 2, verdict: "not" }, { item: 3, verdict: "partly", reason: "unclear" }, { item: 4, verdict: "not", reason: "It never says the ratio." }] });
+    expect(readVerdicts(text, 4)).toEqual([{ verdict: "supports" }, { verdict: "supports" }, { verdict: "supports" }, { verdict: "not", reason: "It never says the ratio." }]);
+  });
+
+  it("shows the passage with the text just before and after it, labelled as context", () => {
+    expect(neighbours(["one", "two", "three"], 1)).toEqual({ before: "one", after: "three" });
+    expect(neighbours(["one", "two"], 0)).toEqual({ after: "two" });
+    const prompt = checkerPrompt([{ sentence: "S", quote: "Q", passage: "two", before: "one", after: "three" }]);
+    expect(prompt).toContain("Passage:\ntwo\nSurrounding text, just before the passage (context only):\none\nSurrounding text, just after the passage (context only):\nthree");
+    expect(CHECKER_SYSTEM_PROMPT).toContain('When you are unsure, answer "supports"');
   });
 });
 
