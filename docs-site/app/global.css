@@ -111,6 +111,21 @@ html > body[data-scroll-locked] {
     color: var(--color-fd-muted-foreground);
   }
   .osb-table td:not(:first-child)[data-label='']::before { display: none; }
+  .osb-table td[data-short] { display: inline-block; margin-right: 1.25rem; }
+  .osb-table td[data-short]::before { display: inline; margin-right: 0.375rem; }
+}
+
+/* A code block's copy button sits on its own strip at the right edge, so a long line ends under it cleanly
+   instead of showing on both sides of it. */
+figure.shiki > div.absolute {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.5rem;
+  border-radius: 0;
+  backdrop-filter: none;
+  background: var(--color-fd-card);
+  box-shadow: -10px 0 10px -2px var(--color-fd-card);
 }
 
 /* Steps: a step's name when it is not a heading, and where it lives in the code, in small type under it. */

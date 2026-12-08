@@ -27,7 +27,11 @@ function Table({ children, ...props }: ComponentProps<'table'>) {
   const labels = head ? elements(elements(head.props.children)[0]?.props.children).map((th) => textOf(th.props.children)) : [];
   const labelled = parts.map((part) => part.type !== 'tbody' ? part : cloneElement(part, {},
     elements(part.props.children).map((tr) => cloneElement(tr, {},
-      elements(tr.props.children).map((td, i) => cloneElement(td as ReactElement<Record<string, unknown>>, { 'data-label': labels[i] ?? '' }))))));
+      elements(tr.props.children).map((td, i) => cloneElement(td as ReactElement<Record<string, unknown>>, {
+        'data-label': labels[i] ?? '',
+        // A mark such as ✓ stands beside its column's name, so a row of them reads on one line.
+        'data-short': i > 0 && textOf(td.props.children).trim().length <= 2 ? '' : undefined,
+      }))))));
   return (
     <div className="osb-table relative overflow-auto prose-no-margin my-6" tabIndex={0}>
       <table {...props}>{labelled}</table>
