@@ -1,6 +1,6 @@
 # How cite-checking works
 
-A cite says "this came from here". Open Sourcebook checks that the words a cite quotes really are in your source, before you see it. This page says exactly what that check does, what happens when a cite fails it, and what it does not check.
+A cite says "this came from here". Open Sourcebook checks that the words a cite quotes really are in your source, before you see it. This page says exactly what that check does, what happens when a cite fails it, how to ask your agent whether a quote supports its sentence in a chat answer, and what is not checked.
 
 ## What is checked
 
@@ -33,11 +33,36 @@ The agent is told which cites failed and why, and gets the chance to fix them: c
 | Flashcards, quiz, guide, audio | A card, question, point or part with a failing quote is not accepted until it is fixed. The whole thing is checked again at the end and gets one more round to fix it. If a cite still fails, it is not made, and the item says why. |
 | Video | A scene's cites are optional. A failing cite is left out and the scene stays. The finished video is checked once more, and a video with a cite that fails is not kept. |
 
+## Does the quote support the sentence?
+
+A real quote can sit next to a sentence it does not back up. For chat answers there is a second check for that, and it is yours to ask for.
+
+Under a finished answer, press **Check the cites**. Open Sourcebook starts a fresh turn of your own agent. That turn has no tools and does not see your chat. It gets only a list: each cited sentence, the words it quotes, and the whole passage they come from. For each one your agent says whether the passage backs up the sentence, with a one-line reason.
+
+| What your agent said | What you see on the cite |
+|---|---|
+| Supports | Nothing new |
+| Partly supports | A small **~** on the number; point at it or press it to read why |
+| May not support | A small **!** on the number, with the reason |
+| No verdict it could read | The cite says your agent couldn't judge it |
+
+Nothing in the answer is deleted or rewritten. The answer shows first; the marks arrive when the check is done. If your agent's turn fails, the answer says so and you can try again.
+
+To check every answer this way, turn on **Check the cites of every answer** in Settings › What makes what. It is off by default.
+
+Keep in mind:
+
+- **It is your agent's judgement, and it can be wrong.** It reads the passage the way it reads anything; a mark is a reason to look, not a ruling.
+- **It costs a turn.** Each check is one more turn of your agent: it takes time and uses your plan or key, like any reply.
+- **Only chat answers, and only cites that quote words.** Flashcards, quizzes, guides, audio and videos do not get this check yet.
+
 ## What is not checked
 
-The check is a text match. It proves the quoted words are in your source. It does not prove the claim is right.
+The word-for-word check is a text match. It proves the quoted words are in your source. It does not prove the claim is right, and the support check above does not either.
 
-- **Whether the passage supports the claim.** A real quote can sit next to a claim it does not back up.
+- **Whether the passage supports the claim, unless you check it.** A real quote can sit next to a claim it does not back up. The support check above asks your agent, and your agent can be wrong.
+- **Whether your source is right.** Both checks compare the answer with your source. If the source itself is wrong or out of date, a cite can pass both.
+- **Whether it is the best passage.** The agent cites what its search found. A passage elsewhere in your sources may say it better, or say something different.
 - **The agent's own wording.** Summaries, explanations, worked maths and conversions are the agent's. If the source says "1/4" and the answer says "25%" with "1/4" as its quote, the cite passes. Whether 25% is right is not checked.
 - **Parts with no cite.** Background the agent adds is shown as not from your sources, and is not checked at all.
 - **Flashcards without a quote.** A card may point at a passage without quoting it. That points you to the right passage, but there are no words to check.
@@ -46,4 +71,4 @@ The check is a text match. It proves the quoted words are in your source. It doe
 
 One thing helps a little beyond the text match. In flashcards, guides and audio, a number or a bold key term that appears in none of the item's passages is pointed out to the agent while it writes, so it can cite the passage that says it or mark it as its own. The card, point or part is kept either way.
 
-So a cite you can press is your source's real words, at the right spot. Whether it means what the answer says it means is yours to judge: press it and read.
+So a cite you can press is your source's real words, at the right spot. Whether it means what the answer says it means is yours to judge: press it and read. In the chat, **Check the cites** gives you a second opinion from your agent.

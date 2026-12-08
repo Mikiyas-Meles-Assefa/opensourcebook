@@ -6,7 +6,9 @@ A version is the `version` in the root `package.json`. Tag it as `v` and that nu
 
 ## Unreleased
 
-Nothing yet. What lands on main after 0.3.1 goes here, one line each, and moves into the next version's notes when it is tagged.
+What lands on main after 0.3.1 goes here, one line each, and moves into the next version's notes (0.3.2) when it is tagged.
+
+- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. Off by default for every answer (Settings › What makes what); it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
 
 ## 0.3.1
 
