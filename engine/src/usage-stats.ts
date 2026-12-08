@@ -5,7 +5,8 @@
  *
  *   install    a random id made when the person chose Share, kept in `owner_settings`, dropped when they turn it off
  *   event      video_made or video_failed
- *   agent      the agent it was made with ("claude-code"), model ("opus") and style ("chalk"), as short names
+ *   agent      the agent it was made with ("claude"), model ("opus") and style ("chalk"), each only when it is one
+ *              Open Sourcebook knows built in (`knownNamesOf`), else "other", so a name the person typed never leaves
  *   seconds    how long the making took
  *   errorCode  for a failure, its code ("timed_out"), never its message
  *   version    this copy's version, and os: mac, windows or linux
@@ -16,6 +17,8 @@
 import { failureCodeOfJob } from "./jobs/failure-words";
 import type { GenerationJob } from "./jobs/types";
 import { agentPickOf } from "./engines/agent-fields";
+import type { AgentStatus } from "./chat/agent/connector";
+import { refreshScenesStatus, type ScenesClient, type ScenesStatus } from "./engines/video/scenes/client";
 import type { JsonValue } from "./studio/types";
 import type { FetchLike } from "./types";
 
@@ -88,6 +91,60 @@ export function osName(platform: string | undefined): UsageReport["os"] | undefi
   return platform === "darwin" ? "mac" : platform === "win32" ? "windows" : platform === "linux" ? "linux" : undefined;
 }
 
+/** What a name that is not a known built-in one is sent as. */
+export const OTHER = "other";
+/** What an agent, model or style that was not picked is sent as: the default decided. */
+export const AUTO = "auto";
+
+/**
+ * The names a report may carry as they are: the agents the connector runs (its registry's ids), the models their
+ * adapters know (a model the connector lists with a known maker, or an adapter's own default), and the styles the
+ * scenes service draws in (its styles folder). Read from what the connector and the scenes service say, never listed
+ * here. Anything else, such as a model the person named in their agent's own settings, is sent as "other".
+ */
+export interface KnownNames {
+  agents: ReadonlySet<string>;
+  /** By agent id. */
+  models: ReadonlyMap<string, ReadonlySet<string>>;
+  styles: ReadonlySet<string>;
+}
+
+/** No names known: every agent, model and style that was picked goes as "other". */
+export const NO_NAMES: KnownNames = { agents: new Set(), models: new Map(), styles: new Set() };
+
+/** The known names, from the connector's status and the scenes service's (either may be missing or unreachable). */
+export function knownNamesOf(agents: AgentStatus | undefined, scenes: ScenesStatus | undefined): KnownNames {
+  const agentIds = new Set<string>();
+  const models = new Map<string, Set<string>>();
+  for (const agent of agents?.reachable ? (agents.agents ?? []) : []) {
+    if (typeof agent.id !== "string" || !NAME.test(agent.id)) continue;
+    agentIds.add(agent.id);
+    const ids = new Set<string>();
+    for (const model of agent.models ?? []) if (model.maker && NAME.test(model.id)) ids.add(model.id);
+    for (const model of [agent.defaultModels?.chat, agent.defaultModels?.work]) if (model && NAME.test(model)) ids.add(model);
+    models.set(agent.id, ids);
+  }
+  const styles = new Set((scenes?.reachable ? scenes.styles : []).map((style) => style.id).filter((id) => NAME.test(id)));
+  return { agents: agentIds, models, styles };
+}
+
+/** Reads the known names when a report is made: the connector's status and the scenes service's (kept 20 seconds). */
+export function usageNamesFrom(sources: { agents?: { status(): Promise<AgentStatus> }; scenes?: ScenesClient }): () => Promise<KnownNames> {
+  return async () => {
+    const [agents, scenes] = await Promise.all([
+      sources.agents?.status().catch(() => undefined),
+      sources.scenes ? refreshScenesStatus(sources.scenes).catch(() => undefined) : undefined,
+    ]);
+    return knownNamesOf(agents, scenes);
+  };
+}
+
+/** A picked name as it is sent: "auto" when none was picked, itself when it is known, else "other". */
+export function knownName(value: unknown, known: ReadonlySet<string> | undefined): string {
+  if (value === undefined || value === null || value === "" || value === AUTO) return AUTO;
+  return typeof value === "string" && known?.has(value) ? value : OTHER;
+}
+
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 /** Whether a finished job is a video's making that counts: a made or failed video, not a scene made again or a review asked for after. */
@@ -101,9 +158,10 @@ export function eventOf(job: GenerationJob): UsageReport["event"] | undefined {
 
 /**
  * The report for a finished job, or undefined when it is not one that counts. The agent and model are the ones it
- * was made on when the maker said (`state.madeOn`), else the ones its settings picked, else "auto".
+ * was made on when the maker said (`state.madeOn`), else the ones its settings picked, else "auto"; each name goes
+ * as it is only when it is in `known`, else as "other".
  */
-export function reportOf(job: GenerationJob, at: { install: string; version: string; os: UsageReport["os"] }): UsageReport | undefined {
+export function reportOf(job: GenerationJob, at: { install: string; version: string; os: UsageReport["os"] }, known: KnownNames = NO_NAMES): UsageReport | undefined {
   const event = eventOf(job);
   if (!event) return undefined;
   const settings = record(record(job.input).settings);
@@ -113,12 +171,13 @@ export function reportOf(job: GenerationJob, at: { install: string; version: str
   const finished = Date.parse(job.finishedAt ?? "");
   const seconds = Number.isFinite(started) && Number.isFinite(finished) ? Math.min(86_400, Math.max(0, Math.round((finished - started) / 1000))) : 0;
   const code = event === "video_failed" ? (failureCodeOfJob(job) ?? (job.status === "dead" ? "dead" : undefined)) : undefined;
+  const agent = knownName(madeOn.agent ?? picked.agent, known.agents);
   return {
     install: at.install,
     event,
-    agent: shortName(madeOn.agent ?? picked.agent, "auto"),
-    model: shortName(madeOn.model ?? picked.model, "auto"),
-    style: shortName(settings.style, "auto"),
+    agent,
+    model: knownName(madeOn.model ?? picked.model, known.models.get(agent)),
+    style: knownName(settings.style, known.styles),
     seconds,
     ...(code ? { errorCode: shortName(code, "unknown") } : {}),
     version: at.version,
@@ -133,6 +192,8 @@ export interface UsageReporterOptions {
   version: string;
   /** `process.platform`. */
   platform: string | undefined;
+  /** The built-in names a report may carry (`usageNamesFrom`); without it every picked name goes as "other". */
+  known?: () => Promise<KnownNames>;
   url?: string;
 }
 
@@ -161,7 +222,8 @@ export class UsageReporter {
     if ((await usageSharing(this.o.repos, job.ownerId)) !== true) return;
     const install = await this.o.repos.ownerSettings.get(job.ownerId, USAGE_INSTALL_KEY);
     if (typeof install !== "string" || !INSTALL.test(install)) return;
-    const report = reportOf(job, { install, version: this.o.version, os });
+    const known = this.o.known ? await this.o.known().catch(() => NO_NAMES) : NO_NAMES;
+    const report = reportOf(job, { install, version: this.o.version, os }, known);
     if (!report) return;
     await this.o.fetch(this.o.url ?? COUNTER_USAGE_URL, {
       method: "POST",

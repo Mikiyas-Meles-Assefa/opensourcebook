@@ -5,7 +5,9 @@
 import { describe, expect, it } from "vitest";
 import type { GenerationJob } from "../src/jobs/types";
 import type { JsonValue } from "../src/studio/types";
-import { MADE_ON_KEY, USAGE_INSTALL_KEY, USAGE_SHARE_KEY, UsageReporter, reportOf, setUsageSharing, shortName, usageSharing } from "../src/usage-stats";
+import type { AgentStatus } from "../src/chat/agent/connector";
+import type { ScenesStatus } from "../src/engines/video/scenes/client";
+import { MADE_ON_KEY, NO_NAMES, USAGE_INSTALL_KEY, USAGE_SHARE_KEY, UsageReporter, knownNamesOf, reportOf, setUsageSharing, shortName, usageSharing } from "../src/usage-stats";
 
 function settingsStore() {
   const kept = new Map<string, JsonValue>();
@@ -36,7 +38,7 @@ function job(over: Partial<GenerationJob> = {}): GenerationJob {
     retryable: false,
     errorMessage: "The agent said: my secret brief about cells failed",
     input: { title: "Private title", prompt: "Private brief", sources: [{ sourceId: "s1" }], settings: { style: "chalk", agent: "agent:codex:gpt-5" } },
-    state: { [MADE_ON_KEY]: { agent: "claude-code", model: "opus" } },
+    state: { [MADE_ON_KEY]: { agent: "claude", model: "opus" } },
     createdAt: "2026-12-07T10:00:00.000Z",
     updatedAt: "2026-12-07T10:02:00.000Z",
     startedAt: "2026-12-07T10:00:30.000Z",
@@ -44,6 +46,29 @@ function job(over: Partial<GenerationJob> = {}): GenerationJob {
     ...over,
   };
 }
+
+/** What the connector and the scenes service say, as the engine reads them. */
+const CONNECTOR: AgentStatus = {
+  reachable: true,
+  agents: [
+    {
+      id: "claude",
+      label: "Claude Code",
+      installed: true,
+      models: [{ id: "opus", label: "Opus", maker: "anthropic" }, { id: "sonnet", label: "Sonnet", maker: "anthropic" }],
+      defaultModels: { work: "sonnet" },
+    },
+    {
+      id: "codex",
+      label: "Codex",
+      installed: true,
+      // A model the agent's own settings name (its maker unknown) is not a built-in one.
+      models: [{ id: "gpt-5", label: "GPT-5", maker: "openai" }, { id: "my-private-finetune", label: "My private finetune" }],
+    },
+  ],
+};
+const SCENES: ScenesStatus = { reachable: true, styles: [{ id: "chalk", label: "Chalk", description: "d", offered: true }, { id: "ink", label: "Ink", description: "d", offered: false }] };
+const KNOWN = knownNamesOf(CONNECTOR, SCENES);
 
 function reporter(store: ReturnType<typeof settingsStore>, platform = "darwin") {
   const sent: Array<{ url: string; init: RequestInit | undefined }> = [];
@@ -55,6 +80,7 @@ function reporter(store: ReturnType<typeof settingsStore>, platform = "darwin") 
     },
     version: "0.3.1",
     platform,
+    known: async () => KNOWN,
   });
   return { r, sent };
 }
@@ -88,7 +114,7 @@ describe("usage statistics", () => {
     expect(sent[0]!.url).toBe("https://api.opensourcebook.app/v1/usage");
     expect(sent[0]!.init?.method).toBe("POST");
     const body = JSON.parse(String(sent[0]!.init?.body)) as Record<string, unknown>;
-    expect(body).toEqual({ install, event: "video_made", agent: "claude-code", model: "opus", style: "chalk", seconds: 94, version: "0.3.1", os: "mac" });
+    expect(body).toEqual({ install, event: "video_made", agent: "claude", model: "opus", style: "chalk", seconds: 94, version: "0.3.1", os: "mac" });
     for (const key of Object.keys(body)) expect(ALLOWED).toContain(key);
     expect(String(sent[0]!.init?.body)).not.toMatch(/Private|secret|s1/);
   });
@@ -132,5 +158,33 @@ describe("usage statistics", () => {
     expect(shortName("x".repeat(80), "auto")).toHaveLength(48);
     const plain = reportOf(job({ state: {}, input: { sources: [] } }), { install: "0".repeat(32), version: "0.3.1", os: "linux" });
     expect(plain).toMatchObject({ agent: "auto", model: "auto", style: "auto" });
+  });
+
+  it("only built-in names leave as they are: a name typed by the person, or one not known, goes as other", async () => {
+    const at = { install: "0".repeat(32), version: "0.3.1", os: "mac" as const };
+    const typed = job({ state: { [MADE_ON_KEY]: { agent: "codex", model: "my-private-finetune" } }, input: { sources: [], settings: { style: "my secret style" } } });
+    expect(reportOf(typed, at, KNOWN)).toMatchObject({ agent: "codex", model: "other", style: "other" });
+    const unknownAgent = job({ state: { [MADE_ON_KEY]: { agent: "my-own-agent", model: "opus" } }, input: { sources: [], settings: { style: "ink" } } });
+    expect(reportOf(unknownAgent, at, KNOWN)).toMatchObject({ agent: "other", model: "other", style: "ink" });
+    // A model known for one agent is not known for another.
+    const crossed = job({ state: { [MADE_ON_KEY]: { agent: "codex", model: "opus" } } });
+    expect(reportOf(crossed, at, KNOWN)).toMatchObject({ agent: "codex", model: "other", style: "chalk" });
+    // An adapter's own default model counts as built in.
+    expect(reportOf(job({ state: { [MADE_ON_KEY]: { agent: "claude", model: "sonnet" } } }), at, KNOWN)?.model).toBe("sonnet");
+    // Nothing known (the connector and scenes not reachable): every picked name goes as other, an unpicked one as auto.
+    expect(reportOf(job(), at, knownNamesOf({ reachable: false }, { reachable: false, styles: [] }))).toMatchObject({ agent: "other", model: "other", style: "other" });
+    expect(reportOf(job(), at, NO_NAMES)).toMatchObject({ agent: "other", model: "other", style: "other" });
+    expect(reportOf(job({ state: {}, input: { sources: [] } }), at, NO_NAMES)).toMatchObject({ agent: "auto", model: "auto", style: "auto" });
+  });
+
+  it("a reporter without the known names sends every picked name as other, and one whose lookup fails too", async () => {
+    const store = settingsStore();
+    await setUsageSharing(store, "owner", true);
+    for (const known of [undefined, async () => Promise.reject(new Error("down"))]) {
+      const sent: string[] = [];
+      const r = new UsageReporter({ repos: store, fetch: async (_url, init) => (sent.push(String(init?.body)), new Response(null, { status: 204 })), version: "0.3.1", platform: "darwin", ...(known ? { known } : {}) });
+      await r.onJobFinished(job());
+      expect(JSON.parse(sent[0]!)).toMatchObject({ agent: "other", model: "other", style: "other" });
+    }
   });
 });
