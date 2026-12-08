@@ -1,15 +1,35 @@
-// The counter's handlers, run in Node with a stand-in database, cache and GitHub: node --test install/counter/test/
+// The counter's handlers, run in Node with a stand-in database (SQLite with the counter's own schema), cache and GitHub:
+// node --test install/counter/test/
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { handle, parseUsage, slimRelease, MAX_BODY } from "../worker.js";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { handle, parseUsage, slimRelease, KNOWN, LIMITS, MAX_BODY } from "../worker.js";
 
-/** A stand-in D1: records each statement and its values, and keeps the counts the SQL would keep. */
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "..", "..", "..");
+
+/** A stand-in D1 on SQLite in memory, with schema.sql applied: prepare, bind, run, first, all, batch. */
 function fakeDb() {
-  const runs = [];
-  const prepare = (sql) => ({
-    bind: (...values) => ({ sql, values, run: async () => runs.push({ sql, values }) }),
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(join(HERE, "..", "schema.sql"), "utf8"));
+  const statement = (sql, values = []) => ({
+    sql,
+    values,
+    bind: (...bound) => statement(sql, bound),
+    run: async () => ({ success: true, meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
+    first: async () => db.prepare(sql).get(...values) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...values) }),
   });
-  return { runs, prepare, batch: async (statements) => statements.forEach((s) => runs.push({ sql: s.sql, values: s.values })) };
+  return {
+    prepare: (sql) => statement(sql),
+    batch: async (statements) => Promise.all(statements.map((s) => s.run())),
+    rows: (sql) => db.prepare(sql).all().map((row) => ({ ...row })),
+    /** Every value stored in every table, as text, to look for what must never be there. */
+    dump: () => JSON.stringify(["checks", "usage", "installs", "limits"].flatMap((t) => { try { return db.prepare(`SELECT * FROM ${t}`).all(); } catch { return []; } })),
+  };
 }
 
 function fakeCache() {
@@ -57,16 +77,18 @@ test("latest answers with GitHub's release, only the fields the app reads", asyn
 test("latest counts by day, version and os, and nothing about the address", async () => {
   const env = { DB: fakeDb(), CACHE: fakeCache() };
   await handle(latest("?v=v0.3.0&os=windows"), env, { fetchImpl: github().fetchImpl, now: NOW });
-  assert.equal(env.DB.runs.length, 1);
-  assert.deepEqual(env.DB.runs[0].values, ["2026-12-07", "0.3.0", "windows"]);
-  assert.ok(!JSON.stringify(env.DB.runs).includes("203.0.113.9"));
+  await handle(latest("?v=0.3.0&os=windows"), env, { fetchImpl: github().fetchImpl, now: NOW });
+  assert.deepEqual(env.DB.rows("SELECT day, version, os, count FROM checks"), [{ day: "2026-12-07", version: "0.3.0", os: "windows", count: 2 }]);
+  assert.ok(!env.DB.dump().includes("203.0.113.9"));
   assert.ok(!JSON.stringify([...env.CACHE.map.values()]).includes("203.0.113.9"));
 });
 
 test("latest files a version or os it does not know under other", async () => {
   const env = { DB: fakeDb(), CACHE: fakeCache() };
   await handle(latest("?v=<script>&os=amiga"), env, { fetchImpl: github().fetchImpl, now: NOW });
-  assert.deepEqual(env.DB.runs[0].values, ["2026-12-07", "other", "other"]);
+  // Shaped like a version, but no real release's: a major past 9, a part with a leading zero, a made-up pre-release.
+  for (const v of ["1234.5.6", "0.03.1", "0.3.1-x.1", "0.3.1-beta.100", "0.3.100"]) await handle(latest(`?v=${v}&os=mac`), env, { fetchImpl: github().fetchImpl, now: NOW });
+  assert.deepEqual(env.DB.rows("SELECT version, os, count FROM checks ORDER BY os"), [{ version: "other", os: "mac", count: 5 }, { version: "other", os: "other", count: 1 }]);
 });
 
 test("latest asks GitHub once an hour, and keeps the old answer when GitHub fails", async () => {
@@ -87,7 +109,7 @@ test("latest says so when there is no release, or GitHub fails with nothing cach
   assert.equal((await handle(latest(""), { DB: fakeDb(), CACHE: fakeCache() }, { fetchImpl: github({}, 503).fetchImpl, now: NOW })).status, 502);
 });
 
-const GOOD = { install: "a".repeat(32), event: "video_made", agent: "claude-code", model: "opus", style: "chalk", seconds: 94.6, version: "0.3.1", os: "mac" };
+const GOOD = { install: "a".repeat(32), event: "video_made", agent: "claude", model: "opus", style: "chalkboard", seconds: 94.6, version: "0.3.1", os: "mac" };
 const usage = (body, headers = {}) =>
   new Request("https://api.opensourcebook.app/v1/usage", {
     method: "POST",
@@ -99,15 +121,17 @@ test("usage adds one to the day's count and notes the install, nothing else", as
   const env = { DB: fakeDb() };
   const res = await handle(usage(GOOD), env, { now: NOW });
   assert.equal(res.status, 204);
-  assert.equal(env.DB.runs.length, 2);
-  assert.deepEqual(env.DB.runs[0].values, ["2026-12-07", "video_made", "claude-code", "opus", "chalk", "", "0.3.1", "mac", 95]);
-  assert.deepEqual(env.DB.runs[1].values, ["2026-12-07", "a".repeat(32)]);
-  assert.ok(!JSON.stringify(env.DB.runs).includes("203.0.113.9"));
+  assert.equal((await handle(usage(GOOD), env, { now: NOW })).status, 204);
+  assert.deepEqual(env.DB.rows("SELECT * FROM usage"), [
+    { day: "2026-12-07", event: "video_made", agent: "claude", model: "opus", style: "chalkboard", error_code: "", version: "0.3.1", os: "mac", count: 2, seconds: 190 },
+  ]);
+  assert.deepEqual(env.DB.rows("SELECT * FROM installs"), [{ day: "2026-12-07", install: "a".repeat(32) }]);
+  assert.ok(!env.DB.dump().includes("203.0.113.9"));
 });
 
 test("usage takes a failure with its error code", async () => {
-  const parsed = parseUsage(JSON.stringify({ ...GOOD, event: "video_failed", errorCode: "agent_timeout" }));
-  assert.equal(parsed.usage.errorCode, "agent_timeout");
+  const parsed = parseUsage(JSON.stringify({ ...GOOD, event: "video_failed", errorCode: "timed_out" }));
+  assert.equal(parsed.usage.errorCode, "timed_out");
 });
 
 test("usage refuses unknown fields, missing fields, wrong kinds and long text", () => {
@@ -122,6 +146,8 @@ test("usage refuses unknown fields, missing fields, wrong kinds and long text", 
   assert.equal(parseUsage(JSON.stringify({ ...GOOD, agent: "has space" })).error, "bad_field:agent");
   assert.equal(parseUsage(JSON.stringify({ ...GOOD, install: "not-an-id" })).error, "bad_field:install");
   assert.equal(parseUsage(JSON.stringify({ ...GOOD, errorCode: "x" })).error, "bad_field:errorCode");
+  assert.equal(parseUsage(JSON.stringify({ ...GOOD, version: "9999.1.1" })).error, "bad_field:version");
+  assert.equal(parseUsage(JSON.stringify({ ...GOOD, agent: 3 })).error, "bad_field:agent");
   assert.equal(parseUsage("[1]").error, "not_json_object");
   assert.equal(parseUsage("{").error, "not_json_object");
 });
@@ -147,4 +173,64 @@ test("no answer carries CORS headers", async () => {
 test("slimRelease drops what is not a release", () => {
   assert.equal(slimRelease(null), undefined);
   assert.equal(slimRelease({ name: "x" }), undefined);
+});
+
+test("a name not on its field's fixed list is stored as other", async () => {
+  const typed = parseUsage(JSON.stringify({ ...GOOD, event: "video_failed", agent: "my-own-agent", model: "my-private-finetune", style: "secret-style", errorCode: "my_code" })).usage;
+  assert.deepEqual([typed.agent, typed.model, typed.style, typed.errorCode], ["other", "other", "other", "other"]);
+  const built = parseUsage(JSON.stringify({ ...GOOD, event: "video_failed", agent: "auto", model: "auto", style: "auto", errorCode: "timed_out" })).usage;
+  assert.deepEqual([built.agent, built.model, built.style, built.errorCode], ["auto", "auto", "auto", "timed_out"]);
+  const env = { DB: fakeDb() };
+  await handle(usage({ ...GOOD, model: "my-private-finetune" }), env, { now: NOW });
+  assert.equal(env.DB.rows("SELECT model FROM usage")[0].model, "other");
+  assert.ok(!env.DB.dump().includes("finetune"));
+});
+
+test("the fixed lists are this repository's built-in names: the connector's agents and models, the styles and the failure codes", async () => {
+  const { createDefaultAgents } = await import(pathToFileURL(join(ROOT, "services", "agent-connector", "src", "agents", "registry.ts")).href);
+  const agents = createDefaultAgents().list();
+  const sorted = (list) => [...new Set(list)].sort();
+  assert.deepEqual(sorted(KNOWN.agent), sorted(["auto", ...agents.map((a) => a.id)]));
+  const models = agents.flatMap((a) => [...(a.models ?? []).map((m) => m.id), a.defaultModels?.chat, a.defaultModels?.work].filter(Boolean));
+  assert.deepEqual(sorted(KNOWN.model), sorted(["auto", ...models]));
+  const styles = readdirSync(join(ROOT, "services", "scenes", "styles")).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, ""));
+  assert.deepEqual(sorted(KNOWN.style), sorted(["auto", ...styles]));
+  const words = readFileSync(join(ROOT, "engine", "src", "jobs", "failure-words.ts"), "utf8");
+  const codes = [...(/JOB_FAILURE_CODES = \[([\s\S]*?)\] as const/.exec(words)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(codes.length > 10);
+  // "dead" for a job that gave up for good, "unknown" for a failure with no code: what the engine sends besides its codes.
+  assert.deepEqual(sorted(KNOWN.errorCode), sorted([...codes, "dead", "unknown"]));
+});
+
+test("one install id is counted at most so many times a day; past it, 429 and nothing counted", async () => {
+  const env = { DB: fakeDb() };
+  for (let i = 0; i < LIMITS.installEvents; i++) assert.equal((await handle(usage(GOOD), env, { now: NOW })).status, 204);
+  const over = await handle(usage(GOOD), env, { now: NOW });
+  assert.equal(over.status, 429);
+  assert.equal(env.DB.rows("SELECT count FROM usage")[0].count, LIMITS.installEvents);
+  // A new day starts again.
+  assert.equal((await handle(usage(GOOD), env, { now: new Date("2026-12-08T12:00:00Z") })).status, 204);
+});
+
+test("new install ids, new usage rows and new check rows are capped a day, so the tables cannot be grown on purpose", async (t) => {
+  const saved = { ...LIMITS };
+  t.after(() => Object.assign(LIMITS, saved));
+  Object.assign(LIMITS, { newInstalls: 3, newUsageRows: 2, newCheckRows: 2 });
+  const env = { DB: fakeDb(), CACHE: fakeCache() };
+  const id = (n) => n.toString(16).padStart(32, "0");
+  // New ids: three a day, then 429 and no row for the fourth.
+  for (let n = 1; n <= 3; n++) assert.equal((await handle(usage({ ...GOOD, install: id(n) }), env, { now: NOW })).status, 204);
+  assert.equal((await handle(usage({ ...GOOD, install: id(4) }), env, { now: NOW })).status, 429);
+  assert.equal(env.DB.rows("SELECT * FROM installs").length, 3);
+  assert.equal(env.DB.rows(`SELECT * FROM limits WHERE key = 'install:${id(4)}'`).length, 0);
+  // New rows: one exists, one more may be added, then a new combination is refused while the existing ones still count.
+  const seen = { ...GOOD, install: id(1) };
+  assert.equal((await handle(usage({ ...seen, style: "ink" }), env, { now: NOW })).status, 204);
+  assert.equal((await handle(usage({ ...seen, style: "neon" }), env, { now: NOW })).status, 429);
+  assert.equal((await handle(usage(seen), env, { now: NOW })).status, 204);
+  assert.equal(env.DB.rows("SELECT * FROM usage").length, 2);
+  // Checks: past the cap of new rows, a check is still answered and counted under version other.
+  for (const v of ["0.3.0", "0.3.1", "0.2.9", "0.2.8"]) assert.equal((await handle(latest(`?v=${v}&os=mac`), env, { fetchImpl: github().fetchImpl, now: NOW })).status, 200);
+  assert.deepEqual(env.DB.rows("SELECT version, count FROM checks ORDER BY version"), [{ version: "0.3.0", count: 1 }, { version: "0.3.1", count: 1 }, { version: "other", count: 2 }]);
+  assert.ok(!env.DB.dump().includes("203.0.113.9"));
 });

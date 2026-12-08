@@ -8,6 +8,16 @@ The lines are kept under the day they landed and are never reordered, because an
 
 - A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
 - A finished video that wasn't reviewed has "Review this video": a fresh viewer watches it, then its maker fixes what they found and anything you asked for. The video before the review stays beside the reviewed one, and you keep whichever you like.
+- In-app updates now download only from Open Sourcebook's own GitHub releases, and usage statistics send an agent, model or style only when it is a built-in one (anything else is sent as "other").
+- In a copied project's chats, plans and things made in the original show as a plain note and can no longer change the original.
+- A scene the agent draws with a lifted shadow, dashes, a clip or a tint is no longer refused.
+- "Use my script" no longer refuses a scene over curly or straight quotes, "…" or "...", spacing around dashes or unusual spaces, and a script too short for a video is turned down at once with how many words it needs.
+- A stopped video goes on with your script as it is now, and without it once Use my script is off. A stray `*` no longer shows up in a video's words or captions.
+- Asking for a review of a finished video keeps how it sounds: one made without sound stays silent, and one made in a voice that is no longer set up is not spoken again in another voice. Stopping a review takes you back to Review this video, and the reviewer you pick shows by name.
+- Installing an agent from the app runs only with your yes to the exact line shown, an install that takes too long is fully stopped, and the Install button can't start the same install twice.
+- `opensourcebook source add --use-anyway` adds a link whose page says it is gone or broken, and a link you already saved is no longer questioned when its page has since gone.
+- The model list no longer re-checks your agent on every ask after a failure, and signing out of Claude Code or Codex shows at once.
+- French setup counts its steps right.
 - Setting up ElevenLabs or Speechify now shows what it costs (with a link to its prices), numbered steps to get a key with the pages to open, and where to paste it, with the free voice on this computer and its Install button right beside it.
 
 ## 2026-12-07
@@ -25,7 +35,7 @@ The lines are kept under the day they landed and are never reordered, because an
 - Open Sourcebook now speaks Brazilian Portuguese, thanks to @MrN3wbi3.
 - Open Sourcebook can now be shown in French, thanks to @devrajbando.
 - Every error has a "Report this" button that shows the short report first (app version, system, agent and error code, nothing from your sources) and opens it as a new GitHub issue in your browser for you to send.
-- Open Sourcebook now asks once whether to share usage statistics (only counts: videos made, the agent used, whether they failed, never your files, text or prompts), and Settings › Updates has switches for that and for checking for updates automatically.
+- Open Sourcebook now asks once whether to share usage statistics. Only anonymous numbers: which features are used, and how many people use Open Sourcebook. Settings › Updates has switches for that and for checking for updates automatically.
 - The desktop app looks for a newer version through Open Sourcebook's own small server, sending only the version and the system, and goes to GitHub as before when that server does not answer.
 - The docs now have measured time and cost per minute of video for each agent and model, a free setup with exactly what to click, a page on what leaves your computer, and pages on how Open Sourcebook is built, with a picture of how the parts connect.
 - The time and cost page is now Compare models: a short answer first, one table of every agent, model and effort, two charts you can hover, the same topic at each effort to watch side by side, and what we learned.

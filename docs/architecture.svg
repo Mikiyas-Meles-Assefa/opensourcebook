@@ -44,7 +44,8 @@
   <rect x="542" y="272" width="56" height="44" rx="6" fill="#ffffff" stroke="#15803d"/>
   <text x="570" y="298" font-size="11" fill="#0f172a" text-anchor="middle">ffmpeg</text>
   <rect x="606" y="272" width="64" height="44" rx="6" fill="#ffffff" stroke="#15803d"/>
-  <text x="638" y="298" font-size="11" fill="#0f172a" text-anchor="middle">voice</text>
+  <text x="638" y="291" font-size="11" fill="#0f172a" text-anchor="middle">voice</text>
+  <text x="638" y="306" font-size="11" fill="#0f172a" text-anchor="middle">(Kokoro)</text>
 
   <!-- Agent connector -->
   <rect x="40" y="430" width="240" height="84" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
@@ -63,6 +64,25 @@
   <text x="846" y="92" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Your phone</text>
   <text x="846" y="112" font-size="12" fill="#334155" text-anchor="middle">on the same Wi-Fi,</text>
   <text x="846" y="128" font-size="12" fill="#334155" text-anchor="middle">opened by a QR code</text>
+
+  <!-- Update server -->
+  <rect x="748" y="152" width="196" height="64" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+  <text x="846" y="174" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">api.opensourcebook.app</text>
+  <text x="846" y="192" font-size="12" fill="#334155" text-anchor="middle">the update check; usage</text>
+  <text x="846" y="207" font-size="12" fill="#334155" text-anchor="middle">counts only if you Share</text>
+
+  <!-- Voice service -->
+  <rect x="748" y="236" width="196" height="86" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+  <text x="846" y="260" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Voice service</text>
+  <text x="846" y="279" font-size="12" fill="#334155" text-anchor="middle">ElevenLabs or Speechify,</text>
+  <text x="846" y="294" font-size="12" fill="#334155" text-anchor="middle">with your key. Kokoro runs</text>
+  <text x="846" y="309" font-size="12" fill="#334155" text-anchor="middle">on this computer instead</text>
+
+  <!-- Web pages -->
+  <rect x="748" y="340" width="196" height="72" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+  <text x="846" y="363" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Web pages</text>
+  <text x="846" y="382" font-size="12" fill="#334155" text-anchor="middle">links you add as sources,</text>
+  <text x="846" y="397" font-size="12" fill="#334155" text-anchor="middle">pages your agent opens</text>
 
   <!-- Provider -->
   <rect x="748" y="430" width="196" height="84" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
@@ -89,6 +109,14 @@
     <line x1="470" y1="330" x2="284" y2="440"/>
     <!-- connector to agent -->
     <line x1="280" y1="472" x2="416" y2="472"/>
+    <!-- launcher or desktop app to the update server -->
+    <path d="M660,142 V184 H744"/>
+    <!-- scenes to the voice service -->
+    <line x1="684" y1="279" x2="744" y2="279"/>
+    <!-- engine reads link sources -->
+    <path d="M260,310 V376 H744"/>
+    <!-- agent opens pages -->
+    <line x1="684" y1="440" x2="744" y2="404"/>
     <!-- agent to provider -->
     <line x1="684" y1="472" x2="744" y2="472"/>
   </g>
@@ -101,8 +129,11 @@
     <text x="348" y="306" text-anchor="middle">the mp4</text>
     <text x="112" y="372" text-anchor="end">turns</text>
     <text x="208" y="372">tool calls</text>
-    <text x="386" y="378" text-anchor="middle" transform="rotate(-30 386 378)">video turns</text>
+    <text x="418" y="354" text-anchor="middle" transform="rotate(-30 418 354)">video turns</text>
     <text x="348" y="465" text-anchor="middle">runs it</text>
     <text x="724" y="465" text-anchor="middle">requests</text>
+    <text x="704" y="177" text-anchor="middle">version</text>
+    <text x="714" y="272" text-anchor="middle">text</text>
+    <text x="600" y="369" text-anchor="middle">reads link sources</text>
   </g>
 </svg>

@@ -18,7 +18,7 @@ import { Jobs, type JobsOptions } from "../../src/jobs.ts";
 import { VIEWER_MINUTES, VIEWER_SYSTEM } from "../../src/review.ts";
 import { createScenesServer } from "../../src/server.ts";
 import { allStyles, listStyles } from "../../src/styles.ts";
-import { voiceFromEnv } from "../../src/voice.ts";
+import { silentVoice, voiceFromEnv, type Voice } from "../../src/voice.ts";
 import { passages, script, seen, sources } from "../fixtures/scenes.ts";
 import { PLAN_CALLS } from "../fixtures/opened.ts";
 
@@ -254,4 +254,59 @@ test("with a note, a viewer that cannot answer still sends the maker its turn, a
   assert.equal(s.connector.starts.length, 3);
   assert.deepEqual(done.result.review, { state: "keptFirst", asked: true });
   assert.deepEqual(Buffer.from(await (await s.api("/videos/a-cut-r/file")).arrayBuffer()), before);
+});
+
+/** A voice that makes sound and counts what it is asked to say, so a test sees any voicing it did not expect. */
+function countingVoice(id: string) {
+  const said: string[] = [];
+  const quiet = silentVoice();
+  const voice: Voice = { ...quiet, id, label: `Voice ${id}`, real: true, sound: () => id, async speak(segments, folder, signal, style) {
+    said.push(...segments.map((s) => s.id));
+    return quiet.speak(segments, folder, signal, style);
+  } };
+  return { voice, said };
+}
+
+test("a review keeps how the video sounds: one made without sound stays silent when a voice is set up since, and one in another voice is refused, not voiced again", async () => {
+  const made = silentVoice();
+  const later = countingVoice("later");
+  let current: Voice = made;
+  const s = await service(async (call, start) => (isViewer(start) ? { outcome: "failed", problem: "agentLimit", text: "limit" } : maker(call)), { voice: () => current });
+  const { file: before } = await finished(s, "a-quiet");
+  // A voice is set up after the video was made.
+  current = later.voice;
+  // A video whose cut speaks in a voice that is not set up now is refused, and can still be asked once that changes.
+  const draftFile = join(s.dir, "a-quiet", "draft.json");
+  const kept = readFileSync(draftFile, "utf8");
+  const other = JSON.parse(kept);
+  other.cut.voice = { id: "other", label: "Voice other", real: true };
+  writeFileSync(draftFile, JSON.stringify(other));
+  const refused = await askReview(s, "a-quiet", { id: "a-quiet-x" });
+  assert.equal(refused.status, 409);
+  const why = await refused.json();
+  assert.equal(why.error, "voice_changed");
+  assert.match(why.message, /Voice other/);
+  writeFileSync(draftFile, kept);
+  // Made without sound: the copy stays without, nothing is said in the new voice, and the video is the one it was.
+  assert.equal((await askReview(s, "a-quiet", { id: "a-quiet-r" })).status, 202);
+  const done = await s.until("a-quiet-r", ["done", "failed"]);
+  assert.equal(done.state, "done", JSON.stringify(done.failure));
+  assert.equal(done.result.voice.id, "silent");
+  assert.deepEqual(later.said, []);
+  assert.deepEqual(Buffer.from(await (await s.api("/videos/a-quiet-r/file")).arrayBuffer()), before);
+});
+
+test("a video finished without sound, as the person chose, is reviewed without sound too", async () => {
+  const later = countingVoice("later");
+  let current: Voice = silentVoice();
+  const s = await service(async (call, start) => (isViewer(start) ? { outcome: "failed", problem: "agentLimit", text: "limit" } : maker(call)), { voice: () => current });
+  await finished(s, "a-chose");
+  s.jobs.get("a-chose")!.withoutSound = { because: "the voice ran out of credits" };
+  current = later.voice;
+  assert.equal((await askReview(s, "a-chose", { id: "a-chose-r" })).status, 202);
+  const done = await s.until("a-chose-r", ["done", "failed"]);
+  assert.equal(done.state, "done", JSON.stringify(done.failure));
+  assert.deepEqual(s.jobs.get("a-chose-r")!.withoutSound, { because: "the voice ran out of credits" });
+  assert.equal(done.result.voice.id, "silent");
+  assert.deepEqual(later.said, []);
 });

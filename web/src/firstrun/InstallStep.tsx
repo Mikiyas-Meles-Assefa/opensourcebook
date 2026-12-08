@@ -22,6 +22,8 @@ export function InstallStep({ p, fallback, onInstalled, pollMs = POLL_MS }: { p:
   const loaded = useLoad(() => client.agentInstall(p.id), [client, p.id]);
   const [now, setNow] = useState<AgentInstallState>();
   const [asking, setAsking] = useState(false);
+  // From the yes until the launcher answers, so a second press runs nothing twice.
+  const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<unknown>();
   const state = now ?? loaded.data;
   const installed = useRef(onInstalled);
@@ -50,13 +52,17 @@ export function InstallStep({ p, fallback, onInstalled, pollMs = POLL_MS }: { p:
   const command = state.command;
 
   async function start() {
+    if (starting) return;
+    setStarting(true);
     setAsking(false);
     setProblem(undefined);
     told.current = false;
     try {
-      setNow(await client.startAgentInstall(p.id));
+      setNow(await client.startAgentInstall(p.id, command));
     } catch (e) {
       setProblem(e);
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -72,7 +78,7 @@ export function InstallStep({ p, fallback, onInstalled, pollMs = POLL_MS }: { p:
         </span>
       ) : (
         <span className="fr-install">
-          <OutlineButton aria-label={running ? undefined : t("installStep.installName", { name: p.label })} onClick={() => setAsking(true)} disabled={running}>
+          <OutlineButton aria-label={running ? undefined : t("installStep.installName", { name: p.label })} onClick={() => setAsking(true)} disabled={running || starting}>
             {running ? t("installStep.installing") : state.state === "failed" ? t("installStep.tryAgain") : t("installStep.install")}
           </OutlineButton>
           <span>{running ? t("installStep.takesAWhile") : t("installStep.lead", { name: p.label })}</span>

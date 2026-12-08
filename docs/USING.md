@@ -42,6 +42,8 @@ Everything made, and everything being made, is in one list, Made here, under Mak
 
 **Who makes what.** Settings > What makes what is a table of the chat and every shape: who makes it (an agent, a model and an effort), who reviews it where a shape has a reviewer, and its voice. It is the one place defaults are set; a make sheet or a plan item changes only that one thing. With several agents ready and none picked, Open Sourcebook asks which one rather than choosing for you, and no agent is preferred.
 
+**Review this video.** The reviewer is off by default. A finished video that was not reviewed can be reviewed once: press **Review this video**, add a note if you like (only its maker reads it), and a fresh viewer watches it before its maker fixes what they found. The video from before stays beside the reviewed one, and you keep whichever you like.
+
 **How long things take.** A quiz or a set of flashcards takes about a minute. A video takes minutes, depending a lot on the agent, model and effort, and the strongest models take much longer ([measured times](guide/time-and-cost.md)). You can use Open Sourcebook while it works, and a job carries on after a restart, a sleep or your agent's plan reaching its limit.
 
 ## Your sources
@@ -56,7 +58,7 @@ Add them with **Add sources**, or start a project with **New project** › **Ope
 
 When a newer version is out, **Update available** appears at the top right of every screen. It shows what is new, and **Update and restart** installs it and opens Open Sourcebook again, in the desktop app, the one-line install, `npx` and a git clone. Settings › Updates shows the version you have, with **Check for updates**. From a terminal, `opensourcebook update` does the same. What each version brought is in [`RELEASES.md`](RELEASES.md).
 
-Settings › Updates also has **Check for updates automatically** and **Share usage statistics** (only counts, asked once in setup). What each sends: [`PRIVACY.md`](PRIVACY.md).
+Settings › Updates also has **Check for updates automatically** and **Share usage statistics**, asked once in setup. Only anonymous numbers: which features are used, and how many people use Open Sourcebook. What each sends: [`PRIVACY.md`](PRIVACY.md).
 
 ## Your language, and when something breaks
 

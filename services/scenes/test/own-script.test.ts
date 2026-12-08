@@ -104,3 +104,37 @@ test("the prompt gives the script whole and says it is split, never rewritten; t
   assert.ok("problems" in readRequest({ ...body, script: 5 }, []));
   assert.ok("problems" in readRequest({ ...body, script: "word ".repeat(2000), limits: { maxScenes: 2, narrationMaxChars: 600 } }, []));
 });
+
+test("how a word is typed is not a change: quotes, apostrophes, the ellipsis, spaces around a dash and unusual spaces", () => {
+  const script = "It’s “the lever” — a bar… that turns on one point.";
+  assert.equal(beatAgainstScript(script, [], "It's \"the lever\"—a bar... that turns on one point."), undefined);
+  assert.equal(beatAgainstScript("It's \"the lever\"—a bar... that turns on one point.", [], script), undefined);
+  assert.equal(beatAgainstScript("A long bar – the lever – turns.", [], "A long bar–the lever–turns."), undefined);
+  assert.equal(wholeAgainstScript(script, [{ id: "s1", narration: "It's \"the lever\" — a bar..." }, { id: "s2", narration: "that turns on one point." }]), undefined);
+});
+
+test("a real change still counts after typing is read the same: another word, other punctuation, another dash", () => {
+  const script = "It’s the lever — a bar that turns.";
+  assert.match(beatAgainstScript(script, [], "It's the lever — a rod that turns.")!, /"rod" \(word 4 here\) is "bar" in the script/);
+  assert.match(beatAgainstScript(script, [], "It's the lever — a bar that turns!")!, /punctuation or capitals are changed/);
+  assert.ok(beatAgainstScript(script, [], "It's the lever, a bar that turns."));
+  assert.ok(beatAgainstScript(script, [], "It's the lever - a bar that turns."), "a hyphen is not the dash the script has");
+});
+
+test("key-word marks are not words, even split across beats, and a script with its own * still matches", () => {
+  const script = "A lever turns on one fixed point, and the load rises.";
+  assert.equal(wholeAgainstScript(script, [{ id: "s1", narration: "A lever turns on *one fixed" }, { id: "s2", narration: "point*, and the load rises." }]), undefined);
+  assert.equal(beatAgainstScript(script, ["A lever turns on *one fixed"], "point*, and the load rises."), undefined);
+  const starred = "Five * three is fifteen, and *this* is the key step.";
+  assert.equal(wholeAgainstScript(starred, [{ id: "s1", narration: "Five * three is fifteen," }, { id: "s2", narration: "and this is the *key step*." }]), undefined);
+  assert.match(beatAgainstScript(starred, [], "Five * four is fifteen,")!, /"four" \(word 2 here\) is "three" in the script/);
+});
+
+test("a script too short for a video is refused when the request arrives, saying how many words it needs", () => {
+  const body = { id: "o1", title: "Levers", passages: [{ id: "p1", sourceId: "x", text: "t" }] };
+  const short = readRequest({ ...body, script: "A lever turns." }, []);
+  assert.ok("problems" in short);
+  assert.ok(short.problems.includes(`This script is too short for a video. Write at least ${DEFAULT_LIMITS.minScenes * 4} words.`), short.problems.join(" "));
+  assert.ok("problems" in readRequest({ ...body, script: "* * *" }, []));
+  assert.ok("request" in readRequest({ ...body, script: "A lever is a stiff bar that turns." }, []));
+});

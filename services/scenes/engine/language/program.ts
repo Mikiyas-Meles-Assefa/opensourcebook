@@ -8,18 +8,34 @@ import type { ProgramAction, RawOutput } from "./sandbox.ts";
 
 const ID = /^[A-Za-z0-9][\w-]*(\.[\w-]+)*$/;
 const PROP = /^[a-z][A-Za-z0-9]*$/;
-const COLOR = new Set(["fill", "stroke", "color", "pulseColor"]);
-const WORDS: Record<string, RegExp> = { text: /^[\s\S]{0,400}$/, anchor: /^(start|middle|end)$/ };
+const COLOR = new Set(["fill", "stroke", "color", "pulseColor", "shadowColor", "glowColor", "tint", "on"]);
+// Colors that "none" would break rather than clear: the renderer reads these as a real color.
+const SOLID = new Set(["shadowColor", "glowColor", "tint", "on"]);
+const WORDS: Record<string, RegExp> = {
+  text: /^[\s\S]{0,400}$/,
+  anchor: /^(start|middle|end)$/,
+  blend: /^(normal|multiply|screen|overlay|darken|lighten|color-dodge|color-burn|hard-light|soft-light|difference|exclusion|hue|saturation|color|luminosity|plus-lighter)$/,
+  lineCap: /^(butt|round|square)$/,
+  lineJoin: /^(miter|round|bevel)$/,
+  fillRule: /^(nonzero|evenodd)$/,
+};
+// Flat lists of numbers: a path's points, a clip outline, a dash pattern.
+const LISTS: Record<string, { max: number; pairs: boolean; what: string }> = {
+  points: { max: 40_000, pairs: true, what: "a flat list of x, y pairs" },
+  clip: { max: 40_000, pairs: true, what: "a flat list of x, y pairs, the outline to clip to" },
+  dash: { max: 64, pairs: false, what: "a list of dash and gap lengths" },
+};
 const REFUSED = new Set(["src", "href", "font", "style", "constructor", "prototype", "toString", "valueOf"]);
-const MAX_POINTS = 40_000;
 
-// What each kind of part reads, from what the renderer draws (engine/render/SceneView.tsx, engine/style/draw.tsx and
-// engine/render/effects.ts). Anything else would be dropped without a word, so it is refused with the form that works.
-const ANY = ["x", "y", "rotate", "skew", "scaleX", "scaleY", "opacity", "drawn", "z", "layer", "blur", "glow", "glowColor", "glowOpacity", "glowLevel", "shadowX", "shadowY", "shadowBlur", "shadowColor", "shadowOpacity", "brightness", "saturation", "contrast", "hue", "tint", "tintAmount", "isolate", "clipSmooth", "feather", "maskInvert"];
+// What each kind of part reads, from what the renderer draws (engine/render/SceneView.tsx, engine/render/effects.ts,
+// engine/style/paint.ts, engine/style/draw.tsx) and what the compiler reads (engine/core/compile.ts). Anything else
+// would be dropped without a word, so it is refused with the form that works. engine/language/program.test.ts reads those
+// files and fails when they read a property that is neither here nor in its list of what programs may not set.
+const ANY = ["x", "y", "rotate", "skew", "scaleX", "scaleY", "opacity", "drawn", "z", "layer", "screen", "blur", "glow", "glowColor", "glowOpacity", "glowLevel", "shadowX", "shadowY", "shadowBlur", "shadowColor", "shadowOpacity", "brightness", "saturation", "contrast", "hue", "tint", "tintAmount", "blend", "isolate", "clip", "clipSmooth", "feather", "maskInvert"];
 export const PART_PROPS: Record<"group" | "path" | "text", ReadonlySet<string>> = {
   group: new Set(ANY),
-  path: new Set([...ANY, "points", "smooth", "closed", "fill", "stroke", "strokeWidth", "strokeOpacity", "fillOpacity", "dashOffset", "trimStart", "trimEnd", "pulse", "pulseColor", "glyph"]),
-  text: new Set([...ANY, "text", "size", "weight", "anchor", "color", "stroke", "strokeWidth", "strokeOpacity", "tracking", "halo", "tw"]),
+  path: new Set([...ANY, "points", "smooth", "closed", "fill", "stroke", "strokeWidth", "strokeOpacity", "fillOpacity", "fillRule", "elevation", "dash", "dashOffset", "lineCap", "lineJoin", "trimStart", "trimEnd", "pulse", "pulseColor", "glyph"]),
+  text: new Set([...ANY, "text", "size", "weight", "anchor", "color", "on", "stroke", "strokeWidth", "strokeOpacity", "tracking", "halo", "tw"]),
 };
 // The right form for the names a writer most often reaches for, by the kind of part.
 const INSTEAD: Record<string, (kind: string) => string | undefined> = {
@@ -53,12 +69,13 @@ type Scope = { mount: string; on: string[]; offset: { x: number; y: number }; fr
 function checkValue(prop: string, v: unknown, colors: Set<string>): { value: Value } | { error: string } {
   if (!PROP.test(prop) || REFUSED.has(prop)) return { error: `the property "${prop}" is not allowed` };
   if (COLOR.has(prop)) {
-    if (typeof v === "string" && (colors.has(v) || v === "none")) return { value: v };
-    return { error: `${prop} must be one of the color names ${[...colors].join(", ")}, or none, not ${JSON.stringify(v)}` };
+    if (typeof v === "string" && (colors.has(v) || (v === "none" && !SOLID.has(prop)))) return { value: v };
+    return { error: `${prop} must be one of the color names ${[...colors].join(", ")}${SOLID.has(prop) ? "" : ", or none"}, not ${JSON.stringify(v)}` };
   }
-  if (prop === "points") {
-    if (!Array.isArray(v) || v.length % 2 || v.length < 2 || v.length > MAX_POINTS) return { error: `points must be a flat list of x, y pairs with at most ${MAX_POINTS} numbers` };
-    for (const x of v) if (typeof x !== "number" || !Number.isFinite(x)) return { error: `points holds ${String(x)}, which is not a finite number` };
+  const shape = LISTS[prop];
+  if (shape) {
+    if (!Array.isArray(v) || v.length > shape.max || v.length < (shape.pairs ? 2 : 1) || (shape.pairs && v.length % 2)) return { error: `${prop} must be ${shape.what} with at most ${shape.max} numbers` };
+    for (const x of v) if (typeof x !== "number" || !Number.isFinite(x)) return { error: `${prop} holds ${String(x)}, which is not a finite number` };
     return { value: (v as number[]).map((x) => Math.round(x * 100) / 100) };
   }
   if (typeof v === "boolean") return { value: v ? 1 : 0 };

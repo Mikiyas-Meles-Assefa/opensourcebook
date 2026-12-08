@@ -10,7 +10,7 @@ Nothing yet. What lands on main after 0.3.1 goes here, one line each, and moves 
 
 ## 0.3.1
 
-Every agent you might have, or an API key, and the same tools for each. Nine agents can make videos now, each in a video's own folder with its own shell, files and web where something holds it there, and a pasted API key works with no agent at all. The app can be translated, and speaks French and Brazilian Portuguese. It is the CHANGES lines from 2026-12-03 to 2026-12-07.
+Every agent you might have, or an API key, and the same tools for each. Nine agents can make videos now, each in a video's own folder with its own shell, files and web where something holds it there, and a pasted API key works with no agent at all. The app can be translated, and speaks French and Brazilian Portuguese. It is the CHANGES lines from 2026-12-03 to 2026-12-08.
 
 **Agents**
 
@@ -25,6 +25,8 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 
 **Videos**
 
+- The reviewer is off by default, so a new video finishes sooner. Turn it on in Settings › What makes what › Reviewed by, or on the make sheet.
+- **Review this video** on a finished video that was not reviewed, once: a fresh viewer watches it, then its maker fixes what they found and anything your note asks for (only the maker reads the note). The video from before stays beside the reviewed one, and you keep either.
 - **Use my script**: paste your own words and the video says them word for word. Your agent only splits them into scenes and draws them.
 - When your agent stops before the video is drawn, Open Sourcebook tells it once what is missing and lets it carry on.
 - A video no longer stalls after one scene is changed, a drawing where the captions go is sent back with the fix, and the engine's refusals say the fix that works. Every refusal is kept in the video's folder (`refusals.log`).
@@ -45,7 +47,7 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 
 - Every word the app shows is in one file, so it can be translated ([how](TRANSLATING.md)). Settings › Appearance › Language picks one. Brazilian Portuguese was the first, then French.
 - Every error has a **Report this** button: it shows the short report first (version, system, agent and error code, nothing from your sources) and opens it as a GitHub issue for you to send.
-- Open Sourcebook asks once whether to share usage statistics (only counts, never your files, text or prompts). Settings › Updates has switches for that and for checking for updates automatically. The update check asks Open Sourcebook's own small server with only the version and the system ([Privacy](PRIVACY.md)).
+- Open Sourcebook asks once whether to share usage statistics. Only anonymous numbers: which features are used, and how many people use Open Sourcebook. Settings › Updates has switches for that and for checking for updates automatically. The update check asks Open Sourcebook's own small server with only the version and the system ([Privacy](PRIVACY.md)).
 - The engine and the web app run as plain Node programs on your computer, so starting needs less.
 
 **Docs**

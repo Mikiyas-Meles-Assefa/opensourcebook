@@ -1,5 +1,5 @@
 {
-  "about": "The numbers behind docs/guide/time-and-cost.md and its two charts. One video per row, the reviewer off. perVideoMinute is per 1 minute of finished video. apiCostUsd is an estimate: every kind of token at the public API price listed in prices. video is the link to watch it (null: link to add); file is the local file name.",
+  "about": "The numbers behind docs/guide/time-and-cost.md and its two charts. One video per row, the reviewer off. perVideoMinute is per 1 minute of finished video. apiCostUsd is an estimate: every kind of token at the public API price listed in prices. video is the link to watch it (null: not online); file is the local file name.",
   "measured": {
     "dates": "2026-12-06 to 2026-12-07",
     "thisVersion": "commit a7286a9 (after 0.3.0, before 0.3.1)",

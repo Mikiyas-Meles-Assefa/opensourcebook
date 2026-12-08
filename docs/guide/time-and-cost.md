@@ -4,9 +4,8 @@ How long a video takes and what it would cost depend on the agent, the model and
 
 ## Short answer
 
-- **Fastest:** Claude Code with Sonnet 5.5 at medium, 3.3 minutes of making per minute of video. (Codex with gpt-6.1-terra at low took 2.6, on the previous version.)
-- **Cheapest:** OpenCode with DeepSeek V4.1 Flash, $0.21 per minute of video, but slow at 12.6 minutes. Quick and cheap together: Claude Code with Haiku 5.5 at low, 4.0 minutes and $0.31. (Codex with gpt-6-luna at low was $0.05, on the previous version.)
-- **Best looking:** Owner's pick: ___
+- **Fastest on this version:** Claude Code with Sonnet 5.5 at medium, 3.3 minutes of making per minute of video. Codex with gpt-6.1-terra at low took 2.6, but that was on the previous version.
+- **Cheapest on this version:** OpenCode with DeepSeek V4.1 Flash, $0.21 per minute of video, but slow at 12.6 minutes. Quick and cheap together: Claude Code with Haiku 5.5 at low, 4.0 minutes and $0.31. Codex with gpt-6-luna at low was $0.05, but that was on the previous version.
 
 ## Time and cost per 1 minute of video
 
@@ -48,7 +47,7 @@ How long a video takes and what it would cost depend on the agent, the model and
 
 ## Charts
 
-Hover a bar to see that video's numbers. Where a video is online, clicking its bar opens it. The table above has the same numbers.
+Hover a bar to see that video's numbers. The table above has the same numbers.
 
 <!-- chart: time, compare-models.json -->
 
@@ -56,14 +55,14 @@ Hover a bar to see that video's numbers. Where a video is online, clicking its b
 
 ## The same topic at each effort
 
-Same agent, same model, same source and request, only the effort changes. Watch them side by side.
+Four pairs of agent and model made the same video at each effort: the same source, the same request, only the effort changed. So those rows compare like with like.
 
-| Agent and model | Topic | Low | Medium | High |
-|---|---|---|---|---|
-| Claude Code, Haiku 5.5 | How a heat pump works | video link to add | video link to add | video link to add (its default) |
-| Claude Code, Sonnet 5.5 | Fall of the Western Roman Empire | video link to add | video link to add | video link to add (its default) |
-| Cursor, Grok 4.7 | Dijkstra's shortest path | video link to add | video link to add | could not finish |
-| OpenCode, DeepSeek V4.1 Flash | Dijkstra's shortest path | video link to add | video link to add (default) | video link to add (max) |
+| Agent and model | Topic | Efforts |
+|---|---|---|
+| Claude Code, Haiku 5.5 | How a heat pump works | low, medium, high (its default) |
+| Claude Code, Sonnet 5.5 | Fall of the Western Roman Empire | low, medium, high (its default) |
+| Cursor, Grok 4.7 | Dijkstra's shortest path | low, medium (high could not finish) |
+| OpenCode, DeepSeek V4.1 Flash | Dijkstra's shortest path | low, default, max |
 
 The file name of each video is in [`compare-models.json`](compare-models.json), beside its row.
 
@@ -71,11 +70,11 @@ The file name of each video is in [`compare-models.json`](compare-models.json), 
 
 - **Cursor with Grok 4.7 at high** did not finish in 60 minutes, so it was stopped. It has no time or cost in the table.
 
-## The free route
+## The cheapest route
 
-The cheapest route we measured is **OpenCode with DeepSeek V4.1 Flash**. OpenCode logged no charge for these runs, and the same tokens at DeepSeek's API prices would be $0.21 to $0.28 per minute of video. What it costs is time: 12.6 to 25 minutes of making for each minute of video, so a 2 minute video takes about 25 to 50 minutes.
+The cheapest route we measured is **OpenCode on its Go plan with DeepSeek V4.1 Flash** (the model `opencode-go/deepseek-v4.1-flash`). The Go plan is OpenCode's own subscription, which may be paid. The same tokens at DeepSeek's API prices would be $0.21 to $0.28 per minute of video. What it costs is time: 12.6 to 25 minutes of making for each minute of video, so a 2 minute video takes about 25 to 50 minutes.
 
-The other free ways in [Free setup](free-setup.md) (the built-in free models, OpenCode's own free models, Antigravity on a free Google account) and the free voice on your computer were not timed for this page.
+A way to make videos for free, with free models and the free voice, is in [Free setup](free-setup.md). It was not timed for this page.
 
 ## What we learned
 

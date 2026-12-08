@@ -446,7 +446,8 @@ const writeBeat: Tool = {
     const base = was ? { narration: withPauses(was), cites: was.cites, visual: was.visual, onScreenText: was.onScreenText, emphasis: was.emphasis ?? [] } : {};
     if (typeof given.narration === "string") {
       const marked = parseKeywords(given.narration);
-      given.narration = marked.text;
+      // A key word's mark opened in one beat and closed in the next leaves one * in each: it is no word, so it goes.
+      given.narration = marked.text.replace(/\*/g, "");
       if (marked.keywords.length) {
         const prior = Array.isArray(given.emphasis) ? (given.emphasis as string[]) : (was?.emphasis ?? []);
         given.emphasis = [...new Set([...prior, ...marked.keywords.map((k) => k.text)])];

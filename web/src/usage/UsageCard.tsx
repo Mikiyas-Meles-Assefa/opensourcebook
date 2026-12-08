@@ -6,8 +6,22 @@ import { needsSetup, usageUnanswered } from "../firstrun/rules";
 import { t } from "../strings";
 import { UsageButtons } from "./UsageQuestion";
 
+/** The privacy page's list of every field a report holds. */
+export const WHAT_IS_SENT_URL = "https://opensourcebook.app/docs/privacy#level-3-usage-statistics-only-if-you-say-share";
+
+/** The small "See exactly what is sent" link under the question, to the privacy page's list. */
+export function WhatIsSent() {
+  return (
+    <p>
+      <a href={WHAT_IS_SENT_URL} target="_blank" rel="noreferrer">
+        {t("usageStats.whatIsSent")}
+      </a>
+    </p>
+  );
+}
+
 /**
- * The one-time card for a copy set up before "Share usage statistics?" was a step: the same words and the same two
+ * The one-time card for a copy set up before "Share anonymous usage statistics?" was a step: the same words and the same two
  * answers, in a corner, never in the way. It shows until one is chosen; nothing is sent until then.
  */
 export function UsageCard() {
@@ -21,6 +35,7 @@ export function UsageCard() {
     <aside className="us-card" aria-labelledby={heading}>
       <h2 id={heading}>{t("usageStats.title")}</h2>
       <p>{t("usageStats.body")}</p>
+      <WhatIsSent />
       <UsageButtons onAnswered={(next) => setup.set(next)} />
     </aside>
   );

@@ -13,7 +13,7 @@ const project = { id: "p1", title: "Cell biology", settings: {}, createdAt: now,
 
 function open() {
   const engine = sampleRemakeEngine();
-  const state: { reviewing?: ItemJob; pair?: { before: string; after: string }; kept?: string } = {};
+  const state: { reviewing?: ItemJob; pair?: { before: string; after: string }; kept?: string; cancelEnds?: boolean } = {};
   const app = renderApp("/projects/p1?play=v1", {
     ...redesignRoutes,
     "GET /v1/projects/:id": { project },
@@ -33,6 +33,10 @@ function open() {
     "POST /v1/outputs/:id/review": (req: FakeRequest) => {
       state.reviewing = { id: "rv1", status: "queued", stage: "queued", progress: 0, attempt: 1 };
       return [202, { job: { id: "rv1", status: "queued", stage: "queued", progress: 0 }, reviewOf: { outputId: req.params.id } }];
+    },
+    "POST /v1/jobs/:id/cancel": (req: FakeRequest) => {
+      if (state.cancelEnds) state.reviewing = undefined;
+      return { job: { id: req.params.id, status: "cancelled" } };
     },
     "POST /v1/outputs/:id/keep": (req: FakeRequest) => ((state.kept = req.params.id), { output: { id: req.params.id }, archived: "v2" }),
   });
@@ -87,4 +91,44 @@ test("a reviewed video says it is the one after review, with the one before to w
   const pair = await within(playing).findByRole("group", { name: "After review" });
   expect(within(pair).getByRole("button", { name: "Watch before review" })).toBeInTheDocument();
   expect(within(playing).queryByRole("button", { name: "Review this video" })).not.toBeInTheDocument();
+});
+
+test("the sheet takes the focus when it opens", async () => {
+  open();
+  const playing = await screen.findByRole("complementary", { name: "Playing" });
+  await userEvent.click(await within(playing).findByRole("button", { name: "Review this video" }));
+  expect(within(playing).getByRole("textbox", { name: "Anything you want fixed?" })).toHaveFocus();
+});
+
+test("a different reviewer shows by its name, Off is not offered, and the pick goes with Review", async () => {
+  const { calls } = open();
+  const playing = await screen.findByRole("complementary", { name: "Playing" });
+  await userEvent.click(await within(playing).findByRole("button", { name: "Review this video" }));
+  await userEvent.click(within(playing).getByRole("button", { name: "Change" }));
+  expect(screen.queryByRole("tab", { name: /^Off/ })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("tab", { name: /Alpha Code/ }));
+  await userEvent.click(screen.getByRole("option", { name: /A One/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Use this" }));
+  const sheet = within(playing).getByRole("dialog", { name: "Review this video" });
+  expect(within(sheet).getByText("Alpha Code · A One")).toBeInTheDocument();
+  expect(within(sheet).queryByText(/alpha/)).not.toBeInTheDocument();
+  await userEvent.click(within(sheet).getByRole("button", { name: "Review" }));
+  await waitFor(() => expect(reviews(calls)).toHaveLength(1));
+  expect(reviews(calls)[0]!.body).toEqual({ agent: "alpha", model: "a-one" });
+});
+
+test.each([
+  ["once the engine has ended it", true],
+  ["while the engine is still ending it", false],
+])("Stop is not a failure: it goes back to the button, %s", async (_, ends) => {
+  const { calls, state } = open();
+  state.cancelEnds = ends;
+  const playing = await screen.findByRole("complementary", { name: "Playing" });
+  await userEvent.click(await within(playing).findByRole("button", { name: "Review this video" }));
+  await userEvent.click(within(playing).getByRole("button", { name: "Review" }));
+  await userEvent.click(await within(playing).findByRole("button", { name: "Stop" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/jobs/rv1/cancel")).toBe(true));
+  expect(await within(playing).findByRole("button", { name: "Review this video" })).toBeInTheDocument();
+  expect(within(playing).queryByText(/couldn't finish/)).not.toBeInTheDocument();
+  expect(within(playing).queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
 });

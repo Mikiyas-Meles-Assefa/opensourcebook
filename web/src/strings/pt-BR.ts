@@ -978,7 +978,7 @@ export const ptBR: Translation = {
     reviewedByCell: "Revisado por, {name}",
     none: "Nenhum",
     addOne: "adicionar",
-    whyTimeBody: "Vem dos itens que você criou neste computador com o mesmo agente, modelo e esforço — e, para formatos com duração, com a mesma duração. Escolha outro modelo ou esforço e o tempo muda junto. Uma combinação que nunca foi executada mostra \"sem tempo ainda\" em vez de um palpite.",
+    whyTimeBody: "Vem dos itens que você criou neste computador com o mesmo agente, modelo e esforço e, para formatos com duração, com a mesma duração. Escolha outro modelo ou esforço e o tempo muda junto. Uma combinação que nunca foi executada mostra \"sem tempo ainda\" em vez de um palpite.",
     needsVoice: "Precisa de voz",
     madeWithoutAgent: "Criado sem agente",
     reviewed: "revisado",

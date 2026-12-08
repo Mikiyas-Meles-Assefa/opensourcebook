@@ -38,7 +38,7 @@ Flashcards, quizzes, audio scripts and guides are made the same way, as a piece 
 
 1. The engine asks the scenes service for a video, with the brief, the style, the length and the passages.
 2. The scenes service asks the connector for a video turn. Your agent writes the script and every scene, looks at frames, renders and watches its own cut.
-3. A second, fresh turn watches the finished video and gives notes, and the maker gets one turn to polish.
+3. Only when the reviewer is turned on (it is off by default), a second, fresh turn watches the finished video and gives notes, and the maker gets one turn to polish.
 4. The scenes service hands the mp4 back to the engine.
 
 Each step in full: [The video engine](VIDEO-ENGINE.md).

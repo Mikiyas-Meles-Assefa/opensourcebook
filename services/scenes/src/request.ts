@@ -1,6 +1,6 @@
 /** What `POST /videos` asks for, read and checked. */
 import { readLimits, type Limits, type Passage } from "./script.ts";
-import { SCRIPT_MAX_CHARS, scriptWords } from "./own-script.ts";
+import { SCRIPT_MAX_CHARS, scriptMinWords, scriptWords } from "./own-script.ts";
 
 export interface VideoRequest {
   id: string;
@@ -256,7 +256,7 @@ export function readRequest(body: unknown, styles: string[]): { request: VideoRe
   return { request: { id, title, brief, ...(b.approveScenes === true ? { approveScenes: true } : {}), ...(typeof b.scenePlan === "string" ? { scenePlan: b.scenePlan } : {}), ...(script ? { script } : {}), assumes, frame: { width, height }, ...(target !== undefined ? { targetSeconds: target } : {}), style, ...(agent ? { agent } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}), passages, ...(sources.length ? { sources } : {}), ...(library ? { library } : {}), limits, ...(skills.length ? { skills } : {}), ...(review !== undefined ? { review } : {}), ...(reviewAgent ? { reviewAgent } : {}), ...(reviewModel ? { reviewModel } : {}), ...(reviewEffort ? { reviewEffort } : {}), ...(faster ? { faster } : {}) } };
 }
 
-/** The person's script, when one is sent: text that fits the video's scenes; empty or left out is none. */
+/** The person's script, when one is sent: text that fits the video's scenes and fills its fewest; empty or left out is none. */
 function readScript(raw: unknown, limits: Limits, problems: string[]): string | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== "string") {
@@ -267,6 +267,6 @@ function readScript(raw: unknown, limits: Limits, problems: string[]): string | 
   if (!script) return undefined;
   const fits = Math.min(SCRIPT_MAX_CHARS, limits.maxScenes * limits.narrationMaxChars);
   if (script.length > fits) problems.push(`script: ${script.length} characters; a video holds at most ${fits}.`);
-  else if (!scriptWords(script).length) problems.push("script: it has no words to say.");
+  else if (scriptWords(script).length < scriptMinWords(limits)) problems.push(`This script is too short for a video. Write at least ${scriptMinWords(limits)} words.`);
   return script;
 }

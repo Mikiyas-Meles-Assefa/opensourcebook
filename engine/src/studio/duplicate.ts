@@ -3,12 +3,14 @@
  * same sources, each its own row and, for an uploaded file, its own copy of the file, so changing or deleting either
  * project leaves the other as it was. What was read from a source is kept once by its content and shared, as it is
  * for the same file added twice. With `chats`, its chats come too, with their messages and what the agent did in
- * them; otherwise the copy starts with none. Plans and what was made stay with the original.
+ * them; otherwise the copy starts with none. Plans and what was made stay with the original: in the copied chats every
+ * id of the original's that was not copied (a plan, an item, a thing made) reads `COPIED_ELSEWHERE`, and the cards
+ * that pointed at one are marked `copied`, a plain record of what happened there that acts on nothing.
  */
 import { uploadKeyForId } from "../uploads";
 import type { R2BucketLike } from "../types";
 import type { StudioRepositories } from "./repositories";
-import type { Row } from "./repositories/project-rows";
+import { OWN_ID_TABLES, type Row } from "./repositories/project-rows";
 
 export interface DuplicateDeps {
   repos: StudioRepositories;
@@ -26,6 +28,31 @@ export interface Duplicated {
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const CHAT_TABLES = ["sessions", "messages", "agent_turns", "agent_steps"] as const;
+/** What a copied chat says in place of an id of the original's that stayed there. Not an id, so nothing can act on it. */
+export const COPIED_ELSEWHERE = "copied-from-another-project";
+
+/** A copied reply's plan and make cards that pointed at what stayed with the original: records only, nothing to act on. */
+function markCopiedCards(content: string | number | null): string | number | null {
+  if (typeof content !== "string" || !content.includes(COPIED_ELSEWHERE)) return content;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return content;
+  }
+  const pieces = (parsed as { pieces?: unknown })?.pieces;
+  if (!Array.isArray(pieces)) return content;
+  const elsewhere = (value: unknown) => typeof value === "string" && value === COPIED_ELSEWHERE;
+  (parsed as { pieces: unknown[] }).pieces = pieces.map((piece) => {
+    if (!piece || typeof piece !== "object") return piece;
+    const p = piece as Record<string, unknown>;
+    const remakes = p.remakes as { planId?: unknown } | undefined;
+    if (!elsewhere(p.planId) && !elsewhere(remakes?.planId)) return piece;
+    const { remakes: _left, ...rest } = p;
+    return { ...rest, copied: true };
+  });
+  return JSON.stringify(parsed);
+}
 
 /** Copies the project; the caller checked the owner. */
 export async function duplicateProject(deps: DuplicateDeps, projectId: string, options: { chats: boolean }): Promise<Duplicated> {
@@ -55,7 +82,14 @@ export async function duplicateProject(deps: DuplicateDeps, projectId: string, o
       map.set(upload.toLowerCase(), copy);
     }
   }
-  const remap = (value: string | number | null): string | number | null => (typeof value === "string" ? value.replace(UUID, (id) => map.get(id.toLowerCase()) ?? id) : value);
+  // Every id of the original's own that is not copied (its plans, their items, what was made): what a copied chat must
+  // not point at. Read text (chunks) is shared by content, not the project's, so a cite of it stays as it is.
+  const leftBehind = new Set(
+    OWN_ID_TABLES.flatMap((table) => tables[table] ?? [])
+      .flatMap((row) => (typeof row.id === "string" && !map.has(row.id.toLowerCase()) ? [row.id.toLowerCase()] : [])),
+  );
+  const remap = (value: string | number | null): string | number | null =>
+    typeof value === "string" ? value.replace(UUID, (id) => map.get(id.toLowerCase()) ?? (leftBehind.has(id.toLowerCase()) ? COPIED_ELSEWHERE : id)) : value;
   const copied = (rows: Row[]): Row[] => rows.map((row) => Object.fromEntries(Object.entries(row).map(([column, value]) => [column, remap(value)])));
 
   const project: Row = {
@@ -75,7 +109,7 @@ export async function duplicateProject(deps: DuplicateDeps, projectId: string, o
     { table: "projects", rows: [project] },
     { table: "sources", rows: copied(sources) },
     { table: "sessions", rows: sessions },
-    { table: "messages", rows: copied(chats.messages ?? []) },
+    { table: "messages", rows: copied(chats.messages ?? []).map((row) => ({ ...row, content_json: markCopiedCards(row.content_json ?? null) })) },
     { table: "agent_turns", rows: turns },
     { table: "agent_steps", rows: copied(chats.agent_steps ?? []) },
   ]);

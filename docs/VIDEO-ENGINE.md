@@ -14,7 +14,7 @@ Your own agent does the writing and the design. Everything else, the building, t
 | 4. Looking | Each beat is built at once on the times of its spoken words, and the agent looks at stills of it as often as it wants | `look` |
 | 5. The voice | The narration is spoken as it is written, and every word gets a time, so the pictures land on the words | `src/voice.ts` |
 | 6. Render and watch | The agent renders the real video, watches it as a phone shows it, and reads what a viewer would notice | `render`, `watch`, `viewer_report` |
-| 7. The fresh viewer | A second turn that cannot see the script watches the finished video and gives notes. The maker gets one turn to weigh them and polish | `src/review.ts` |
+| 7. The fresh viewer | Only when the reviewer is turned on (it is off by default): a second turn that cannot see the script watches the finished video and gives notes, and the maker gets one turn to weigh them and polish | `src/review.ts` |
 | 8. Hand over | The final mp4 goes back to the engine, which shows it with every cite | `GET /videos/:id/file` |
 
 There is no clock, no count of looks and no fixed order inside the agent's turn. It works until it judges the video done, then calls `finish`. Nothing is scored or blocked.
@@ -45,7 +45,7 @@ Music beds and a few sound effects come from a sound kit, placed by the agent on
 
 ## The render
 
-Each scene is drawn with Remotion in headless Chrome, back to back, with captions burned in from every word's time, then an end card that names the sources and picture credits. The result is a 1080 by 1920 mp4 with its sound. ffmpeg reads it back as frames and sound for the agent's watching and the viewer report.
+Each scene is drawn with Remotion in headless Chrome, back to back, with captions burned in from every word's time, then an end card that names the sources and picture credits. The result is an mp4 with its sound, 1080 by 1920 (portrait) by default. The engine also knows landscape (16:9) and square (1:1); the app offers portrait only for now. ffmpeg reads it back as frames and sound for the agent's watching and the viewer report.
 
 Only one video draws at a time on a computer, at low priority, so your own apps come first. A job and its draft are kept on disk, so a video stopped by a restart or by your plan's limit carries on from where it was.
 

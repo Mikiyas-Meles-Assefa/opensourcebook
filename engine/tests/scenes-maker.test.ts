@@ -369,6 +369,25 @@ describe("scenes maker: making a video", () => {
     expect(await resumedWith({ reviewer: "off" })).toEqual({ review: false });
   });
 
+  it("a stopped video goes on with the person's own script the item has now, and with none once Use my script is off", async () => {
+    const script = "The sky is blue because blue light scatters most.";
+    const resumedWith = async (now: Record<string, unknown>) => {
+      forgetScenesStatus();
+      const service = new FakeScenesService({ failWith: { code: "stopped", message: "Stopped." } });
+      const t = setup({ service });
+      await refreshScenesStatus(t.client);
+      t.ctx.node.settings = { minutes: 1, aspect: "portrait", style: "chalkboard", useScript: true, script } as VideoSettings;
+      await runEngine(t.definition, t.ctx).catch(() => undefined);
+      service.options.failWith = undefined;
+      t.ctx.node.settings = { minutes: 1, aspect: "portrait", style: "chalkboard", ...now } as VideoSettings;
+      await runEngine(t.definition, t.ctx, { blueprint: { maker: "scenes", made: { style: "auto" } } });
+      expect(service.videos.get("job-1")!.resumed).toBe(1);
+      return service.videos.get("job-1")!.resumeBody?.changes as Record<string, unknown>;
+    };
+    expect((await resumedWith({ useScript: true, script: `  ${script} Then the reds remain.  ` })).script).toBe(`${script} Then the reds remain.`);
+    expect(await resumedWith({ useScript: false, script })).not.toHaveProperty("script");
+  });
+
   it("a video whose voice cannot speak waits for the voice, offering to finish it without sound, and is carried on from its draft either way", async () => {
     const voiceDown = { code: "voiceDown", message: "The voice could not speak. What was made is kept.", voice: "credits" };
     const service = new FakeScenesService({ failWith: voiceDown, voiceCheck: { ok: false, trouble: "credits", message: "The ElevenLabs account is out of credits for this narration." } });

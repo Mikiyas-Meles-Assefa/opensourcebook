@@ -384,7 +384,7 @@ export const en = {
     notInstalledYet: "It isn't installed yet.",
     installing: "Installing…",
     install: "Install it",
-    installNote: "This downloads a few hundred MB once and can take several minutes. You can keep using Open Sourcebook meanwhile.",
+    installNote: "This downloads about 600 MB once and can take several minutes. You can keep using Open Sourcebook meanwhile.",
     runOnce: "Or run this once in a terminal",
     inFolder: ", in",
     thenCheck: ", then check again:",
@@ -2621,13 +2621,20 @@ export const en = {
   // Usage statistics: setup's step, the one-time card, and the switches in Settings › Updates
   usageStats: {
     step: "Statistics",
-    title: "Share usage statistics?",
-    body: "Only counts: how many videos you make, which agent you use, and whether they fail. Never your files, your text or your prompts. Nothing is used for training.",
+    title: "Share anonymous usage statistics?",
+    body: "Only anonymous numbers: which features are used, and how many people use Open Sourcebook.",
+    whatIsSent: "See exactly what is sent",
     share: "Share",
     noThanks: "No thanks",
     back: "Back",
     setting: "Share usage statistics",
     autoCheck: "Check for updates automatically",
     autoCheckAbout: "While Open Sourcebook is open, it looks for a new version now and then. It sends only the version you have and your system.",
+  },
+
+  // A plan or thing-made card in a chat copied with a duplicated project: it stays with the original
+  copiedCard: {
+    plan: "A plan made in the original project. It stays there.",
+    made: "Made in the original project. It stays there.",
   },
 };

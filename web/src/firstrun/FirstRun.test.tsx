@@ -216,7 +216,7 @@ describe("step 2: voice", () => {
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     const calls = routes.calls;
     await userEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(await screen.findByRole("heading", { name: "Share usage statistics?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Share anonymous usage statistics?" })).toBeInTheDocument();
     expect(calls.find((c) => c.method === "PUT" && c.path === "/v1/setup")?.body).toEqual({ voice: { skipped: true } });
     await userEvent.click(screen.getByRole("button", { name: "No thanks" }));
     expect(await screen.findByRole("heading", { name: "You're set up" })).toBeInTheDocument();
@@ -247,14 +247,18 @@ describe("step 3: share usage statistics", () => {
     expect(needsSetup(older)).toBe(false);
   });
 
-  it("says exactly what is shared, with Share and No thanks side by side and neither chosen", async () => {
+  it("asks with Share large and No thanks a small plain button under it, neither chosen", async () => {
     renderApp("/welcome/share", engineWith(asked));
-    expect(await screen.findByRole("heading", { name: "Share usage statistics?" })).toBeInTheDocument();
-    expect(screen.getByText("Only counts: how many videos you make, which agent you use, and whether they fail. Never your files, your text or your prompts. Nothing is used for training.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Share anonymous usage statistics?" })).toBeInTheDocument();
+    expect(screen.getByText("Only anonymous numbers: which features are used, and how many people use Open Sourcebook.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See exactly what is sent" })).toHaveAttribute("href", expect.stringContaining("/docs/privacy#"));
     const share = screen.getByRole("button", { name: "Share" });
     const no = screen.getByRole("button", { name: "No thanks" });
-    // No default: the two look alike, neither is focused, pressed or primary, and there is no Next to go on without one.
-    expect(share.className).toBe(no.className);
+    // Share is the one large button and No thanks a small plain one, but neither is chosen: neither is focused or
+    // pressed, and there is no Next to go on without one.
+    expect(share.className).toContain("pbtn");
+    expect(no.className).toContain("link");
+    expect(share.compareDocumentPosition(no) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(share).not.toHaveFocus();
     expect(no).not.toHaveFocus();
     expect(share).not.toHaveAttribute("aria-pressed");

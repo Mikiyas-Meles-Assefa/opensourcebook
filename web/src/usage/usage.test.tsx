@@ -12,27 +12,39 @@ import { en } from "../strings/en";
 import { redesignRoutes, sampleSetup } from "../test/fakeEngine";
 import { renderApp } from "../test/render";
 
-const BODY = "Only counts: how many videos you make, which agent you use, and whether they fail. Never your files, your text or your prompts. Nothing is used for training.";
+const BODY = "Only anonymous numbers: which features are used, and how many people use Open Sourcebook.";
 const setUp = (share: boolean | null): SetupState => ({ ...sampleSetup, done: true, usage: { share } });
 
 describe("the one-time card for a copy set up before the question", () => {
   it("asks once with the same words and two answers, and goes once answered", async () => {
     const { calls } = renderApp("/inbox", { ...redesignRoutes, "GET /v1/setup": setUp(null) });
-    const card = await screen.findByRole("complementary", { name: "Share usage statistics?" });
+    const card = await screen.findByRole("complementary", { name: "Share anonymous usage statistics?" });
     expect(card).toHaveTextContent(BODY);
+    expect(screen.getByRole("link", { name: "See exactly what is sent" })).toHaveAttribute("href", expect.stringContaining("/docs/privacy#"));
     const share = screen.getByRole("button", { name: "Share" });
     const no = screen.getByRole("button", { name: "No thanks" });
-    expect(share.className).toBe(no.className);
+    expect(share.className).toContain("pbtn");
+    expect(no.className).toContain("link");
+    expect(share).not.toHaveFocus();
+    expect(no).not.toHaveFocus();
     await userEvent.click(no);
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Share usage statistics?" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Share anonymous usage statistics?" })).not.toBeInTheDocument());
     expect(calls.find((c) => c.method === "PUT" && c.path === "/v1/setup")?.body).toEqual({ usage: { share: false } });
+  });
+
+  it("keeps Share and goes", async () => {
+    const { calls } = renderApp("/inbox", { ...redesignRoutes, "GET /v1/setup": setUp(null) });
+    await screen.findByRole("complementary", { name: "Share anonymous usage statistics?" });
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Share anonymous usage statistics?" })).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === "PUT" && c.path === "/v1/setup")?.body).toEqual({ usage: { share: true } });
   });
 
   it("does not show once answered", async () => {
     const { calls } = renderApp("/inbox", { ...redesignRoutes, "GET /v1/setup": setUp(true) });
     await waitFor(() => expect(calls.some((c) => c.method === "GET" && c.path === "/v1/setup")).toBe(true));
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole("complementary", { name: "Share usage statistics?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Share anonymous usage statistics?" })).not.toBeInTheDocument();
   });
 });
 
