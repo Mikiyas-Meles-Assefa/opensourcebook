@@ -109,7 +109,7 @@ export async function agentFinish(request: Request, turnId: string, deps: Engine
 }
 
 /**
- * With "Check the cites of every answer" on, starts checking a reply that just finished. The reply is already kept
+ * With "Check that cites support what they say" on, starts checking a reply that just finished. The reply is already kept
  * and shown; the check runs in the background and its marks arrive after. Never fails the turn's end.
  */
 async function checkAfterReply(deps: EngineDeps, turnId: string, ctx: WorkerExecutionContext | undefined): Promise<void> {

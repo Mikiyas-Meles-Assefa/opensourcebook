@@ -47,7 +47,8 @@ Every agent you might have, or an API key, and the same tools for each. Nine age
 
 **Cites**
 
-- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. With Settings › What makes what › Check the cites of every answer on (off by default), each answer is checked before you see it and your agent gets one go at fixing what was flagged; it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
+- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. With Settings › What makes what › Check that cites support what they say on (off by default), each answer is checked before you see it and your agent gets one go at fixing what was flagged; it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
+- With that switch on, flashcards, quizzes, guides and audio are checked the same way at the end: a cite that may not support its line goes to the maker's one fix round, never blocks the item, and what stays marked shows on the cite.
 
 **The app**
 

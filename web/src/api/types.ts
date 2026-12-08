@@ -1294,7 +1294,7 @@ export interface DrawingSettings {
 // Checking cites (GET /v1/cite-checking)
 
 export interface CiteCheckingSettings {
-  /** "Check the cites of every answer": off by default; each check is a turn of the person's own agent. */
+  /** "Check that cites support what they say": off by default; each check is a turn of the person's own agent. */
   everyAnswer: boolean;
 }
 

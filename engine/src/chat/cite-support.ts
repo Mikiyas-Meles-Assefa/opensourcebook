@@ -55,7 +55,7 @@ export interface SupportItem {
 /** What the checker reads of one item. */
 export type CheckerItem = Pick<SupportItem, "sentence" | "quote" | "passage" | "before" | "after">;
 
-/** Where "Check the cites of every answer" is kept in `owner_settings`. */
+/** Where "Check that cites support what they say" is kept in `owner_settings`. */
 export const CHECK_EVERY_ANSWER_KEY = "chat.check-cites";
 
 /** A check still marked running this long after it began died with the engine; it can be started again. */

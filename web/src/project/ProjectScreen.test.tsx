@@ -2353,13 +2353,13 @@ describe("checking that a reply's quotes support their sentences", () => {
     // A supported cite shows nothing new.
     const supported = await screen.findByRole("button", { name: "Source 1: Week 3" });
     expect(supported).toHaveTextContent(/^1$/);
-    const partly = screen.getByRole("button", { name: "Source 2: Week 3. Only partly supports this sentence. It says there is no limit, not why." });
+    const partly = screen.getByRole("button", { name: "Source 2: Week 3. Only partly supports what it is cited for. It says there is no limit, not why." });
     expect(partly).toHaveTextContent("2~");
-    expect(screen.getByRole("button", { name: "Source 3: Week 3. May not support this sentence. It says a limit exists only sometimes." })).toHaveTextContent("3!");
+    expect(screen.getByRole("button", { name: "Source 3: Week 3. May not support what it is cited for. It says a limit exists only sometimes." })).toHaveTextContent("3!");
     const unjudged = screen.getByRole("button", { name: "Source 4: Week 3. Your agent couldn't judge this cite" });
     expect(unjudged).toHaveTextContent(/^4$/);
     await userEvent.hover(partly);
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Only partly supports this sentence: It says there is no limit, not why.");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Only partly supports what it is cited for: It says there is no limit, not why.");
     await userEvent.unhover(partly);
     await userEvent.hover(unjudged);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Your agent couldn't judge this cite");
@@ -2422,7 +2422,7 @@ describe("checking that a reply's quotes support their sentences", () => {
     expect(calls.some((c) => c.method === "POST" && c.path === "/v1/chats/c1/messages/m1/check-cites")).toBe(true);
     expect(await screen.findByRole("button", { name: "Checking the cites…" })).toBeDisabled();
     shown = answer({ citeCheck: { state: "done", startedAt: now, endedAt: now }, cites: [cite("both one-sided limits agree", { verdict: "not", reason: "It never says that." }), cite("there is no limit"), cite("a limit exists"), cite("limits")] });
-    expect(await screen.findByRole("button", { name: "Source 1: Week 3. May not support this sentence. It never says that." }, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Source 1: Week 3. May not support what it is cited for. It never says that." }, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("Cites checked by your agent, which can be wrong.")).toBeInTheDocument();
   });
 

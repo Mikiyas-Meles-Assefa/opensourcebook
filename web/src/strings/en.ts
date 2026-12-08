@@ -1604,8 +1604,8 @@ export const en = {
     changed: "What changed",
     pickAny: "Pick any that fit.",
     unknown: "This part of the reply can't be shown here yet.",
-    supportPartly: "Only partly supports this sentence",
-    supportNot: "May not support this sentence",
+    supportPartly: "Only partly supports what it is cited for",
+    supportNot: "May not support what it is cited for",
     supportUnjudged: "Your agent couldn't judge this cite",
   },
   // Under a finished chat answer: asks your agent whether each quote supports the sentence it sits on
@@ -1621,9 +1621,9 @@ export const en = {
   },
   // Settings › What makes what: the switch to check every answer's cites
   citeCheckSetting: {
-    everyAnswer: "Check the cites of every answer",
-    on: "Before you see an answer, your agent checks whether each quote supports its sentence, and gets one go at fixing what may not. Answers take longer, and it adds a turn of usage.",
-    off: "Off. You can check one answer at a time with Check the cites under it.",
+    everyAnswer: "Check that cites support what they say",
+    on: "Before you see a chat answer, and at the end of making flashcards, a quiz, a guide or audio, your agent checks whether each quote supports what it is cited for, and gets one go at fixing what may not. Answers take longer, and it adds a turn of usage.",
+    off: "Off. You can still check one chat answer at a time with Check the cites under it.",
     didntSave: "That didn't save. Try again.",
   },
 

@@ -1606,8 +1606,8 @@ export const ptBR: Translation = {
     changed: "O que mudou",
     pickAny: "Escolha todas as que fizerem sentido.",
     unknown: "Esta parte da resposta ainda não pode ser exibida aqui.",
-    supportPartly: "Apoia esta frase só em parte",
-    supportNot: "Pode não apoiar esta frase",
+    supportPartly: "Apoia só em parte aquilo para que é citada",
+    supportNot: "Pode não apoiar aquilo para que é citada",
     supportUnjudged: "Seu agente não conseguiu avaliar esta citação",
   },
   // Abaixo de uma resposta pronta do chat: pergunta ao seu agente se cada citação apoia a frase em que está
@@ -1623,9 +1623,9 @@ export const ptBR: Translation = {
   },
   // Configurações › Quem faz o quê: o botão para verificar as citações de cada resposta
   citeCheckSetting: {
-    everyAnswer: "Verificar as citações de cada resposta",
-    on: "Antes de você ver uma resposta, seu agente verifica se cada citação apoia a frase e tem uma chance de corrigir o que pode não apoiar. As respostas demoram mais, e isso adiciona um turno de uso.",
-    off: "Desligado. Você pode verificar uma resposta por vez com Verificar as citações, abaixo dela.",
+    everyAnswer: "Verificar se as citações apoiam o que dizem",
+    on: "Antes de você ver uma resposta do chat, e ao final da criação de flashcards, de um quiz, de um guia ou de um áudio, seu agente verifica se cada citação apoia aquilo para que é citada e tem uma chance de corrigir o que pode não apoiar. As respostas demoram mais, e isso adiciona um turno de uso.",
+    off: "Desligado. Você ainda pode verificar uma resposta do chat por vez com Verificar as citações, abaixo dela.",
     didntSave: "Não foi salvo. Tente de novo.",
   },
 

@@ -1847,7 +1847,7 @@ interface SetupState {
   turn ends, each judged cite gets `support: { verdict, reason? }` and `citeCheck.state` is
   `done`; a turn that fails leaves the cites as they were and sets `failed` with `problem`.
   Nothing else on the reply changes. A check still running after 15 minutes may be started again.
-- `everyAnswer` (Settings' "Check the cites of every answer", off by default; `owner_settings`
+- `everyAnswer` (Settings' "Check that cites support what they say", off by default; `owner_settings`
   key `chat.check-cites`) runs the same check inside the reply tool, before a reply written in one
   call is shown (`chat/support-before.ts`), as a step of tool `check_cites`. Cites judged `partly`
   or `not` send the call back once (not one of its word-for-word repairs); the next call is shown
@@ -1856,6 +1856,12 @@ interface SetupState {
   `failed`. A reply written in several calls is checked after it is done, as by the POST.
 - The checker reads each passage with the passage before and after it in the same source, as
   context. A `partly` or `not` with no concrete reason, or an unsure verdict, reads as `supports`.
+- With it on, the agent makers of flashcards, quizzes, guides and audio judge their item's quoted
+  cites the same way at their end-of-work check (`engines/cite-support.ts`), once per job. A cite
+  judged `partly` or `not` is a `cite_support` warning, told to the maker in its one repair round
+  (`ValidationReport.revise` asks for that round when the item is otherwise valid); it never makes
+  the item invalid. The verdict is kept on the payload's cite as `support`; a cite changed in the
+  repair round has none.
 
 ### Open Sourcebook's tools
 
