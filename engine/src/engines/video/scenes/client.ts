@@ -357,7 +357,7 @@ export class ScenesClient {
    * the service will not (it no longer has the video, or it is an older
    * service without it).
    */
-  async resume(id: string, signal?: AbortSignal, options: { withoutSound?: boolean; approveScenes?: boolean; reviewer?: ScenesReviewer; changes?: { title: string; brief: string; style: string; targetSeconds: number | null; scenePlan?: string } } = {}): Promise<boolean> {
+  async resume(id: string, signal?: AbortSignal, options: { withoutSound?: boolean; approveScenes?: boolean; reviewer?: ScenesReviewer; changes?: { title: string; brief: string; style: string; targetSeconds: number | null; scenePlan?: string; script?: string } } = {}): Promise<boolean> {
     const response = await this.call("POST", `/videos/${encodeURIComponent(id)}/resume`, options, CALL_TIMEOUT_MS, signal);
     if (response.ok) return true;
     if (response.status === 409 || response.status === 404 || response.status === 405) return false;
