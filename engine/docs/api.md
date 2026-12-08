@@ -1350,6 +1350,8 @@ logged per call in `usage` with the chat's id (`session_id`) and project.
   words, at most 400 characters (a sentence too long to fit leaves the
   quote as written). A line with no stop, such as a list item, ends where
   the line does.
+- `citeCheck` and each cite's `support`: set once the reply's cites were checked for support
+  ("Checking that quotes support their sentences" below).
 - `covered` is `false` when the sources did not hold the answer; the reply
   says so instead of answering from elsewhere. Absent on replies that make
   no claim from a source (a greeting, a skill's reply).
@@ -1819,6 +1821,27 @@ interface SetupState {
   `video.draw-faster`); `false` clears it.
 - Each video the scenes maker starts carries it as `faster: true` in its
   request; a video already started keeps what it was started with.
+
+### Checking that quotes support their sentences (Dec 8, 2026)
+
+| Route | Request | Response | Errors |
+|---|---|---|---|
+| `POST /v1/chats/:id/messages/:messageId/check-cites` | | `202 { message }` | `404 not_found`, `409 reply_running`, `409 check_running`, `409 nothing_to_check`, `503 agent_unavailable` |
+| `GET /v1/cite-checking` | | `200 { everyAnswer: boolean }` | |
+| `PUT /v1/cite-checking` | `{ everyAnswer: boolean }` | `200 { everyAnswer: boolean }` | `400 invalid_request` |
+
+- The POST starts a fresh turn of the person's own agent (`chat/cite-support.ts`), on the chat's
+  answerer, model and effort, with no tools and no sight of the chat. It is shown, for each cite of
+  the reply that has a quote, the sentence the cite sits on, the quote and the whole passage, and
+  answers one verdict each: `supports`, `partly` or `not`, with a one-line `reason`. An item
+  whose verdict can't be read is `unjudged`.
+- It answers at once with the reply marked `citeCheck: { state: "running", startedAt }`. When the
+  turn ends, each judged cite gets `support: { verdict, reason? }` and `citeCheck.state` is
+  `done`; a turn that fails leaves the cites as they were and sets `failed` with `problem`.
+  Nothing else on the reply changes. A check still running after 15 minutes may be started again.
+- `everyAnswer` (Settings' "Check the cites of every answer", off by default; `owner_settings`
+  key `chat.check-cites`) starts the same check after each reply of the person's agent is done.
+  The reply is kept and shown first.
 
 ### Open Sourcebook's tools
 

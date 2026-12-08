@@ -72,6 +72,8 @@ export interface EngineDeps {
   plans?: PlanRunner;
   /** Writes chat replies; absent disables the chat routes that need it (503). */
   chat?: ChatService;
+  /** The person's own agent for a turn of work outside a job: checking whether a reply's cites support it. */
+  work?: Pick<AgentWork, "run">;
   /** Extra consumer settings (tests shorten delays; the plan runner listens for finished jobs). */
   consumer?: Partial<Omit<JobConsumerOptions, "store" | "runners">>;
   /** The cheapest honest check of the person's agent's plan, for jobs waiting on its limit (jobs/keeper.ts). */
@@ -175,6 +177,7 @@ export function depsForEnv(env: WorkerEnv): EngineDeps | undefined {
     heartbeatMs: HEARTBEAT_MS,
   };
   if (work) deps.checkAgent = () => work.check();
+  if (work) deps.work = work;
   if (scenes) deps.checkVoice = () => scenes.voice();
   if (scenes) deps.scenes = scenes;
   if (localFiles) deps.localFiles = localFiles;
