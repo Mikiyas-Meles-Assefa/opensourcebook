@@ -6,6 +6,7 @@ The lines are kept under the day they landed and are never reordered, because an
 
 ## 2026-12-08
 
+- The example on Home is now "How your eye sees colour": a web page, a YouTube lecture and a PDF, with a finished video, a quiz, flashcards and an audio walk-through that play with nothing downloaded, and chats that show a cited answer, things asked for in the chat and a study plan ready to start on your own agent.
 - With no default for the chat set in Settings, a new chat starts on the agent, model and effort you last picked in a chat, and remembers it after a restart. A default you set still wins.
 - The sounds a video can use are new and free for any use, commercial use included.
 - A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
