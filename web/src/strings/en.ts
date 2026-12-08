@@ -384,7 +384,7 @@ export const en = {
     notInstalledYet: "It isn't installed yet.",
     installing: "Installing…",
     install: "Install it",
-    installNote: "This downloads a few hundred MB once and can take several minutes. You can keep using Open Sourcebook meanwhile.",
+    installNote: "This downloads about 600 MB once and can take several minutes. You can keep using Open Sourcebook meanwhile.",
     runOnce: "Or run this once in a terminal",
     inFolder: ", in",
     thenCheck: ", then check again:",
