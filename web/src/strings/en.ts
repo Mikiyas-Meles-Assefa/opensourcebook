@@ -2602,7 +2602,7 @@ export const en = {
   usageStats: {
     step: "Statistics",
     title: "Share anonymous usage statistics?",
-    body: "Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared.",
+    body: "Only anonymous numbers: which features are used, and how many people use Open Sourcebook.",
     whatIsSent: "See exactly what is sent",
     share: "Share",
     noThanks: "No thanks",

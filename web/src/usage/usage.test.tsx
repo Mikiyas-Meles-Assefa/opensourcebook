@@ -12,7 +12,7 @@ import { en } from "../strings/en";
 import { redesignRoutes, sampleSetup } from "../test/fakeEngine";
 import { renderApp } from "../test/render";
 
-const BODY = "Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared.";
+const BODY = "Only anonymous numbers: which features are used, and how many people use Open Sourcebook.";
 const setUp = (share: boolean | null): SetupState => ({ ...sampleSetup, done: true, usage: { share } });
 
 describe("the one-time card for a copy set up before the question", () => {
@@ -23,10 +23,21 @@ describe("the one-time card for a copy set up before the question", () => {
     expect(screen.getByRole("link", { name: "See exactly what is sent" })).toHaveAttribute("href", expect.stringContaining("/docs/privacy#"));
     const share = screen.getByRole("button", { name: "Share" });
     const no = screen.getByRole("button", { name: "No thanks" });
-    expect(share.className).toBe(no.className);
+    expect(share.className).toContain("pbtn");
+    expect(no.className).toContain("link");
+    expect(share).not.toHaveFocus();
+    expect(no).not.toHaveFocus();
     await userEvent.click(no);
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Share anonymous usage statistics?" })).not.toBeInTheDocument());
     expect(calls.find((c) => c.method === "PUT" && c.path === "/v1/setup")?.body).toEqual({ usage: { share: false } });
+  });
+
+  it("keeps Share and goes", async () => {
+    const { calls } = renderApp("/inbox", { ...redesignRoutes, "GET /v1/setup": setUp(null) });
+    await screen.findByRole("complementary", { name: "Share anonymous usage statistics?" });
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Share anonymous usage statistics?" })).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === "PUT" && c.path === "/v1/setup")?.body).toEqual({ usage: { share: true } });
   });
 
   it("does not show once answered", async () => {
