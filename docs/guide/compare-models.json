@@ -319,7 +319,7 @@
         "cacheWrite": 0
       },
       "file": "R-attention-whiteboard-codex-gpt-6.2-sol-low.mp4",
-      "video": null
+      "video": "https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.1/R-attention-whiteboard-codex-gpt-6.2-sol-low.mp4"
     },
     {
       "id": "codex-gpt-6.1-terra-low",
@@ -345,7 +345,7 @@
         "cacheWrite": 0
       },
       "file": "R-interest-flat-codex-gpt-6.1-terra-low.mp4",
-      "video": null
+      "video": "https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.1/R-interest-flat-codex-gpt-6.1-terra-low.mp4"
     },
     {
       "id": "codex-gpt-6-luna-low",
@@ -371,7 +371,7 @@
         "cacheWrite": 0
       },
       "file": "R-attention-flat-codex-gpt-6-luna-low.mp4",
-      "video": null
+      "video": "https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.1/R-attention-flat-codex-gpt-6-luna-low.mp4"
     },
     {
       "id": "codex-gpt-6.1-terra-medium",
@@ -397,7 +397,7 @@
         "cacheWrite": 0
       },
       "file": "R-bretton-documentary-codex-gpt-6.1-terra-medium.mp4",
-      "video": null
+      "video": "https://github.com/Mikiyas-Meles-Assefa/opensourcebook/releases/download/v0.3.1/R-bretton-documentary-codex-gpt-6.1-terra-medium.mp4"
     },
     {
       "id": "antigravity-gemini-4-hydrogen-low",
