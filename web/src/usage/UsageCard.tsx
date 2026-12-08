@@ -21,7 +21,7 @@ export function WhatIsSent() {
 }
 
 /**
- * The one-time card for a copy set up before "Share usage statistics?" was a step: the same words and the same two
+ * The one-time card for a copy set up before "Share anonymous usage statistics?" was a step: the same words and the same two
  * answers, in a corner, never in the way. It shows until one is chosen; nothing is sent until then.
  */
 export function UsageCard() {

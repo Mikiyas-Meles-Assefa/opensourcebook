@@ -216,7 +216,7 @@ describe("step 2: voice", () => {
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     const calls = routes.calls;
     await userEvent.click(screen.getByRole("button", { name: "Skip for now" }));
-    expect(await screen.findByRole("heading", { name: "Share usage statistics?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Share anonymous usage statistics?" })).toBeInTheDocument();
     expect(calls.find((c) => c.method === "PUT" && c.path === "/v1/setup")?.body).toEqual({ voice: { skipped: true } });
     await userEvent.click(screen.getByRole("button", { name: "No thanks" }));
     expect(await screen.findByRole("heading", { name: "You're set up" })).toBeInTheDocument();
@@ -249,8 +249,8 @@ describe("step 3: share usage statistics", () => {
 
   it("says exactly what is shared, with Share and No thanks side by side and neither chosen", async () => {
     renderApp("/welcome/share", engineWith(asked));
-    expect(await screen.findByRole("heading", { name: "Share usage statistics?" })).toBeInTheDocument();
-    expect(screen.getByText("Only numbers about the videos you make: how many, how they were made, and whether they worked. Never your files, your text or your prompts. Nothing is used for training.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Share anonymous usage statistics?" })).toBeInTheDocument();
+    expect(screen.getByText("Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See exactly what is sent" })).toHaveAttribute("href", expect.stringContaining("/docs/privacy#"));
     const share = screen.getByRole("button", { name: "Share" });
     const no = screen.getByRole("button", { name: "No thanks" });

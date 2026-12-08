@@ -2601,8 +2601,8 @@ export const en = {
   // Usage statistics: setup's step, the one-time card, and the switches in Settings › Updates
   usageStats: {
     step: "Statistics",
-    title: "Share usage statistics?",
-    body: "Only numbers about the videos you make: how many, how they were made, and whether they worked. Never your files, your text or your prompts. Nothing is used for training.",
+    title: "Share anonymous usage statistics?",
+    body: "Only numbers, like how many videos get made and which features are used. It shows us how many people use Open Sourcebook. Your files, text and prompts are never shared.",
     whatIsSent: "See exactly what is sent",
     share: "Share",
     noThanks: "No thanks",
@@ -2610,5 +2610,11 @@ export const en = {
     setting: "Share usage statistics",
     autoCheck: "Check for updates automatically",
     autoCheckAbout: "While Open Sourcebook is open, it looks for a new version now and then. It sends only the version you have and your system.",
+  },
+
+  // A plan or thing-made card in a chat copied with a duplicated project: it stays with the original
+  copiedCard: {
+    plan: "A plan made in the original project. It stays there.",
+    made: "Made in the original project. It stays there.",
   },
 };

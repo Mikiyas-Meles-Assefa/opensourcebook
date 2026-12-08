@@ -16,19 +16,33 @@ Without doing anything, the app sends nothing to us. We can see only what GitHub
 | If it fails | The app asks GitHub instead, and GitHub sees that request as it sees any download. |
 | Turn it off | Settings › Updates › **Check for updates automatically**. The button **Check for updates** still looks when you press it. |
 
-The launcher (a clone, or the one-line install) does not use that address. It asks GitHub directly which commit is newest. `OPENSOURCEBOOK_UPDATE_CHECK=0` turns that off too, and so does the switch above.
+The launcher (a clone, or the one-line install) does not use that address. It asks GitHub directly, a minute after it starts and then every six hours, and sends nothing about you:
+
+- **A clone** runs `git ls-remote` against GitHub to read the newest commit of its branch. Only when that commit is new does it fetch the branch, to read what `CHANGES.md` says.
+- **The one-line install** reads its branch's `package.json` and `CHANGES.md` from GitHub (`raw.githubusercontent.com`).
+
+`OPENSOURCEBOOK_UPDATE_CHECK=0` turns that off, and so does the switch above. The **Check for updates** button still looks when you press it.
 
 ## Level 3: usage statistics (only if you say Share)
 
-Setup asks **Share usage statistics?** once, with **Share** and **No thanks**, and neither is chosen for you. A copy set up before this asks once on a card. Change it any time in Settings › Updates › **Share usage statistics**.
+Setup asks **Share anonymous usage statistics?** once, with **Share** and **No thanks**, and neither is chosen for you. A copy set up before this asks once on a card. Change it any time in Settings › Updates › **Share usage statistics**.
 
 | | |
 |---|---|
-| What is sent | One report each time a video is made or fails, with exactly these fields: a random install ID, the event (made or failed), the agent, the model, the style, how many seconds it took, an error code if it failed, the version and your system. |
-| Never sent | Files, text, prompts, titles, sources, names or your address. The server refuses a report with any other field. |
-| The install ID | Random, made when you choose Share. It is dropped when you turn sharing off, so sharing again starts a new one. |
+| What is sent | One report each time a video is made or fails, with exactly these fields and nothing else: |
+| `install` | A random install ID, made when you choose Share. It is deleted when you turn sharing off, so sharing again starts a new one. |
+| `event` | Made or failed. |
+| `agent` | The agent it was made with, such as `claude-code`. |
+| `model` | The model, such as `opus`. |
+| `style` | The video's style, such as `chalk`. |
+| `seconds` | How long the making took. |
+| `errorCode` | For a failed video only: a short code such as `timed_out`, never the message. |
+| `version` | The version of Open Sourcebook you have. |
+| `os` | Your system: Mac, Windows or Linux. |
+| Names not built in | An agent, model or style that is not built into Open Sourcebook (one you added or named yourself) is sent as `other`. |
+| Never sent | Files, text, prompts, titles, sources, your name or your address. The server refuses a report with any other field. |
 | Off or unanswered | Nothing is sent. |
-| Use | Counts of what works and what fails. Nothing is used for training. |
+| Use | Counts of how many people use Open Sourcebook and what works and what fails. |
 | Turn it off | Settings › Updates › **Share usage statistics**. |
 
 **Report this** (on an error) sends nothing by itself. It opens a short report as a new issue on GitHub in your browser, where you read it and send it or not.
