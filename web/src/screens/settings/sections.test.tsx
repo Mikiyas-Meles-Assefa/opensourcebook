@@ -112,6 +112,6 @@ test("What makes what has a switch to check the cites of every answer, off by de
   expect(section).toHaveTextContent("Off. You can still check one chat answer at a time with Check the cites under it.");
   await userEvent.click(every);
   expect(await within(section).findByRole("switch", { name: "Check that cites support what they say" })).toHaveAttribute("aria-checked", "true");
-  expect(section).toHaveTextContent("It adds a turn of time and usage.");
+  expect(section).toHaveTextContent("Answers take longer, and it adds a turn of usage.");
   expect(app.calls.find((c) => c.method === "PUT" && c.path === "/v1/cite-checking")?.body).toEqual({ everyAnswer: true });
 });

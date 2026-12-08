@@ -1410,6 +1410,7 @@ export const ptBR: Translation = {
   },
   // Chat: what the person's agent is doing, above its reply
   agentSteps: {
+    checkingCites: "Verificando as citações",
     running: "{label}…",
     gettingStarted: "Começando",
     workedOne: "Trabalhou em {n} passo",
@@ -1607,6 +1608,8 @@ export const ptBR: Translation = {
   },
   // Abaixo de uma resposta pronta do chat: pergunta ao seu agente se cada citação apoia a frase em que está
   checkCites: {
+    fixedOne: "1 citação foi corrigida depois da verificação.",
+    fixedMany: "{n} citações foram corrigidas depois da verificação.",
     check: "Verificar as citações",
     about: "Seu agente relê cada citação e seu trecho, em um novo turno, e marca uma citação que pode não apoiar a frase. Leva um turno de tempo e de uso, e ele pode errar.",
     checking: "Verificando as citações…",
@@ -1617,7 +1620,7 @@ export const ptBR: Translation = {
   // Configurações › Quem faz o quê: o botão para verificar as citações de cada resposta
   citeCheckSetting: {
     everyAnswer: "Verificar se as citações apoiam o que dizem",
-    on: "Depois de cada resposta do chat, e ao final da criação de flashcards, de um quiz, de um guia ou de um áudio, seu agente verifica se cada citação apoia aquilo para que é citada. Uma resposta aparece primeiro e as marcas vêm depois; quem cria tem uma chance de corrigir o que foi marcado. Isso adiciona um turno de tempo e de uso.",
+    on: "Antes de você ver uma resposta do chat, e ao final da criação de flashcards, de um quiz, de um guia ou de um áudio, seu agente verifica se cada citação apoia aquilo para que é citada e tem uma chance de corrigir o que pode não apoiar. As respostas demoram mais, e isso adiciona um turno de uso.",
     off: "Desligado. Você ainda pode verificar uma resposta do chat por vez com Verificar as citações, abaixo dela.",
     didntSave: "Não foi salvo. Tente de novo.",
   },

@@ -2318,6 +2318,14 @@ describe("checking that a reply's quotes support their sentences", () => {
     expect(screen.queryByRole("button", { name: "Check the cites" })).not.toBeInTheDocument();
   });
 
+  test("an answer checked before it was shown says quietly how many cites were fixed, and the check shows as a step", async () => {
+    const checked = answer({ citeCheck: { state: "done", startedAt: now, endedAt: now, fixed: 2 }, steps: [{ tool: "search_passages", label: "Searching your sources", state: "done", startedAt: now, endedAt: now }, { tool: "check_cites", label: "Checking the cites", state: "done", startedAt: now, endedAt: now }] });
+    renderApp("/projects/p1", chatRoutes(() => checked));
+    expect(await screen.findByText("2 cites were fixed after checking. Cites checked by your agent, which can be wrong.")).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Worked in 2 steps"));
+    expect(within(screen.getByRole("list", { name: /did/i })).getByText("Checking the cites")).toBeInTheDocument();
+  });
+
   test("Check the cites shows that it is running, then the marks once the check ends", async () => {
     let shown: Record<string, unknown> = answer();
     const { calls } = renderApp(

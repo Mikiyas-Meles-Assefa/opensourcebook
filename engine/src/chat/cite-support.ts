@@ -36,6 +36,8 @@ export interface CiteCheck {
   endedAt?: string;
   /** With `failed`: how the checker's turn ended. */
   problem?: string;
+  /** Checked before the reply was shown: how many cites the agent fixed after hearing the verdicts. */
+  fixed?: number;
 }
 
 /** One cite the checker is shown: the sentence, the quote, and the whole passage. */
@@ -45,9 +47,15 @@ export interface SupportItem {
   sentence: string;
   quote: string;
   passage: string;
+  /** The passages just before and after it in the same source, for context only: a claim the next sentence backs is not flagged. */
+  before?: string;
+  after?: string;
 }
 
-/** Where "Check the cites of every answer" is kept in `owner_settings`. */
+/** What the checker reads of one item. */
+export type CheckerItem = Pick<SupportItem, "sentence" | "quote" | "passage" | "before" | "after">;
+
+/** Where "Check that cites support what they say" is kept in `owner_settings`. */
 export const CHECK_EVERY_ANSWER_KEY = "chat.check-cites";
 
 /** A check still marked running this long after it began died with the engine; it can be started again. */
@@ -106,36 +114,53 @@ function wordsOf(node: Record<string, unknown>): string {
 export async function supportItems(repos: StudioRepositories, content: Record<string, unknown>): Promise<SupportItem[]> {
   const cites = Array.isArray(content.cites) ? (content.cites as unknown[]) : [];
   const sentences = citedSentences(Array.isArray(content.pieces) ? content.pieces : []);
-  const chunks = new Map<string, Map<string, string> | undefined>();
+  const chunks = new Map<string, Array<{ id: string; text: string }> | undefined>();
   const items: SupportItem[] = [];
   for (const [index, sentence] of [...sentences].sort(([a], [b]) => a - b)) {
     const cite = cites[index];
     if (!isRecord(cite) || typeof cite.quote !== "string" || !cite.quote.trim() || typeof cite.sourceId !== "string" || typeof cite.chunkId !== "string") continue;
     if (!chunks.has(cite.sourceId)) {
       const source = await repos.sources.get(cite.sourceId);
-      chunks.set(cite.sourceId, source ? new Map((await repos.sources.listChunks(source.contentHash)).map((chunk) => [chunk.id, chunk.text])) : undefined);
+      chunks.set(cite.sourceId, source ? (await repos.sources.listChunks(source.contentHash)).filter((chunk) => chunk.text.trim()) : undefined);
     }
-    const passage = chunks.get(cite.sourceId)?.get(cite.chunkId);
-    if (passage?.trim()) items.push({ cite: index, sentence, quote: cite.quote.trim(), passage: passage.trim() });
+    const list = chunks.get(cite.sourceId) ?? [];
+    const at = list.findIndex((chunk) => chunk.id === cite.chunkId);
+    if (at >= 0) items.push({ cite: index, sentence, quote: cite.quote.trim(), passage: list[at]!.text.trim(), ...neighbours(list.map((chunk) => chunk.text), at) });
   }
   return items;
 }
 
+/** The text before and after passage `at` in the same source's passages, for the checker's context. */
+export function neighbours(texts: readonly string[], at: number): { before?: string; after?: string } {
+  const before = at > 0 ? texts[at - 1]?.trim() : undefined;
+  const after = texts[at + 1]?.trim();
+  return { ...(before ? { before } : {}), ...(after ? { after } : {}) };
+}
+
 export const CHECKER_SYSTEM_PROMPT = [
   "You check whether quotes from a person's sources support the sentences that cite them.",
-  "Each item has a sentence from an answer, the words it quotes, and the whole passage those words come from.",
-  "Judge each item only from its passage: does the passage back up what the sentence says?",
-  '- "supports": the passage backs up all of what the sentence says.',
-  '- "partly": the passage backs up some of it, but not all (a number, a name, a condition or a claim it does not say).',
-  '- "not": the passage does not back it up, or says something else.',
-  "Your own knowledge does not count: only what the passage says. Wording, a summary or a sum worked out from the passage is fine when the passage really says it.",
-  "The reason is one short line in plain words, under 20 words, saying what the passage does or does not say.",
+  "Each item has a sentence, the words it quotes, the whole passage those words come from, and the text just before and after that passage in the same source, for context.",
+  "Judge each item from the passage and its surrounding text: do they back up what the sentence says? Your own knowledge does not count.",
+  "The bar for flagging is high. Wrong flags cost the person time, so flag only what you are sure of.",
+  '- "supports": the passage backs it up. A paraphrase, a summary, a unit conversion or simple arithmetic from what the passage says counts as supported. When you are unsure, answer "supports".',
+  '- "partly": only when a specific part of the sentence (a number, a name, a condition, a claim) is not in the passage, or the sentence drops a qualification the passage makes.',
+  '- "not": only when the passage clearly does not say it, or says the opposite.',
+  'For "partly" and "not", the reason must name exactly what is missing or contradicted, in under 20 plain words. A flag with no concrete reason counts as "supports".',
   'Answer with JSON only, nothing before or after it: {"verdicts":[{"item":1,"verdict":"supports","reason":"..."}]}, one entry per item.',
 ].join("\n");
 
 /** The checker's prompt: the items, numbered from 1, and nothing else. */
-export function checkerPrompt(items: ReadonlyArray<Pick<SupportItem, "sentence" | "quote" | "passage">>): string {
-  const blocks = items.map((item, index) => [`Item ${index + 1}`, `Sentence: ${item.sentence}`, `Quote: ${item.quote}`, `Passage:\n${item.passage}`].join("\n"));
+export function checkerPrompt(items: readonly CheckerItem[]): string {
+  const blocks = items.map((item, index) =>
+    [
+      `Item ${index + 1}`,
+      `Sentence: ${item.sentence}`,
+      `Quote: ${item.quote}`,
+      `Passage:\n${item.passage}`,
+      ...(item.before ? [`Surrounding text, just before the passage (context only):\n${item.before}`] : []),
+      ...(item.after ? [`Surrounding text, just after the passage (context only):\n${item.after}`] : []),
+    ].join("\n"),
+  );
   return `${blocks.join("\n\n---\n\n")}\n\nJudge all ${items.length} item${items.length === 1 ? "" : "s"}.`;
 }
 
@@ -147,13 +172,22 @@ export function readVerdicts(text: string | undefined, count: number): CiteSuppo
   list.forEach((entry, position) => {
     if (!isRecord(entry)) return;
     const index = typeof entry.item === "number" && Number.isInteger(entry.item) ? entry.item - 1 : position;
-    const verdict = typeof entry.verdict === "string" ? entry.verdict.trim().toLowerCase() : "";
+    const said = typeof entry.verdict === "string" ? entry.verdict.trim().toLowerCase() : "";
+    // Unsure is supported: the checker is told so.
+    const verdict = UNSURE.has(said) ? "supports" : said;
     if (index < 0 || index >= count || out[index]!.verdict !== "unjudged" || !(SUPPORTS as readonly string[]).includes(verdict)) return;
     const reason = typeof entry.reason === "string" ? entry.reason.replace(/\s+/g, " ").trim().slice(0, MAX_REASON) : "";
+    // A flag with no concrete reason is not a flag.
+    if (verdict !== "supports" && reason.split(" ").filter(Boolean).length < 3) {
+      out[index] = { verdict: "supports" };
+      return;
+    }
     out[index] = { verdict: verdict as Support, ...(reason ? { reason } : {}) };
   });
   return out;
 }
+
+const UNSURE = new Set(["unsure", "unclear", "uncertain", "not sure"]);
 
 /** JSON as the agent wrote it: alone, in a fenced block, or with words around it. */
 function looseJson(text: string): unknown {
@@ -207,7 +241,7 @@ export async function startCiteCheck(
  */
 export async function judgeSupport(
   work: Pick<AgentWork, "run">,
-  items: ReadonlyArray<Pick<SupportItem, "sentence" | "quote" | "passage">>,
+  items: readonly CheckerItem[],
   turn: { turnId: string; target: { type: string; id: string }; pick?: TurnPick; signal?: AbortSignal },
 ): Promise<{ end: WorkEnd; verdicts?: CiteSupport[] }> {
   const end = await work.run({

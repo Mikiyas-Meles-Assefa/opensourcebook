@@ -7,7 +7,7 @@ The lines are kept under the day they landed and are never reordered, because an
 ## 2026-12-08
 
 - With "Check that cites support what they say" on (Settings › What makes what), flashcards, quizzes, guides and audio have each quote checked at the end too: the maker gets one go at fixing a cite that may not support its line, and what stays marked shows on the cite.
-- Under a chat answer, "Check the cites" asks your agent, in a fresh turn, whether each quote supports the sentence it sits on, and marks the ones that may not with a reason. Settings › What makes what can check every answer (off by default).
+- Under a chat answer, "Check the cites" asks your agent, in a fresh turn, whether each quote supports the sentence it sits on, and marks the ones that may not with a reason. With Settings › What makes what › Check that cites support what they say on (off by default), each answer is checked before you see it, and your agent gets one go at fixing a flagged cite. Answers take longer.
 - A new video is no longer reviewed by a second look unless you turn it on (Settings › What makes what › Reviewed by, or the make sheet), so videos finish sooner.
 - A finished video that wasn't reviewed has "Review this video": a fresh viewer watches it, then its maker fixes what they found and anything you asked for. The video before the review stays beside the reviewed one, and you keep whichever you like.
 - In-app updates now download only from Open Sourcebook's own GitHub releases, and usage statistics send an agent, model or style only when it is a built-in one (anything else is sent as "other").

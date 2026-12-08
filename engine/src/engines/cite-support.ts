@@ -9,7 +9,7 @@
  */
 import type { TurnPick } from "../chat/agent/connector";
 import { recordWorkUsage, type AgentWork } from "../chat/agent/work";
-import { judgeSupport, type CiteSupport } from "../chat/cite-support";
+import { judgeSupport, neighbours, type CiteSupport } from "../chat/cite-support";
 import { quoteInPassage, type Passage } from "../sources/passages";
 import type { EngineContext, JsonValue, ValidationIssue } from "../studio/types";
 
@@ -29,6 +29,9 @@ export interface MadeCite {
   sentence: string;
   quote: string;
   passage: Passage;
+  /** The passages just before and after it in the same source, for the checker's context. */
+  before?: string;
+  after?: string;
   cite: { support?: CiteSupport };
 }
 
@@ -40,7 +43,8 @@ export function madeCite<C extends { passageId?: string; sourceId?: string; chun
   const quote = cite.quote?.trim();
   const passage = quote ? passageOf(passages, cite) : undefined;
   if (!quote || !passage || !quoteInPassage(quote, passage) || !sentence.trim()) return undefined;
-  return { at, sentence: sentence.trim(), quote, passage, cite };
+  const same = passages.filter((candidate) => candidate.sourceId === passage.sourceId);
+  return { at, sentence: sentence.trim(), quote, passage, ...neighbours(same.map((candidate) => candidate.text), same.indexOf(passage)), cite };
 }
 
 /** The passage a cite of a made thing names: by passage id, by chunk, or the source's passage its quote is in. */
@@ -75,7 +79,7 @@ export async function checkMadeCites(
   if (!kept) {
     kept = new Map();
     try {
-      const { end, verdicts } = await judgeSupport(deps.work, cites.map((made) => ({ sentence: made.sentence, quote: made.quote, passage: made.passage.text })), {
+      const { end, verdicts } = await judgeSupport(deps.work, cites.map((made) => ({ sentence: made.sentence, quote: made.quote, passage: made.passage.text, ...(made.before ? { before: made.before } : {}), ...(made.after ? { after: made.after } : {}) })), {
         turnId: `${ctx.jobId.replace(/[^A-Za-z0-9-]/g, "-").slice(0, 80)}-cites`,
         target: { type: ctx.node.type, id: ctx.node.id },
         pick: await deps.pick(),
@@ -108,7 +112,7 @@ export function supportProblems(issues: readonly ValidationIssue[]): string[] {
 
 function supportLine(made: MadeCite, verdict: CiteSupport): string {
   const how = verdict.verdict === "partly" ? "only partly supports" : "may not support";
-  return `${made.at}: a fresh read of its passage says the quote "${made.quote}" ${how} what it is cited for${verdict.reason ? ` (${verdict.reason})` : ""}. That is a judgement and may be wrong: if you agree, change the wording to what the passage says, cite a passage that does say it, or make it your own words without the cite; if you do not, leave it as it is.`;
+  return `${made.at}: another reader of its passage thinks the quote "${made.quote}" ${how} what it is cited for${verdict.reason ? ` (${verdict.reason})` : ""}. That is another reader's opinion, and it may be wrong. Read the passage again. If it does support the line, keep the line and its cite exactly as they are: never weaken or drop a correct claim to clear a flag; a flag you keep stays marked for the person. If it does not, change the wording to what the passage says, cite a passage that does say it, or make it your own words without the cite.`;
 }
 
 /** The words in a block or part of a made thing, for the checker: every `text`, `term`, `prompt` and similar string in it. */

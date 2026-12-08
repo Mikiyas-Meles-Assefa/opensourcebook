@@ -8,7 +8,7 @@ A version is the `version` in the root `package.json`. Tag it as `v` and that nu
 
 What lands on main after 0.3.1 goes here, one line each, and moves into the next version's notes (0.3.2) when it is tagged.
 
-- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. Off by default for every answer (Settings › What makes what); it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
+- **Check the cites** under a chat answer: a fresh turn of your agent says whether each quote supports the sentence it sits on, and marks the ones that may not, with a reason. With Settings › What makes what › Check that cites support what they say on (off by default), each answer is checked before you see it and your agent gets one go at fixing what was flagged; it can be wrong ([How cite-checking works](guide/cite-checking.md#does-the-quote-support-the-sentence)).
 - With that switch on, flashcards, quizzes, guides and audio are checked the same way at the end: a cite that may not support its line goes to the maker's one fix round, never blocks the item, and what stays marked shows on the cite.
 
 ## 0.3.1

@@ -726,6 +726,8 @@ export interface CiteCheck {
   startedAt: string;
   endedAt?: string;
   problem?: string;
+  /** Checked before the answer was shown: how many cites the agent fixed after hearing the verdicts. */
+  fixed?: number;
 }
 
 export interface Chat {
@@ -1290,7 +1292,7 @@ export interface DrawingSettings {
 // Checking cites (GET /v1/cite-checking)
 
 export interface CiteCheckingSettings {
-  /** "Check the cites of every answer": off by default; each check is a turn of the person's own agent. */
+  /** "Check that cites support what they say": off by default; each check is a turn of the person's own agent. */
   everyAnswer: boolean;
 }
 

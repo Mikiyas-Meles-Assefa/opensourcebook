@@ -132,10 +132,13 @@ describe("checking that a made thing's quotes support what they are cited for", 
     });
     expect(checked).toContain("Sentence: From the warmer to the cooler, in under a minute.");
     expect(checked).toContain(`Passage:\n${P1}`);
+    // The passage after it in the same source, as context only.
+    expect(checked).toContain(`Surrounding text, just after the passage (context only):\n${P2}`);
     expect(made.checkerTurns()).toBe(1);
     // The one fix round there is, with the verdict and its reason; none after it.
     expect(made.makerTurns()).toBe(2);
-    expect(made.prompts[1]).toContain("card 1: a fresh read of its passage says the quote");
+    expect(made.prompts[1]).toContain("card 1: another reader of its passage thinks the quote");
+    expect(made.prompts[1]).toContain("If it does support the line, keep the line and its cite exactly as they are: never weaken or drop a correct claim to clear a flag");
     expect(made.prompts[1]).toContain("only partly supports what it is cited for (It says which way heat moves, not how fast.)");
     expect(made.prompts[1]).not.toContain("card 2:");
     expect(made.result.report.valid).toBe(true);
@@ -202,7 +205,7 @@ describe("checking that a made thing's quotes support what they are cited for", 
     const definition = createQuizDefinition({ makers: [createAgentQuizMaker({ work: work(connector), checksCites: async () => true })] });
     const result = await runEngine(definition, context<QuizSettings>(parsed.settings, "quiz"));
     expect(prompts).toHaveLength(2);
-    expect(prompts[1]).toContain("question 1: a fresh read of its passage says the quote");
+    expect(prompts[1]).toContain("question 1: another reader of its passage thinks the quote");
     expect(result.report.valid).toBe(true);
     expect((result.output.payload as unknown as QuizPayload).questions[0]!.cites[0]!.support).toEqual({ verdict: "not", reason: "It does not say air is the only fluid." });
   });

@@ -1409,6 +1409,7 @@ export const fr: Translation = {
   },
   // Chat: what the person's agent is doing, above its reply
   agentSteps: {
+    checkingCites: "Vérification des citations",
     running: "{label}…",
     gettingStarted: "Démarrage",
     workedOne: "A travaillé en {n} étape",
@@ -1606,6 +1607,8 @@ export const fr: Translation = {
   },
   // Sous une réponse terminée du chat : demande à votre agent si chaque citation appuie la phrase où elle se trouve
   checkCites: {
+    fixedOne: "1 citation a été corrigée après vérification.",
+    fixedMany: "{n} citations ont été corrigées après vérification.",
     check: "Vérifier les citations",
     about: "Votre agent relit chaque citation et son passage, dans un nouveau tour, et marque une citation qui n’appuie peut-être pas sa phrase. Cela prend un tour de temps et d’utilisation, et il peut se tromper.",
     checking: "Vérification des citations…",
@@ -1616,7 +1619,7 @@ export const fr: Translation = {
   // Réglages › Qui fait quoi : l’interrupteur pour vérifier les citations de chaque réponse
   citeCheckSetting: {
     everyAnswer: "Vérifier que les citations appuient ce qu’elles disent",
-    on: "Après chaque réponse du chat, et à la fin de la création de cartes, d’un quiz, d’un guide ou d’un audio, votre agent vérifie si chaque citation appuie ce pour quoi elle est citée. Une réponse s’affiche d’abord et ses marques arrivent ensuite ; un créateur a une occasion de corriger ce qui a été marqué. Cela ajoute un tour de temps et d’utilisation.",
+    on: "Avant que vous voyiez une réponse du chat, et à la fin de la création de cartes, d’un quiz, d’un guide ou d’un audio, votre agent vérifie si chaque citation appuie ce pour quoi elle est citée, et a une occasion de corriger ce qui ne l’appuie peut-être pas. Les réponses prennent plus de temps, et cela ajoute un tour d’utilisation.",
     off: "Désactivé. Vous pouvez toujours vérifier une réponse du chat à la fois avec Vérifier les citations, sous elle.",
     didntSave: "Ce n’a pas été enregistré. Réessayez.",
   },
