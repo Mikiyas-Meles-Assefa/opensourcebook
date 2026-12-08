@@ -32,3 +32,5 @@ CREATE TABLE IF NOT EXISTS installs (
   install TEXT NOT NULL,
   PRIMARY KEY (day, install)
 );
+
+CREATE TABLE IF NOT EXISTS limits (day TEXT NOT NULL, key TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, key));
