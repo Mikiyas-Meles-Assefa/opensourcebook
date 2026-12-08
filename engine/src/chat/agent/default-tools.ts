@@ -6,7 +6,7 @@
  * checked by the answer's own reader. Nothing here names a format, a
  * subject or a plan shape.
  */
-import { supportBeforeShown } from "../support-before";
+import { checksBeforeShown, supportBeforeShown } from "../support-before";
 import type { CiteCheck } from "../cite-support";
 import { isRecord } from "../../net";
 import { progressView } from "../../routes/plans";
@@ -819,6 +819,8 @@ const reply: AgentTool = {
     const { read, blocks, shown } = await readReply(input, turn);
     // A reply already shown whole is not added to (run sends a second one back).
     if (blocks.length === 0 || (shown.length > 0 && shown.at(-1)!.more !== true)) return undefined;
+    // A reply whose cites are checked before it is shown is not shown while it is written either: it appears once, checked.
+    if (input.more !== true && shown.length === 0 && (await checksBeforeShown(turn))) return undefined;
     return { final: true, pieces: blocks.map(unmarked) as OtherPiece[], ...(read.reply.cites ? { cites: read.reply.cites } : {}) };
   },
   said(steps) {

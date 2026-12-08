@@ -145,6 +145,7 @@ export const CHECKER_SYSTEM_PROMPT = [
   '- "supports": the passage backs it up. A paraphrase, a summary, a unit conversion or simple arithmetic from what the passage says counts as supported. When you are unsure, answer "supports".',
   '- "partly": only when a specific part of the sentence (a number, a name, a condition, a claim) is not in the passage, or the sentence drops a qualification the passage makes.',
   '- "not": only when the passage clearly does not say it, or says the opposite.',
+  'Judge only what the sentence says the passage says. A statement about what the sources do not cover, do not say, or only touch on is not a claim to check against the passage, and neither are framing words such as "the sources say" or "according to your notes": no passage can show what the sources lack. A sentence like "The sources do not explain X in detail; they say only that Y" is "supports" when the passage says Y.',
   'For "partly" and "not", the reason must name exactly what is missing or contradicted, in under 20 plain words. A flag with no concrete reason counts as "supports".',
   'Answer with JSON only, nothing before or after it: {"verdicts":[{"item":1,"verdict":"supports","reason":"..."}]}, one entry per item.',
 ].join("\n");

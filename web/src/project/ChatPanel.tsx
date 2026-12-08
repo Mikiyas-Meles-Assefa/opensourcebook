@@ -806,7 +806,7 @@ export function ChatPanel({
             return (
               <Fragment key={m.id}>
                 <AgentSteps steps={m.steps ?? []} running startedAt={m.createdAt} onStop={() => void stop()} />
-                {(m.pieces?.length ?? 0) > 0 && <Reply message={m} sourceById={sourceById} onOpenCite={onOpenCite} planCard={() => null} picked={() => []} onPick={() => undefined} onSendPicks={() => undefined} disabled writing />}
+                {(m.pieces?.length ?? 0) > 0 && !checkingFirst(m) && <Reply message={m} sourceById={sourceById} onOpenCite={onOpenCite} planCard={() => null} picked={() => []} onPick={() => undefined} onSendPicks={() => undefined} disabled writing />}
               </Fragment>
             );
           }
@@ -1129,6 +1129,11 @@ export function Reply({
       )}
     </div>
   );
+}
+
+/** A running reply whose cites are being checked before it is shown: only its steps show, never words that may change. */
+function checkingFirst(m: Message): boolean {
+  return (m.steps ?? []).some((step) => step.tool === "check_cites" && step.state === "running");
 }
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
