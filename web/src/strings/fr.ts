@@ -187,7 +187,7 @@ export const fr: Translation = {
     done: " (terminé)",
     home: "Accueil d’Open Sourcebook",
     loadWhat: "la configuration",
-    stepOf: "Étape {n} sur 3",
+    stepOf: "Étape {n} sur {total}",
   },
   // First-time setup, step 1: connect a coding agent
   // The box for an API key, in Setup and in Settings › Providers
