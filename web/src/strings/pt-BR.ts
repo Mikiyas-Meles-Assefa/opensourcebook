@@ -1410,6 +1410,7 @@ export const ptBR: Translation = {
   },
   // Chat: what the person's agent is doing, above its reply
   agentSteps: {
+    checkingCites: "Verificando as citações",
     running: "{label}…",
     gettingStarted: "Começando",
     workedOne: "Trabalhou em {n} passo",
@@ -1607,6 +1608,8 @@ export const ptBR: Translation = {
   },
   // Abaixo de uma resposta pronta do chat: pergunta ao seu agente se cada citação apoia a frase em que está
   checkCites: {
+    fixedOne: "1 citação foi corrigida depois da verificação.",
+    fixedMany: "{n} citações foram corrigidas depois da verificação.",
     check: "Verificar as citações",
     about: "Seu agente relê cada citação e seu trecho, em um novo turno, e marca uma citação que pode não apoiar a frase. Leva um turno de tempo e de uso, e ele pode errar.",
     checking: "Verificando as citações…",
@@ -1617,7 +1620,7 @@ export const ptBR: Translation = {
   // Configurações › Quem faz o quê: o botão para verificar as citações de cada resposta
   citeCheckSetting: {
     everyAnswer: "Verificar as citações de cada resposta",
-    on: "Depois de cada resposta, seu agente verifica se cada citação apoia a frase. A resposta aparece primeiro; as marcas vêm depois. Isso adiciona um turno de tempo e de uso.",
+    on: "Antes de você ver uma resposta, seu agente verifica se cada citação apoia a frase e tem uma chance de corrigir o que pode não apoiar. As respostas demoram mais, e isso adiciona um turno de uso.",
     off: "Desligado. Você pode verificar uma resposta por vez com Verificar as citações, abaixo dela.",
     didntSave: "Não foi salvo. Tente de novo.",
   },

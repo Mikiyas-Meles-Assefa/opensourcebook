@@ -726,6 +726,8 @@ export interface CiteCheck {
   startedAt: string;
   endedAt?: string;
   problem?: string;
+  /** Checked before the answer was shown: how many cites the agent fixed after hearing the verdicts. */
+  fixed?: number;
 }
 
 export interface Chat {

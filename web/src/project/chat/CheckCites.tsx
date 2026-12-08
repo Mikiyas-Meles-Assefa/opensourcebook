@@ -32,7 +32,15 @@ export function CheckCites({ message }: { message: Message }) {
       </button>
     );
   }
-  if (state === "done") return <small className="citecheck">{t("checkCites.done")}</small>;
+  if (state === "done") {
+    const fixed = message.citeCheck?.fixed ?? 0;
+    return (
+      <small className="citecheck">
+        {fixed > 0 && `${fixed === 1 ? t("checkCites.fixedOne") : t("checkCites.fixedMany", { n: fixed })} `}
+        {t("checkCites.done")}
+      </small>
+    );
+  }
   return (
     <>
       {state === "failed" && (

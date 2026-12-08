@@ -1409,6 +1409,7 @@ export const fr: Translation = {
   },
   // Chat: what the person's agent is doing, above its reply
   agentSteps: {
+    checkingCites: "Vérification des citations",
     running: "{label}…",
     gettingStarted: "Démarrage",
     workedOne: "A travaillé en {n} étape",
@@ -1606,6 +1607,8 @@ export const fr: Translation = {
   },
   // Sous une réponse terminée du chat : demande à votre agent si chaque citation appuie la phrase où elle se trouve
   checkCites: {
+    fixedOne: "1 citation a été corrigée après vérification.",
+    fixedMany: "{n} citations ont été corrigées après vérification.",
     check: "Vérifier les citations",
     about: "Votre agent relit chaque citation et son passage, dans un nouveau tour, et marque une citation qui n’appuie peut-être pas sa phrase. Cela prend un tour de temps et d’utilisation, et il peut se tromper.",
     checking: "Vérification des citations…",
@@ -1616,7 +1619,7 @@ export const fr: Translation = {
   // Réglages › Qui fait quoi : l’interrupteur pour vérifier les citations de chaque réponse
   citeCheckSetting: {
     everyAnswer: "Vérifier les citations de chaque réponse",
-    on: "Après chaque réponse, votre agent vérifie si chaque citation appuie sa phrase. La réponse s’affiche d’abord ; les marques arrivent ensuite. Cela ajoute un tour de temps et d’utilisation.",
+    on: "Avant que vous voyiez une réponse, votre agent vérifie si chaque citation appuie sa phrase, et a une occasion de corriger ce qui ne l’appuie peut-être pas. Les réponses prennent plus de temps, et cela ajoute un tour d’utilisation.",
     off: "Désactivé. Vous pouvez vérifier une réponse à la fois avec Vérifier les citations, sous elle.",
     didntSave: "Ce n’a pas été enregistré. Réessayez.",
   },

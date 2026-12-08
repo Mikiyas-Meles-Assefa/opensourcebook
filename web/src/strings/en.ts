@@ -1408,6 +1408,7 @@ export const en = {
   },
   // Chat: what the person's agent is doing, above its reply
   agentSteps: {
+    checkingCites: "Checking the cites",
     running: "{label}…",
     gettingStarted: "Getting started",
     workedOne: "Worked in {n} step",
@@ -1605,6 +1606,8 @@ export const en = {
   },
   // Under a finished chat answer: asks your agent whether each quote supports the sentence it sits on
   checkCites: {
+    fixedOne: "1 cite was fixed after checking.",
+    fixedMany: "{n} cites were fixed after checking.",
     check: "Check the cites",
     about: "Your agent reads each quote and its passage again, in a fresh turn, and marks a cite that may not support its sentence. It takes a turn of time and usage, and it can be wrong.",
     checking: "Checking the cites…",
@@ -1615,7 +1618,7 @@ export const en = {
   // Settings › What makes what: the switch to check every answer's cites
   citeCheckSetting: {
     everyAnswer: "Check the cites of every answer",
-    on: "After each answer, your agent checks whether each quote supports its sentence. The answer shows first; the marks come after. It adds a turn of time and usage.",
+    on: "Before you see an answer, your agent checks whether each quote supports its sentence, and gets one go at fixing what may not. Answers take longer, and it adds a turn of usage.",
     off: "Off. You can check one answer at a time with Check the cites under it.",
     didntSave: "That didn't save. Try again.",
   },
